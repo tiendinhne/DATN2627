@@ -143,6 +143,7 @@ export class RoomsService {
     }
 
     await this.roomModel.updateOne({ _id: room._id }, { $inc: { memberCount: 1 } }).exec();
+    await this.notifyRoomChanged(String(room._id), userId);
     return toRoomResponse({ ...room, memberCount: (room.memberCount ?? 0) + 1 }, RoomRole.MEMBER);
   }
 
@@ -269,6 +270,7 @@ export class RoomsService {
     if (!room) {
       throw new NotFoundException('Room không tồn tại');
     }
+    await this.notifyRoomChanged(roomId, userId);
     return toRoomResponse(room, member.role);
   }
 
@@ -344,6 +346,7 @@ export class RoomsService {
     }
 
     await this.roomModel.updateOne({ _id: roomId }, { $inc: { memberCount: 1 } }).exec();
+    await this.notifyRoomChanged(roomId, hostId);
     return {
       userId: String(user._id),
       displayName: user.displayName ?? '',
@@ -373,6 +376,8 @@ export class RoomsService {
     // Đưa ra khỏi cuộc gọi đang diễn ra — hàm không ném lỗi, kick vẫn 204
     await this.meetings.removeFromActiveMeeting(roomId, targetUserId);
     await this.realtime.revokeUser(roomId, targetUserId, hostId, 'KICKED');
+    // Thành viên còn lại tải lại danh sách (người bị kick đã nhận room:access_revoked)
+    await this.notifyRoomChanged(roomId, hostId);
   }
 
   // DELETE /rooms/:roomId/members/me — MEMBER tự rời. HOST không rời được, chỉ giải tán (ADR-020)
@@ -386,6 +391,7 @@ export class RoomsService {
     // Rời phòng thì rời luôn cuộc gọi đang diễn ra
     await this.meetings.removeFromActiveMeeting(roomId, userId);
     await this.realtime.revokeUser(roomId, userId, userId, 'LEFT');
+    await this.notifyRoomChanged(roomId, userId);
   }
 
   // POST /rooms/:roomId/dissolve — chỉ HOST. Giữ room_members làm lịch sử.
@@ -401,7 +407,19 @@ export class RoomsService {
       .exec();
     // Kết thúc meeting đang diễn ra (ROOM_DISSOLVED) + đóng room LiveKit — hàm không ném lỗi
     await this.meetings.endActiveMeetingOfRoom(roomId);
-    await this.realtime.revokeRoom(roomId, hostId);
+    // room_members được giữ khi giải tán → vẫn lấy được danh sách để báo từng người
+    await this.realtime.revokeRoom(roomId, hostId, await this.access.listMemberIds(roomId));
+  }
+
+  // Báo mọi thành viên phòng có thay đổi (room:changed) — client tự tải lại.
+  // KHÔNG BAO GIỜ ném: thao tác chính đã ghi DB xong, lỗi báo chỉ ghi log (spec room_events §2.1)
+  private async notifyRoomChanged(roomId: string, actorId: string) {
+    try {
+      const userIds = await this.access.listMemberIds(roomId);
+      this.realtime.publishRoomChanged({ actorId, roomId, userIds });
+    } catch (err) {
+      this.logger.error(`Không báo được room:changed cho room ${roomId}: ${err}`);
+    }
   }
 
   // Xoá thành viên; chỉ giảm memberCount khi thật sự xoá được → 2 request cùng lúc không trừ 2 lần

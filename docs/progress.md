@@ -1,15 +1,20 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
 
-Code hiện có
+Code hiện có (cập nhật 2026-12-08, theo `dev` `514b301`)
 Phần	Trạng thái
-Auth (đăng ký, đăng nhập local, Google OAuth, /auth/me)	Chạy được
+Auth (đăng ký, đăng nhập local, Google OAuth, /auth/me)	Chạy được; refresh token cookie httpOnly xoay vòng, access token chỉ trong memory (2026-10-12)
 9 schema Mongoose + index	Đã có, đúng theo DB_DESIGN.md
-Rooms, room-members	REST đầy đủ + frontend (chạy thật qua Docker 2026-10-01); chưa có realtime
-Meetings, chat, whiteboard	Có service + controller; whiteboard đã có đồng bộ realtime (Redis Hash + Lua, lưu Mongo, 2026-11-03)
-Socket gateway /meeting	Có JWT, validate payload, chat, whiteboard
-AI, files, health, LiveKit	Chưa có
-Frontend	Mới có các trang login, register, dashboard và Google callback. Đã có socket.io-client, LiveKit, Excalidraw đồng bộ realtime
+Rooms, room-members	REST đầy đủ + frontend (chạy thật qua Docker 2026-10-01); thêm 1 thành viên bằng email; presence realtime trang phòng (ADR-035); tìm phòng ở header (ADR-039). **Import/export thành viên: hoãn, chưa làm** (`[GVHD-verbal]`, phải làm trước bảo vệ)
+Meetings + LiveKit	Port `media` + adapter LiveKit, token, webhook, kick/rời/giải tán; chạy thật 11 kịch bản (2026-10-08); thống kê theo tuần trên dashboard
+Chat	Text, ảnh, file (S3); tìm tin nhắn trong phòng + lọc chat phòng / cuộc họp (ADR-036)
+Whiteboard	Đồng bộ realtime (Redis Hash + Lua, lưu Mongo, 2026-11-03); laser realtime; xem lại bảng buổi đã kết thúc; chỉ báo "Có bảng vẽ" (ADR-038)
+AI (`ai-assistant`)	Gemini + elkjs vẽ sơ đồ, rate limit nhiều tầng; chạy E2E với Gemini thật (2026-11-12)
+Socket gateway /meeting	Có JWT, validate payload, chat, whiteboard, AI, presence trang phòng
+health	Thư mục `modules/health` chỉ có `dto/`, `schemas/` — chưa có controller
+Frontend	Đủ trang cho auth, dashboard, room, meeting (LiveKit + Excalidraw đồng bộ + AI panel), xem lại bảng, tài khoản
+CI	GitHub Actions cho PR vào `dev` / `main` (ADR-032); chưa có CD
+Chưa có	≥2 backend instance + load balancer (compose chưa có service `nginx`); TURN; deploy VPS + domain + HTTPS; thí nghiệm E1 vs E2; benchmark theo số participant / instance (mới đo whiteboard 1 instance)
 
 ---
 
@@ -1401,20 +1406,20 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Đã làm:** `GET /meetings/me/stats` trả số cuộc họp user đã tham gia và tổng thời gian tham gia trong tuần lịch hiện tại (Thứ Hai–Chủ Nhật, giờ Việt Nam). Chỉ tính meeting đã `ENDED`, lọc theo `endedAt`; dashboard hiển thị số buổi và tổng thời lượng. Dùng `meeting_participants.totalDurationSeconds` đã được chốt khi meeting kết thúc nên không cộng thời gian cuộc họp đang mở.
 - **Kiểm tra:** test `meetings.service.spec.ts` 53/53 pass; backend build + lint pass; frontend `tsc --noEmit` + lint pass.
 - **Lệch khỏi tài liệu:** `[phát sinh kỹ thuật]` thống kê cá nhân theo tuần phục vụ dashboard, không được nêu trực tiếp trong đề cương đã duyệt.
-- **Commit:** chưa.
+- **Commit:** `2716136` `feat: thêm thống kê cuộc họp theo tuần` (PR #12, merge `f33bfc7`).
 
 ## 2026-11-19 — Chuyển CTA tạo phòng đến đăng nhập nếu chưa xác thực
 
 - **Đã làm:** CTA “Tạo phòng đầu tiên” ở `HowSection` chờ kiểm tra phiên đăng nhập hoàn tất; người dùng đã đăng nhập đi tới dashboard, người chưa đăng nhập được chuyển đến login.
 - **Kiểm tra:** frontend `tsc --noEmit` pass; `npm run lint -- --file src/features/landing/components/HowSection.tsx` pass.
-- **Commit:** chưa.
+- **Commit:** `9b08920` `search messages` (gộp chung với các việc khác, PR #13).
 
 ## 2026-11-19 — Hiển thị email thành viên trong danh sách phòng
 
 - **Đã làm:** `GET /rooms/:roomId/members` trả thêm email; frontend mapping hiển thị email trong danh sách thành viên. Phạm vi truy cập vẫn giới hạn ở thành viên phòng.
 - **Tài liệu:** cập nhật response trong `docs/api/endpoint.md`.
 - **Kiểm tra:** `rooms.service.spec.ts` 50/50 pass; backend build và lint pass; frontend `tsc --noEmit` và lint pass.
-- **Commit:** chưa.
+- **Commit:** `9b08920` `search messages` (gộp chung, PR #13).
 
 ## 2026-11-19 — Presence realtime trên trang phòng
 
@@ -1422,4 +1427,47 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Hiển thị:** breakpoint mobile ≤760px trước đây ẩn nhãn presence; hiện nhãn được đặt dưới thông tin thành viên.
 - **Tài liệu:** cập nhật PROJECT_CONTEXT §9, API Socket.IO và ADR-035; `[phát sinh kỹ thuật]` vì cách xác định “đang hoạt động” trên trang phòng không được nêu cụ thể trong đề cương.
 - **Kiểm tra:** gateway + publisher 42/42 test pass; backend lint/build pass; frontend `tsc --noEmit` và lint hai file TypeScript thay đổi pass. CSS responsive kiểm tra bằng diff; chưa chạy thật qua Docker.
-- **Commit:** chưa.
+- **Commit:** `9b08920` `search messages` (gộp chung, PR #13).
+
+## 2026-11-19 — Tìm tin nhắn trong phòng (ADR-036) — ghi bù 2026-12-08
+
+- **Ghi bù:** mục này viết lại từ diff + ADR, không có ghi chép lúc làm.
+- **Đã làm:** `GET /rooms/:roomId/messages/search?q=` — regex đã escape, không phân biệt hoa/thường, `q` 1–100 ký tự, mặc định 20 kết quả mới nhất (tối đa 50), cursor `before`; chỉ thành viên phòng. `GET /rooms/:roomId/messages` thêm `around=<messageId>` để mở cửa sổ ngữ cảnh quanh một kết quả (không dùng chung với `before`). Frontend: ô tìm trong `RoomChat`, bấm kết quả thì nhảy tới tin nhắn.
+- **Tài liệu:** ADR-036, `endpoint.md` mục Chat, PROJECT_CONTEXT.
+- **Kiểm tra:** commit có thêm test ở `chat.service.spec.ts`; số pass / build / lint **không được ghi lại**.
+- **Commit:** `9b08920` `search messages` (gộp chung với presence, email thành viên, CTA ở 3 mục trên; PR #13).
+
+## 2026-11-19 — Lọc chat phòng / cuộc họp — ghi bù 2026-12-08
+
+- **Ghi bù:** viết lại từ diff.
+- **Đã làm:** frontend `RoomChat` có 3 nút lọc "Tất cả" · "Chat phòng" · "Cuộc họp" dựa vào `meetingId` của tin (`null` = chat phòng); chỉ lọc tin đã tải ở client. Type chat frontend thêm `meetingId`. Sau đó (`f6c34f5`) API tìm tin nhắn thêm `scope` = `all` · `room` · `meeting` (`IsIn`, mặc định `all`) để lọc phía server.
+- **Kiểm tra:** commit chỉ sửa frontend + CSS; test `scope` ở `chat.service.spec.ts` (commit `f6c34f5`); kết quả chạy **không được ghi lại**.
+- **Commit:** `01e3ba8` `add chat filter` (PR #13).
+
+## 2026-11-19 — Tìm kiếm toàn cục + chỉ báo "Có bảng vẽ" (ADR-037, ADR-038, ADR-039) — ghi bù 2026-12-08
+
+- **Ghi bù:** viết lại từ diff + ADR.
+- **Đã làm:**
+  - `GET /rooms/search?q=` (`SearchMyRoomsQueryDto`): ô tìm ở header `AppShell`, chỉ trong các phòng user là thành viên. Bản đầu (`f6c34f5`, ADR-037) tìm cả tên phòng lẫn tiêu đề cuộc họp, mỗi loại tối đa 5; sau đó user chỉ cần tìm phòng → bỏ phần meeting (`4f297f9`, ADR-039 thay thế phần đó của ADR-037), API trả tối đa 5 phòng.
+  - `GET /rooms/:roomId/meetings` trả thêm `hasWhiteboard` — `true` khi snapshot đã lưu có `elementCount > 0` (`WhiteboardService.listMeetingIdsWithElements`, một truy vấn cho cả trang); tab Buổi học hiện "Có bảng vẽ".
+- **Tài liệu:** ADR-037, ADR-038, ADR-039; `endpoint.md` mục `GET /rooms/search` và `GET /rooms/:roomId/meetings`.
+- **Kiểm tra:** commit có sửa test `rooms.service.spec.ts`, `meetings.service.spec.ts`, `whiteboard.service.spec.ts`; kết quả chạy **không được ghi lại**.
+- **Commit:** `f6c34f5` `show status; search room, meeting`, `4f297f9` `delete search meeting` (PR #13, merge `514b301`).
+
+## 2026-12-08 — Event thay đổi phòng `room:changed` + sửa `room:access_revoked` (nhánh `fix/event`, ADR-040)
+
+- **Vì sao:** user báo trang phòng, `/rooms` và dashboard phải tải lại mới thấy đổi tên phòng, người mới vào, buổi học bắt đầu/kết thúc. Điều tra: chat và presence vẫn tới client (script 2 client: `chat:new` tới sau 203 ms), còn backend **không phát event nào** cho các thay đổi kia. Lúc user test, `frontend-dev` đang chạy trong Docker (167 % CPU, `mongo-dev` unhealthy). Đó là chuyện môi trường riêng, không phải nguyên nhân của lỗi này.
+- **Thêm 2 chỗ sai:** (1) `revokeRoom` phát DISSOLVED vào kênh chat `room:{roomId}` → trang phòng không nhận; (2) kick/rời chỉ ép rời `room:`, không rời `room-page:` → người bị kick vẫn nhận presence.
+- **User chốt (2026-12-08):** cập nhật cả trang phòng, `/rooms` và dashboard; xoá `meeting:ended` / `meeting:member_changed` khỏi §9 (LiveKit `DisconnectReason` đã lo); bị thu hồi quyền → báo lý do rồi về `/rooms`.
+- **Đã làm:**
+  - Backend: `RealtimePublisher.publishRoomChanged` (tới `user:{id}` của mọi thành viên, `data: {}`); `revokeUser` rời cả `room:` + `room-page:`; `revokeRoom(roomId, actorId, userIds)` phát tới `user:` và rời cả 2 kênh; `RoomAccessService.listMemberIds`; `RoomsService` / `MeetingsService` có `notifyRoomChanged` riêng (không bao giờ ném, lỗi chỉ ghi log), gọi ở sửa phòng, vào phòng (chỉ member mới), thêm, kick, rời, bắt đầu buổi học, kết thúc (chỉ khi `modifiedCount === 1`, sau `finalize`, bỏ qua `ROOM_DISSOLVED`).
+  - Frontend: hook `features/room/hooks/useRoomEventsKey.ts` (1 socket, trả số tăng dần) cho `RoomListView` + `DashboardView`; `RoomView` gắn listener vào socket presence có sẵn: `room:changed` → `reloadKey`, `room:access_revoked` → toast theo lý do + về `/rooms` sau 1,5 s.
+  - Tài liệu: spec + plan `docs/task/realtime/room_events_{spec,plan}.md`; PROJECT_CONTEXT §9 (thêm `room:changed`, sửa `room:access_revoked`, xoá 2 event meeting, đổi ví dụ cuối §9); `endpoint.md` mục Socket.IO; `architecture.md` ví dụ tầng event; ADR-040.
+- **Kiểm tra:**
+  - Test viết trước, fail đúng chỗ rồi mới code: publisher 4 fail → 12/12; room-access 1 fail → 13/13; rooms 7 fail → 62/62; meetings 3 fail → 61/61.
+  - Toàn bộ backend: `npx vitest run` 20 file **391/391**; `npm run lint` exit 0; `npm run build` exit 0.
+  - Frontend: `tsc --noEmit` exit 0; `next lint` 4 file đổi sạch. Không chạy `next build` vì dev server native đang chạy ở cổng 3000.
+  - **Chạy thật** (sau `docker restart backend-dev`, script đồ bỏ 3 client H/A/B qua REST + Socket.IO thật): **15/15 PASS** — đổi tên (H, A nhận; B ngoài phòng không nhận; envelope đúng); B vào phòng (cả 3 nhận); vào lại khi đã là thành viên (không ai nhận); bắt đầu / kết thúc buổi học (cả 3 nhận đúng 1 lần, REST thấy ENDED); kick A (A nhận KICKED, H + B nhận `room:changed`, A không nhận; sau đó A **không còn** nhận presence); giải tán (H + B nhận DISSOLVED, A không, không phát `room:changed`). Log backend không có lỗi.
+- **Chưa kiểm:** UI trên trình duyệt (toast, chuyển trang, danh sách tự tải lại). Webhook `room_finished` tới muộn hơn khung chờ 1,5 s của script thì chỉ có unit test (`modifiedCount 0` → không phát) bảo đảm.
+- **Dữ liệu thử còn trong DB dev:** user `re_*` / `rt_*`, phòng `re *` (đã giải tán), `rt *`.
+- **Commit:** chưa (user tự commit).

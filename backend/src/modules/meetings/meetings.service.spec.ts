@@ -80,6 +80,7 @@ function build() {
   const access = {
     assertRoomAccess: vi.fn().mockResolvedValue({ role: RoomRole.MEMBER }),
     assertRoomPermission: vi.fn().mockResolvedValue({ role: RoomRole.HOST }),
+    listMemberIds: vi.fn().mockResolvedValue(['member-1', 'member-2']),
   };
   const redis = {
     sadd: vi.fn().mockResolvedValue(1),
@@ -105,6 +106,7 @@ function build() {
   const realtime = {
     closeMeetingChannel: vi.fn().mockResolvedValue(undefined),
     leaveMeeting: vi.fn().mockResolvedValue(undefined),
+    publishRoomChanged: vi.fn(),
   };
   const service = new MeetingsService(
     meetingModel as any,
@@ -829,5 +831,80 @@ describe('endActiveMeetingOfRoom', () => {
     media.closeRoom.mockRejectedValue(new Error('fetch failed'));
 
     await expect(service.endActiveMeetingOfRoom(roomId)).resolves.toBeUndefined();
+  });
+});
+
+describe('room:changed — buổi học bắt đầu / kết thúc (spec room_events §2.1)', () => {
+  const startedAt = new Date('2026-10-05T07:00:00Z');
+  const endedAt = new Date('2026-10-05T07:30:00Z');
+  const userIds = ['member-1', 'member-2'];
+
+  // findById lần 1 (endMeeting) + lần 2 (finalize)
+  function mockEnd(meetingModel: any) {
+    meetingModel.findById
+      .mockReturnValueOnce(query(fakeMeeting({ startedAt })))
+      .mockReturnValueOnce(query(fakeMeeting({ startedAt, status: MeetingStatus.ENDED, endedAt })));
+  }
+
+  it('bắt đầu buổi học → phát tới thành viên phòng, SAU khi tạo meeting', async () => {
+    const { service, meetingModel, roomModel, access, realtime } = build();
+    meetingModel.create.mockResolvedValue(fakeMeeting());
+
+    await service.startMeeting(userId, roomId, { title: 'Buổi học' });
+
+    expect(access.listMemberIds).toHaveBeenCalledWith(roomId);
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({ actorId: userId, roomId, userIds });
+    expect(roomModel.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
+      realtime.publishRoomChanged.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('HOST kết thúc → phát với actorId là HOST, SAU khi chốt số liệu (finalize)', async () => {
+    const { service, meetingModel, redis, realtime } = build();
+    mockEnd(meetingModel);
+
+    await service.endMeeting(meetingId, EndReason.HOST_ENDED, endedAt, userId);
+
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({ actorId: userId, roomId, userIds });
+    expect(redis.del.mock.invocationCallOrder[0]).toBeLessThan(
+      realtime.publishRoomChanged.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('hệ thống tự kết thúc (webhook) → actorId null', async () => {
+    const { service, meetingModel, realtime } = build();
+    mockEnd(meetingModel);
+
+    await service.endMeeting(meetingId, EndReason.AUTO_EMPTY, endedAt);
+
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({ actorId: null, roomId, userIds });
+  });
+
+  it('meeting đã ENDED từ trước (gọi lại idempotent) → không phát lần nữa', async () => {
+    const { service, meetingModel, realtime } = build();
+    mockEnd(meetingModel);
+    meetingModel.updateOne.mockReturnValueOnce(query({ modifiedCount: 0 }));
+
+    await service.endMeeting(meetingId, EndReason.AUTO_EMPTY, endedAt);
+
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
+  });
+
+  it('giải tán phòng → không phát (ngay sau đó là room:access_revoked DISSOLVED)', async () => {
+    const { service, meetingModel, realtime } = build();
+    mockEnd(meetingModel);
+
+    await service.endMeeting(meetingId, EndReason.ROOM_DISSOLVED, endedAt);
+
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
+  });
+
+  it('đọc danh sách thành viên lỗi → endMeeting không ném', async () => {
+    const { service, meetingModel, access, realtime } = build();
+    mockEnd(meetingModel);
+    access.listMemberIds.mockRejectedValue(new Error('mongo down'));
+
+    await expect(service.endMeeting(meetingId, EndReason.HOST_ENDED, endedAt, userId)).resolves.toBeUndefined();
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
   });
 });
