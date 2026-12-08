@@ -116,11 +116,14 @@ export class AuthController {
 
   // sameSite lax: frontend và backend cùng site (localhost:3000/3001 khi dev, app./api.<domain> khi deploy)
   // nên lax đủ dùng, chặt hơn None của §5 [phát sinh kỹ thuật]. secure khi production (HTTPS).
+  // COOKIE_SAMESITE=none: chỉ dùng khi frontend và backend khác site (deploy thử Vercel *.vercel.app + Render *.onrender.com).
+  // Giá trị khác / không đặt → lax như cũ. SameSite=None bắt buộc secure (trình duyệt từ chối cookie None không secure).
   private cookieOptions() {
+    const crossSite = this.configService.get<string>('COOKIE_SAMESITE') === 'none';
     return {
       httpOnly: true,
-      sameSite: 'lax' as const,
-      secure: this.configService.get<string>('NODE_ENV') === 'production',
+      sameSite: crossSite ? ('none' as const) : ('lax' as const),
+      secure: crossSite || this.configService.get<string>('NODE_ENV') === 'production',
       path: '/auth',
     };
   }

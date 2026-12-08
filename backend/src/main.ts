@@ -45,7 +45,8 @@ async function bootstrap() {
   app.useWebSocketAdapter(redisIoAdapter);
 
   const port = process.env.PORT || 3001;
-  await app.listen(3001, '0.0.0.0');
+  // Nghe đúng cổng PORT (Render đặt PORT; dev .env = 3001)
+  await app.listen(port, '0.0.0.0');
   console.log(`Backend is running on: ${await app.getUrl()}`);
   console.log(`WebSocket server listening on port ${port}`);
 }

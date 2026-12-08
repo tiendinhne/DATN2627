@@ -1423,3 +1423,17 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Tài liệu:** cập nhật PROJECT_CONTEXT §9, API Socket.IO và ADR-035; `[phát sinh kỹ thuật]` vì cách xác định “đang hoạt động” trên trang phòng không được nêu cụ thể trong đề cương.
 - **Kiểm tra:** gateway + publisher 42/42 test pass; backend lint/build pass; frontend `tsc --noEmit` và lint hai file TypeScript thay đổi pass. CSS responsive kiểm tra bằng diff; chưa chạy thật qua Docker.
 - **Commit:** chưa.
+
+## 2026-12-06 — Google login bật bằng cấu hình; chốt nền tảng deploy
+
+- **Google login:** code đã có sẵn (strategy, guard, `/auth/google`, `/auth/google/callback`, trang `/auth/callback`). User tạo OAuth client trên Google Cloud và thêm `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` vào `backend/.env` — không đổi code. Lỗi nhỏ chưa sửa: `google.strategy.ts` ghép `givenName` + `familyName` không có dấu cách.
+- **Deploy:** ADR-040 — VPS = Oracle Cloud Always Free (ARM); LiveKit Cloud khi dev, tự host khi production + benchmark. Đã kiểm `livekit/livekit-server:v1.13.7` và `mongo:7` có bản arm64.
+- **Lệch tài liệu đã giải thích:** `backend/.env` đang trỏ LiveKit Cloud trong khi các mục cũ ghi "LiveKit tự host" — nay theo ADR-040 (Cloud chỉ cho dev). Container `livekit` trong `docker-compose.yml` vẫn chạy khi dev nhưng backend không dùng.
+- **Commit:** chưa.
+
+## 2026-12-06 — Deploy thử free (branch `test/deploy_free_all`) — chỉ để máy khác truy cập, không thay ADR-040
+
+- **Đã làm:** (1) `cookieOptions()` đọc `COOKIE_SAMESITE`: `none` → `SameSite=None` + `secure`; giá trị khác → `lax` như cũ. Cần vì Vercel `*.vercel.app` và Render `*.onrender.com` khác site. `[phát sinh kỹ thuật]` — cookie bên thứ ba: Chrome chạy, Safari chặn. (2) `main.ts` nghe đúng `PORT` thay vì số cứng 3001 (Render đặt `PORT`; dev vẫn 3001). Thêm `COOKIE_SAMESITE` vào `backend/.env.example`.
+- **Nền tảng thử:** Vercel (FE) + Render free (BE, Key Value) + MongoDB Atlas M0 + LiveKit Cloud. Render free ngủ sau 15 phút, khởi động lại ~1 phút; không dùng để đo.
+- **Kiểm tra:** `npm run lint` (oxlint) pass; `npm run build` pass (`dist/main.js`); `vitest run src/modules/auth` 25/25 pass. Chưa deploy thật.
+- **Commit:** chưa.
