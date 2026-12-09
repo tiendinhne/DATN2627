@@ -2,6 +2,7 @@
 
 import { LayoutGrid, Mic, MicOff, MonitorUp, Pin } from "lucide-react";
 import {
+  ConnectionQualityIndicator,
   isTrackReference,
   VideoTrack,
   type TrackReferenceOrPlaceholder,
@@ -110,6 +111,10 @@ export function LiveVideoRail({
                 >
                   {getInitials(name)}
                 </div>
+              )}
+              {/* Chất lượng kết nối do LiveKit đo (excellent / good / poor / lost); bỏ qua ô chia sẻ màn hình */}
+              {!isScreenShare && (
+                <ConnectionQualityIndicator className="participant-quality" participant={p} />
               )}
               <span style={{ zIndex: 2 }}>
                 {isScreenShare ? `Màn hình ${name}` : p.isLocal ? "Bạn" : name}

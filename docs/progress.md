@@ -1494,3 +1494,16 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Sửa sau khi user test trình duyệt (2026-12-09):** (1) panel bị bóp còn ~38 px vì `.global-search-results` khai báo sau `.notification-panel`, cùng độ ưu tiên nên `width: 100%` / `left: 0` đè lên → đổi selector thành `.global-search-results.notification-panel`; (2) badge số đặt ở góc trong nút nên che icon chuông → dời ra ngoài góc (`top/right: -7px`).
 - **Dữ liệu thử còn trong DB dev / Redis:** user `nt_*`, phòng `Nhóm …` (đã giải tán), key `notifications:*` của các user đó (tự hết hạn sau 7 ngày).
 - **Commit:** chưa.
+
+## 2026-12-09 — Màn trước khi vào buổi học (PreJoin) + chỉ báo chất lượng kết nối
+
+- **Vì sao:** rà soát chức năng (2026-12-09). Vào buổi học thì mic + camera luôn bật ngay (`LiveKitRoom audio video` gắn cứng); 2 công tắc "Bật micro/camera khi tham gia" ở Cài đặt chỉ là `useState`, không lưu, không dùng. User duyệt làm B1 + B2 + nối trang Cài đặt. Truy vết: đề cương §5.5 "kiểm soát camera và microphone … hiển thị thông tin và trạng thái của các thành viên".
+- **Đã làm (chỉ frontend, không thêm dependency, dùng sẵn `@livekit/components-react` 2.9.24):**
+  - `MeetingWorkspace`: `joinMeeting` vẫn chạy ngầm như cũ (lỗi 409 vẫn hiện ngay). Có token → hiện `PreJoin` (xem trước camera, chọn thiết bị, bật/tắt) + nút "← Về phòng"; bấm "Vào buổi học" mới render `LiveKitRoom` với `audio`/`video` theo lựa chọn, `deviceId` đưa vào `audioCaptureDefaults` / `videoCaptureDefaults` (giữ 360p). "Vào lại" giữ lựa chọn cũ, không hỏi lại.
+  - `PreJoin` mặc định bắt nhập username (đọc mã nguồn thư viện): điền `user.displayName`, `onValidate={() => true}`, ẩn ô bằng CSS `.meeting-prejoin`. Tên hiển thị trong buổi học vẫn lấy từ token backend.
+  - `VideoRail`: `ConnectionQualityIndicator` góc trên trái mỗi ô camera (không có ở ô chia sẻ màn hình), màu theo `data-lk-quality`.
+  - `SettingsView`: 2 công tắc mic/camera dùng `usePersistentUserChoices` (khoá localStorage `lk-user-choices`); chỉ render sau khi mount để tránh lệch hydrate.
+  - **Sửa cùng ngày (user chốt):** Cài đặt là mặc định duy nhất, chỉ đổi khi user vào Cài đặt. `PreJoin` dùng `persistUserChoices={false}` (không đọc/ghi lựa chọn lần trước), `defaults` bật/tắt lấy từ Cài đặt qua `usePersistentUserChoices({ preventSave: true })` (chỉ đọc). Đánh đổi: không nhớ thiết bị đã chọn, mỗi lần vào bắt đầu từ thiết bị mặc định của hệ điều hành. Công tắc "Bật thông báo" vẫn chỉ là state (ngoài phạm vi). Mặc định khi chưa lưu: cả hai bật (mặc định của LiveKit; trước đây UI để mic tắt).
+- **Kiểm tra:** `npx tsc --noEmit` exit 0; `next lint` 3 file sạch. Không chạy `next build` (tránh ghi đè `.next`); dev server không chạy nên chưa mở trang.
+- **Chưa kiểm:** trên trình duyệt — xem trước camera, chọn thiết bị, vào với mic/camera tắt, "Vào lại", chỉ báo kết nối, công tắc Cài đặt → PreJoin (đổi ở PreJoin không làm đổi Cài đặt).
+- **Commit:** chưa (user tự commit). Lưu ý: `globals.css` cũng đang có thay đổi chưa commit của nhánh notification.

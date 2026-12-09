@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -15,7 +15,10 @@ import { useRouter } from "next/navigation";
 import {
   isTrackReference,
   LiveKitRoom,
+  PreJoin,
   RoomAudioRenderer,
+  usePersistentUserChoices,
+  type LocalUserChoices,
   useTracks,
   VideoTrack,
 } from "@livekit/components-react";
@@ -372,6 +375,21 @@ export function MeetingWorkspace({
   const [roomName, setRoomName] = useState("Phòng học nhóm");
   const [attempt, setAttempt] = useState(0);
   const [pinnedContent, setPinnedContent] = useState<MeetingPin>(null);
+  // Lựa chọn ở màn trước khi vào (bật/tắt + thiết bị mic/camera). null = chưa bấm "Vào buổi học".
+  // "Vào lại" sau khi mất kết nối giữ nguyên lựa chọn, không hỏi lại.
+  const [userChoices, setUserChoices] = useState<LocalUserChoices | null>(null);
+  // Mặc định bật/tắt mic, camera lấy từ trang Cài đặt — chỉ đọc, không ghi (preview không đổi Cài đặt)
+  const { userChoices: settingsChoices } = usePersistentUserChoices({ preventSave: true });
+
+  // Thiết bị đã chọn ở PreJoin → mặc định khi LiveKit bật mic/camera (giữ độ phân giải 360p)
+  const roomOptions = useMemo<RoomOptions>(
+    () => ({
+      ...ROOM_OPTIONS,
+      videoCaptureDefaults: { ...ROOM_OPTIONS.videoCaptureDefaults, deviceId: userChoices?.videoDeviceId },
+      audioCaptureDefaults: { deviceId: userChoices?.audioDeviceId },
+    }),
+    [userChoices]
+  );
 
   const connectedRef = useRef(false);
   const tokenRef = useRef(token);
@@ -552,17 +570,48 @@ export function MeetingWorkspace({
     );
   }
 
+  // Màn trước khi vào: xem trước camera, chọn thiết bị, bật/tắt mic/camera.
+  // Mỗi lần bắt đầu từ mặc định ở Cài đặt; persistUserChoices={false} → không đọc/ghi lựa chọn của lần trước.
+  // Tên lấy từ tài khoản nên ẩn ô username (CSS).
+  if (hasValidMeetingId && join && join.token && join.livekitUrl && !userChoices) {
+    return (
+      <div
+        className={`meeting-workspace meeting-prejoin flex flex-col items-center justify-center p-6 ${isDark ? "dark" : ""}`}
+        data-lk-theme="default"
+      >
+        <h2 className="mb-1 text-xl font-bold text-white">{join.meeting.title}</h2>
+        <p className="mb-2 text-sm text-slate-400">Kiểm tra micro và camera trước khi vào buổi học</p>
+        <PreJoin
+          defaults={{
+            username: user?.displayName ?? "",
+            audioEnabled: settingsChoices.audioEnabled,
+            videoEnabled: settingsChoices.videoEnabled,
+          }}
+          persistUserChoices={false}
+          onValidate={() => true}
+          onSubmit={setUserChoices}
+          joinLabel="Vào buổi học"
+          micLabel="Micro"
+          camLabel="Camera"
+        />
+        <button className="button secondary mt-2" onClick={handleBack} type="button">
+          ← Về phòng
+        </button>
+      </div>
+    );
+  }
+
   // LiveKit real connection
-  if (hasValidMeetingId && join && join.token && join.livekitUrl) {
+  if (hasValidMeetingId && join && join.token && join.livekitUrl && userChoices) {
     return (
       <LiveKitRoom
         data-lk-theme="default"
         serverUrl={join.livekitUrl}
         token={join.token}
         connect
-        audio
-        video
-        options={ROOM_OPTIONS}
+        audio={userChoices.audioEnabled}
+        video={userChoices.videoEnabled}
+        options={roomOptions}
         onConnected={onConnected}
         onDisconnected={onDisconnected}
         onError={onError}

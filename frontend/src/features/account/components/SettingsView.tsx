@@ -3,6 +3,7 @@
 import { Bell, Camera, Check, KeyRound, Mic, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { usePersistentUserChoices } from "@livekit/components-react";
 import { useTheme } from "@/context/ThemeContext";
 import { useAuth } from "@/context/auth.context";
 import { changePassword, getMyProfile } from "@/services/user.service";
@@ -24,8 +25,11 @@ export function SettingsView({
   const handleThemeChange = propOnThemeChange || contextSetDark;
 
   const [notifications, setNotifications] = useState(true);
-  const [camera, setCamera] = useState(true);
-  const [microphone, setMicrophone] = useState(false);
+  // Bật mic/camera khi tham gia: mặc định lưu localStorage, màn PreJoin trước buổi học chỉ đọc (không ghi ngược lại)
+  const { userChoices, saveAudioInputEnabled, saveVideoInputEnabled } = usePersistentUserChoices();
+  // Hook đọc localStorage ngay lúc render → chỉ hiện 2 công tắc sau khi mount để HTML server và client khớp nhau
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   // Đổi mật khẩu (ADR-027). hasPassword = false: tài khoản chỉ dùng Google → "Đặt mật khẩu", không hỏi mật khẩu cũ
   const [hasPassword, setHasPassword] = useState(true);
@@ -203,20 +207,24 @@ export function SettingsView({
           title="Thiết bị cuộc họp"
           description="Thiết lập mặc định khi tham gia"
         >
-          <ToggleRow
-            icon={Mic}
-            label="Bật microphone khi tham gia"
-            detail="Bạn vẫn có thể thay đổi trong cuộc họp"
-            value={microphone}
-            onChange={setMicrophone}
-          />
-          <ToggleRow
-            icon={Camera}
-            label="Bật camera khi tham gia"
-            detail="Hiển thị bản xem trước trước khi vào phòng"
-            value={camera}
-            onChange={setCamera}
-          />
+          {mounted && (
+            <>
+              <ToggleRow
+                icon={Mic}
+                label="Bật microphone khi tham gia"
+                detail="Bạn vẫn có thể thay đổi trong cuộc họp"
+                value={userChoices.audioEnabled}
+                onChange={saveAudioInputEnabled}
+              />
+              <ToggleRow
+                icon={Camera}
+                label="Bật camera khi tham gia"
+                detail="Hiển thị bản xem trước trước khi vào phòng"
+                value={userChoices.videoEnabled}
+                onChange={saveVideoInputEnabled}
+              />
+            </>
+          )}
         </SettingsSection>
       </div>
     </div>

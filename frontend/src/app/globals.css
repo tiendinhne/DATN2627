@@ -1501,6 +1501,48 @@ button.brand {
   }
 }
 
+/* Chỉ báo chất lượng kết nối (LiveKit ConnectionQualityIndicator) — góc trên trái ô */
+.participant-quality {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: #171b23cc;
+  color: #aab1bf;
+}
+
+.participant-quality svg {
+  width: 12px;
+  height: 12px;
+}
+
+.participant-quality[data-lk-quality="excellent"] {
+  color: #06db4d;
+}
+
+.participant-quality[data-lk-quality="good"] {
+  color: #f9b11f;
+}
+
+.participant-quality[data-lk-quality="poor"],
+.participant-quality[data-lk-quality="lost"] {
+  color: #f91f31;
+}
+
+/* Màn trước khi vào buổi học: tên lấy từ tài khoản nên ẩn ô username của PreJoin */
+.meeting-prejoin .lk-username-container input {
+  display: none;
+}
+
+.meeting-prejoin .lk-prejoin {
+  background: transparent;
+}
+
 .board-area {
   min-width: 0;
   display: flex;
