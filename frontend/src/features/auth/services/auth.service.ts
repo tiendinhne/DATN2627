@@ -32,3 +32,43 @@ export async function getCurrentUser(token: string) {
   if (!res.ok) throw new Error('Chưa đăng nhập hoặc token hết hạn');
   return res.json();
 }
+
+export async function requestPasswordReset(email: string) {
+  const res = await fetch(`${API_URL}/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message || 'Không thể gửi email khôi phục');
+  }
+  return res.json();
+}
+
+export async function resetPassword(token: string, newPassword: string) {
+  const res = await fetch(`${API_URL}/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, newPassword }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message || 'Không thể đặt lại mật khẩu');
+  }
+}
+
+export async function validatePasswordResetToken(
+  token: string,
+): Promise<{ valid: boolean; expiresAt: string | null }> {
+  const res = await fetch(`${API_URL}/auth/validate-reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message || 'Không thể xác minh liên kết');
+  }
+  return res.json();
+}

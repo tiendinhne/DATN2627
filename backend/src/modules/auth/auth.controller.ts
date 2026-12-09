@@ -10,6 +10,9 @@ import { UsersService } from '../users/users.service.js';
 import { LocalAuthGuard } from './guards/local-auth.guard.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { GoogleAuthGuard } from './guards/google-auth.guard.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { ValidateResetPasswordDto } from './dto/validate-reset-password.dto.js';
 
 // Refresh token nằm trong cookie httpOnly (PROJECT_CONTEXT §5) — JS của trang không đọc được.
 // path /auth: trình duyệt chỉ gửi cookie kèm request tới /auth/* (refresh, logout).
@@ -105,6 +108,29 @@ export class AuthController {
   @HttpCode(204)
   async changePassword(@Req() req: any, @Body() dto: ChangePasswordDto) {
     await this.authService.changePassword(req.user.id, dto, readCookie(req, REFRESH_COOKIE));
+  }
+
+  // POST /auth/forgot-password — email không tồn tại trả 404, email tồn tại gửi reset-link
+  @Post('forgot-password')
+  @HttpCode(200)
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    await this.authService.requestPasswordReset(dto);
+    return { message: 'Nếu email tồn tại, liên kết khôi phục đã được gửi' };
+  }
+
+  // POST /auth/reset-password — token chỉ dùng một lần và hết hạn sau 15 phút
+  @Post('reset-password')
+  @HttpCode(204)
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.authService.resetPassword(dto);
+  }
+
+  // POST /auth/validate-reset-password — dùng khi mở trang để hiện link hết hạn ngay
+  @Post('validate-reset-password')
+  @HttpCode(200)
+  async validateResetPassword(@Body() dto: ValidateResetPasswordDto) {
+    const expiresAt = await this.authService.getPasswordResetTokenExpiry(dto.token);
+    return { valid: Boolean(expiresAt), expiresAt };
   }
 
   // PATCH /auth/me -> cập nhật tên hiển thị user hiện tại

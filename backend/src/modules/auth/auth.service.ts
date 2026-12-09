@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import bcrypt from 'bcryptjs';
@@ -14,6 +15,13 @@ import { RefreshToken } from './schemas/refresh-token.schema.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { UserDocument } from '../users/schemas/user.schema.js';
+import { PasswordResetToken } from './schemas/password-reset-token.schema.js';
+import {
+  PASSWORD_RESET_MAIL,
+  type PasswordResetMailPort,
+} from './ports/password-reset-mail.port.js';
+import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import type { ResetPasswordDto } from './dto/reset-password.dto.js';
 
 // Refresh token sống 7 ngày; controller dùng cùng giá trị cho maxAge của cookie
 export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -22,6 +30,7 @@ export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const ROTATION_GRACE_MS = 10_000;
 // Refresh token = 32 byte ngẫu nhiên dạng hex → kiểm định dạng trước khi đụng DB (ràng buộc 3)
 const REFRESH_TOKEN_FORMAT = /^[a-f0-9]{64}$/;
+const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -29,6 +38,9 @@ export class AuthService {
     private usersService: UsersService,
     private jwtService: JwtService,
     @InjectModel(RefreshToken.name) private refreshTokenModel: Model<RefreshToken>,
+    @InjectModel(PasswordResetToken.name)
+    private passwordResetTokenModel: Model<PasswordResetToken>,
+    @Inject(PASSWORD_RESET_MAIL) private passwordResetMail: PasswordResetMailPort,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -214,6 +226,63 @@ export class AuthService {
     await this.refreshTokenModel
       .updateMany({ userId, revokedAt: null, ...keepCurrent }, { $set: { revokedAt: new Date() } })
       .exec();
+  }
+
+  async requestPasswordReset(dto: ForgotPasswordDto) {
+    const user = await this.usersService.findByEmail(dto.email);
+    if (!user) {
+      throw new NotFoundException('Email chưa được đăng ký');
+    }
+
+    const { token, tokenHash } = this.newRefreshToken();
+    await this.passwordResetTokenModel.create({
+      userId: this.getUserId(user),
+      tokenHash,
+      expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+      usedAt: null,
+    });
+    await this.passwordResetMail.sendResetLink(user.email, token);
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    if (!REFRESH_TOKEN_FORMAT.test(dto.token)) {
+      throw new BadRequestException('Liên kết khôi phục không hợp lệ hoặc đã hết hạn');
+    }
+
+    const claimed = await this.passwordResetTokenModel.findOneAndUpdate(
+      {
+        tokenHash: this.hashToken(dto.token),
+        usedAt: null,
+        expiresAt: { $gt: new Date() },
+      },
+      { $set: { usedAt: new Date() } },
+      { new: true },
+    );
+    if (!claimed) {
+      throw new BadRequestException('Liên kết khôi phục không hợp lệ hoặc đã hết hạn');
+    }
+
+    const userId = claimed.userId.toString();
+    await this.usersService.setPassword(userId, await bcrypt.hash(dto.newPassword, 10));
+    await this.passwordResetTokenModel
+      .updateMany({ userId, usedAt: null }, { $set: { usedAt: new Date() } });
+    await this.refreshTokenModel
+      .updateMany({ userId, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  }
+
+  async getPasswordResetTokenExpiry(token: string): Promise<Date | null> {
+    if (!REFRESH_TOKEN_FORMAT.test(token)) return null;
+
+    const resetToken = await this.passwordResetTokenModel
+      .findOne({
+        tokenHash: this.hashToken(token),
+        usedAt: null,
+        expiresAt: { $gt: new Date() },
+      })
+      .lean()
+      .exec();
+
+    return resetToken?.expiresAt ?? null;
   }
 
   private async buildAuthResponse(user: UserDocument) {

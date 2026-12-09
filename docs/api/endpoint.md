@@ -52,6 +52,38 @@ Header `Authorization: Bearer <accessToken>` → `200` **Profile**; `401` token 
 - `400`: thiếu / sai mật khẩu hiện tại (`Cần nhập mật khẩu hiện tại`, `Mật khẩu hiện tại không đúng`), `newPassword` không hợp lệ. Dùng 400 chứ không 401 — frontend coi 401 là hết phiên.
 - `401`: thiếu / sai access token.
 
+### POST /auth/forgot-password
+Yêu cầu gửi liên kết đặt lại mật khẩu qua email.
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| email | string | email hợp lệ |
+
+- `200`: đã gửi liên kết đến email đăng ký.
+- `404`: email chưa được đăng ký (`Email chưa được đăng ký`), không tạo token hoặc gửi mail.
+- `400`: email sai định dạng.
+- Gửi qua SMTP khi SMTP đã được cấu hình bằng `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`.
+
+### POST /auth/reset-password
+Đặt mật khẩu mới bằng reset token lấy từ liên kết trong email.
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| token | string | 64 ký tự hex |
+| newPassword | string | ≥ 6 ký tự |
+
+- `204`: token hợp lệ đã đổi mật khẩu, token reset bị đánh dấu đã dùng, mọi refresh token đăng nhập bị thu hồi.
+- `400`: token sai định dạng / hết hạn / đã dùng; mật khẩu mới không hợp lệ.
+
+Reset token chỉ lưu hash trong Mongo collection `password_reset_tokens`, hết hạn sau 15 phút. Dùng một lần bằng atomic update `{ tokenHash, usedAt: null, expiresAt > now }`.
+
+### POST /auth/validate-reset-password
+Frontend gọi ngay khi mở trang reset để xác minh liên kết trước khi hiện form nhập mật khẩu.
+
+Body: `{ token }`.
+- `200`: `{ valid: boolean, expiresAt: string | null }`; `expiresAt` là thời điểm ISO 8601. `valid` là `false` nếu token không tồn tại, hết hạn hoặc đã dùng.
+- `400`: thiếu token hoặc payload không hợp lệ.
+
 ### PATCH /auth/me
 Header `Authorization: Bearer <accessToken>`. Body: `{ displayName }` — trim khoảng trắng, 1–20 ký tự.
 - `200`: `{ id, email, username, displayName, avatarUrl }` đã cập nhật.

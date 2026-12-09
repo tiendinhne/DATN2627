@@ -317,33 +317,47 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
         ) : (
           visibleMessages.map((message, index) => {
             const previousMessage = visibleMessages[index - 1];
+            const messageCreatedAt = new Date(message.createdAt);
             const timeSincePrevious = previousMessage
-              ? new Date(message.createdAt).getTime() -
+              ? messageCreatedAt.getTime() -
                 new Date(previousMessage.createdAt).getTime()
               : Infinity;
             const startsNewDay =
               !previousMessage ||
-              new Date(message.createdAt).toDateString() !==
+              messageCreatedAt.toDateString() !==
                 new Date(previousMessage.createdAt).toDateString();
+            const dateLabel = messageCreatedAt.toLocaleDateString("vi-VN", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            });
             const isFollowUp =
               previousMessage?.senderId === message.senderId &&
               timeSincePrevious >= 0 &&
               timeSincePrevious <= 2 * 60 * 1000;
+            const startsMeetingGroup =
+              Boolean(message.meeting) &&
+              previousMessage?.meetingId !== message.meetingId;
 
             return (
               <Fragment key={message.id}>
-                {startsNewDay && (
-                  <div className="chat-day">
-                    <span>
-                      {new Date(message.createdAt).toLocaleDateString(
-                        "vi-VN",
-                        {
-                          day: "numeric",
-                          month: "long",
-                          year: "numeric",
-                        }
-                      )}
-                    </span>
+                {(startsNewDay || (startsMeetingGroup && message.meeting)) && (
+                  <div className={`chat-day${startsMeetingGroup ? " has-meeting" : ""}`}>
+                    {startsNewDay && !startsMeetingGroup && (
+                      <span className="chat-day-label">
+                        {dateLabel}
+                      </span>
+                    )}
+                    {startsMeetingGroup && message.meeting && (
+                      <span className="meeting-message-badge">
+                        <Video size={15} />
+                        <span className="meeting-message-date">{dateLabel}</span>
+                        <span className="meeting-message-separator" aria-hidden="true">·</span>
+                        <span className="meeting-message-title">
+                          {message.meeting}
+                        </span>
+                      </span>
+                    )}
                   </div>
                 )}
                 <article
@@ -360,11 +374,6 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
                       <p>
                         <strong>{message.name}</strong>
                       </p>
-                    )}
-                    {message.meeting && (
-                      <span className="meeting-message-badge">
-                        <Video size={12} /> Trong cuộc họp: {message.meeting}
-                      </span>
                     )}
                     <div
                       className={`room-message-bubble${message.file && !message.text ? " file-only" : ""}`}

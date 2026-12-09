@@ -11,11 +11,21 @@ import { LocalStrategy } from './strategies/local.strategy.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { GoogleStrategy, isGoogleOAuthConfigured } from './strategies/google.strategy.js';
 import { RefreshToken, RefreshTokenSchema } from './schemas/refresh-token.schema.js';
+import {
+  PasswordResetToken,
+  PasswordResetTokenSchema,
+} from './schemas/password-reset-token.schema.js';
+import { SmtpPasswordResetMailAdapter } from './adapters/smtp-password-reset-mail.adapter.js';
+import {
+  PASSWORD_RESET_MAIL,
+  type PasswordResetMailPort,
+} from './ports/password-reset-mail.port.js';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: RefreshToken.name, schema: RefreshTokenSchema },
+      { name: PasswordResetToken.name, schema: PasswordResetTokenSchema },
     ]),
     UsersModule,
     PassportModule.register({
@@ -38,6 +48,12 @@ import { RefreshToken, RefreshTokenSchema } from './schemas/refresh-token.schema
     AuthService,
     LocalStrategy,
     JwtStrategy,
+    SmtpPasswordResetMailAdapter,
+    {
+      provide: PASSWORD_RESET_MAIL,
+      inject: [SmtpPasswordResetMailAdapter],
+      useFactory: (mail: PasswordResetMailPort) => mail,
+    },
     // Chỉ đăng ký GoogleStrategy khi có đủ credentials, tránh crash toàn app
     // (OAuth2Strategy throw cứng lúc khởi tạo nếu thiếu clientID) khi Google Cloud
     // chưa được cấu hình. Xem docs/DOCKER_NOTES.md.

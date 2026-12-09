@@ -1403,17 +1403,19 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Lệch khỏi tài liệu:** `[phát sinh kỹ thuật]` thống kê cá nhân theo tuần phục vụ dashboard, không được nêu trực tiếp trong đề cương đã duyệt.
 - **Commit:** chưa.
 
-## 2026-11-19 — Chuyển CTA tạo phòng đến đăng nhập nếu chưa xác thực
-
-- **Đã làm:** CTA “Tạo phòng đầu tiên” ở `HowSection` chờ kiểm tra phiên đăng nhập hoàn tất; người dùng đã đăng nhập đi tới dashboard, người chưa đăng nhập được chuyển đến login.
-- **Kiểm tra:** frontend `tsc --noEmit` pass; `npm run lint -- --file src/features/landing/components/HowSection.tsx` pass.
-- **Commit:** chưa.
-
-## 2026-11-19 — Hiển thị email thành viên trong danh sách phòng
-
-- **Đã làm:** `GET /rooms/:roomId/members` trả thêm email; frontend mapping hiển thị email trong danh sách thành viên. Phạm vi truy cập vẫn giới hạn ở thành viên phòng.
-- **Tài liệu:** cập nhật response trong `docs/api/endpoint.md`.
-- **Kiểm tra:** `rooms.service.spec.ts` 50/50 pass; backend build và lint pass; frontend `tsc --noEmit` và lint pass.
+## 2026-12-09 — Quên mật khẩu bằng reset-link email
+- **Đã làm:** thêm `POST /auth/forgot-password` và `POST /auth/reset-password`; reset token 32 byte được lưu SHA-256, hết hạn 15 phút và chỉ dùng một lần; đặt mật khẩu mới thu hồi mọi refresh token. Gửi email bằng Nodemailer qua SMTP; frontend thêm trang `/forgot-password` xử lý API và trang `/reset-password?token=...`.
+- **Cấu hình:** thêm `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` trong `backend/.env`.
+- **Tài liệu:** cập nhật `docs/api/endpoint.md` và thêm ADR-040.
+- **Kiểm tra:** auth service 23/23 test pass; backend build pass; frontend build pass.
+- **Sửa 2026-12-09:** email không tồn tại trả `404 Email chưa được đăng ký`; không tạo token hay gửi mail.
+- **Chạy thật 2026-12-09:** rebuild/restart backend + frontend; `POST http://localhost:3001/auth/forgot-password` email không tồn tại trả `404` body `{ message: "Email chưa được đăng ký" }`; `/forgot-password` trả `200`.
+- **Sửa giao diện 2026-12-09:** trang quên/reset mật khẩu dùng alert red giống RegisterForm (`role="alert"` + `AlertCircle`) cho lỗi email/mật khẩu; email sai định dạng được chặn trước khi gọi API.
+- **Email reset 2026-12-09:** tên người gửi hiển thị `RusSra Services`; nội dung HTML gọn, có nút đặt lại và thời hạn rõ ràng, kèm text fallback. Backend build pass.
+- **Giao diện reset 2026-12-09:** thiết kế lại trang đặt mật khẩu với trạng thái đang xác minh, thành công, lỗi kết nối và link hết hạn/đã dùng. Thêm `POST /auth/validate-reset-password` để tự hiện link hết hạn ngay khi mở trang; frontend cũng tự chuyển sang trạng thái hết hạn nếu link hết hạn khi trang còn mở.
+- **Đồng bộ giao diện:** bỏ card reset, dùng bố cục trái như trang gửi liên kết.
+- **Kiểm tra:** auth service 24/24 pass; backend build pass; frontend build pass.
+- **Chưa kiểm qua SMTP thật:** cần điền credential SMTP trong `backend/.env` rồi restart backend/container.
 - **Commit:** chưa.
 
 ## 2026-11-19 — Presence realtime trên trang phòng

@@ -309,6 +309,7 @@ button.brand {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  margin: 0 0 30px;
   gap: 24px;
 }
 
@@ -537,13 +538,6 @@ button.brand {
 }
 
 .section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 17px;
-}
-
-.room-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2723,6 +2717,83 @@ button.brand {
   display: flex
 }
 
+.reset-password-form>.reset-password-status-icon {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  margin: 0 0 20px;
+  border-radius: 15px;
+}
+
+.reset-password-form>.eyebrow {
+  text-align: left
+}
+
+.reset-password-status-icon.is-checking,
+.reset-password-status-icon.is-valid {
+  background: #edf0ff;
+  color: #5968df
+}
+
+.reset-password-status-icon.is-expired {
+  background: #fff2ed;
+  color: #d76748
+}
+
+.reset-password-status-icon.is-success {
+  background: #eaf8f1;
+  color: #2f9469
+}
+
+.reset-password-fields {
+  display: grid;
+  gap: 16px
+}
+
+.reset-password-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: #8a93a5
+}
+
+.reset-password-input>svg {
+  position: absolute;
+  left: 12px
+}
+
+.reset-password-input>input {
+  padding-left: 38px
+}
+
+.reset-password-hint {
+  margin: -7px 0 0;
+  color: #8a93a5;
+  font-size: 11px
+}
+
+.reset-password-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px
+}
+
+.reset-password-secondary {
+  display: block;
+  margin-top: 18px;
+  color: #68738a;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none
+}
+
+.reset-password-secondary:hover {
+  color: #5968df
+}
+
 /* Room detail tabs */
 .room-chat-card {
   margin-top: 22px;
@@ -2898,6 +2969,15 @@ button.brand {
   background: #eff0f4
 }
 
+.chat-day.has-meeting {
+  margin-top: 12px
+}
+
+.chat-day-label {
+  flex: 0 0 auto;
+  white-space: nowrap
+}
+
 .room-message {
   display: flex;
   gap: 11px;
@@ -2988,10 +3068,6 @@ button.brand {
   margin-left: auto
 }
 
-.room-message.own .meeting-message-badge {
-  margin-left: auto
-}
-
 .room-message.own .chat-file-attachment {
   align-items: flex-end
 }
@@ -3007,17 +3083,45 @@ button.brand {
 }
 
 .meeting-message-badge {
-  width: max-content;
-  display: flex;
+  min-width: 0;
+  max-width: min(70vw, 380px);
+  display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 5px;
-  margin-bottom: 5px;
-  border-radius: 99px;
-  background: #eeeefe;
-  padding: 5px 8px;
-  color: #616ed2;
-  font-size: 8px;
-  font-weight: 650
+  gap: 8px;
+  margin: 0;
+  border: 1px solid #dfe3ff;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f3f4ff, #f8f8ff);
+  padding: 8px 12px;
+  color: #515fbf;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2
+}
+
+.meeting-message-badge>svg {
+  flex: 0 0 auto
+}
+
+.meeting-message-date {
+  flex: 0 0 auto;
+  color: #7d87aa;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap
+}
+
+.meeting-message-separator {
+  flex: 0 0 auto;
+  color: #a4acc8
+}
+
+.meeting-message-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
 }
 
 .room-chat-input {
