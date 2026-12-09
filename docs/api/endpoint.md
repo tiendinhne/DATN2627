@@ -400,3 +400,26 @@ socket.on('room:access_revoked', () => leaveRoomView());
 ```
 
 Khi gửi file: gọi API tạo upload → PUT `File` vào `upload.url` với `upload.headers` → gọi API `complete` → gửi `chat:send` kèm `fileId` và `clientMsgId: crypto.randomUUID()`. Khi render ảnh/tải file, gọi `download-url` theo `fileId` rồi dùng `url` trả về; URL hết hạn sau 15 phút nên chỉ yêu cầu khi cần hiển thị/tải.
+
+## Notifications `[phát sinh kỹ thuật]` (ADR-041)
+
+Chuông thông báo, lưu ở Redis (không có collection Mongo). Header `Authorization: Bearer <accessToken>`; chỉ đọc thông báo của chính mình (userId lấy từ JWT). Không có body / query.
+
+### GET /notifications
+`200 { items: { id, type, roomId, text, createdAt }[], unreadCount }`, mới nhất trước, tối đa 20. `type` ∈ `MEETING_STARTED` · `MEMBER_ADDED` · `MEMBER_JOINED` · `KICKED` · `ROOM_DISSOLVED` (`shared/enums.ts`). `unreadCount` là số thông báo tạo sau lần đọc cuối. Thông báo được giữ 7 ngày kể từ thông báo mới nhất. `401` khi không có token.
+
+### POST /notifications/read
+`204`: đánh dấu mọi thông báo hiện có là đã đọc. Frontend gọi khi mở chuông.
+
+### Socket.IO `notification:new`
+Envelope `seq: null`, `meetingId: null`, `data: { notification }`. Gửi tới `user:{id}` của người nhận (socket tự ở kênh này khi kết nối). Người offline không nhận event, nhưng thông báo đã nằm trong Redis nên mở web là `GET /notifications` thấy. Client tải lại danh sách mỗi lần socket kết nối, kể cả kết nối lại sau khi mất mạng.
+
+| Khi | Ai nhận (trừ người thực hiện) |
+|---|---|
+| `POST /rooms/:roomId/meetings` | mọi thành viên — `MEETING_STARTED` |
+| `POST /rooms/:roomId/members` | người được thêm — `MEMBER_ADDED` |
+| `POST /rooms/join` (thành viên mới) | HOST — `MEMBER_JOINED` |
+| `DELETE /rooms/:roomId/members/:userId` | người bị kick — `KICKED` |
+| `POST /rooms/:roomId/dissolve` | mọi thành viên — `ROOM_DISSOLVED` |
+
+Lỗi khi lưu hoặc phát thông báo chỉ ghi log, không làm REST gốc thất bại.

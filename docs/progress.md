@@ -1471,3 +1471,26 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Chưa kiểm:** UI trên trình duyệt (toast, chuyển trang, danh sách tự tải lại). Webhook `room_finished` tới muộn hơn khung chờ 1,5 s của script thì chỉ có unit test (`modifiedCount 0` → không phát) bảo đảm.
 - **Dữ liệu thử còn trong DB dev:** user `re_*` / `rt_*`, phòng `re *` (đã giải tán), `rt *`.
 - **Commit:** chưa (user tự commit).
+
+## 2026-12-09 — Chuông thông báo qua Redis (nhánh `feature/notification`, ADR-041)
+
+- **Vì sao:** user muốn có thông báo "như các app bình thường, đơn giản". User chốt: **không thêm DB mới**; người offline lúc sự việc xảy ra thì khi online vẫn thấy. Nhánh tách từ `fix/event` `af6558e`, vì dùng lại kênh `user:{id}` và publisher của ADR-040.
+- **Đã làm:**
+  - Backend: `NotificationType` (`shared/enums.ts`); `RedisService.lrange`; `RealtimePublisher.publishNotification`; module `notifications` (`NotificationsService.notify` / `list` / `markRead`, `GET /notifications`, `POST /notifications/read`, đăng ký `AppModule`). `notify` bỏ người thực hiện, ghi List Redis cho từng người nhận (`LPUSH` + `LTRIM 0 19` + `EXPIRE` 7 ngày), rồi đẩy realtime, và không bao giờ ném lỗi. Phần tử hỏng đọc từ Redis thì bỏ qua. `RoomsService.sendNotification` (đọc tên phòng + tên người thực hiện để ghép câu) được gọi ở vào bằng mã (báo HOST), thêm, kick, giải tán. `MeetingsService.notifyMeetingStarted` được gọi ở `startMeeting`.
+  - Frontend: `services/notification.service.ts`; `features/notifications/components/NotificationBell.tsx` thay nút chuông tĩnh trong `AppShell`: tải danh sách mỗi lần socket kết nối, nhận `notification:new`, hiện số chưa đọc (bỏ chấm đỏ cố định), mở chuông thì đánh dấu đã đọc, bấm thông báo mở phòng (trừ KICKED / ROOM_DISSOLVED). CSS dùng lại `.global-search-*`.
+  - Tài liệu: spec + plan `docs/task/notification/`; PROJECT_CONTEXT §9; `endpoint.md` mục Notifications; DB_DESIGN phần E (2 key Redis); ADR-041.
+- **Kiểm tra:**
+  - Test viết trước, fail đúng chỗ rồi mới code: publisher 2 fail → 14/14; notifications (module chưa có) → 9/9; rooms 4 fail → 68/68 (1 test tự sửa vì mock chain sai, không phải lỗi code); meetings 1 fail → 64/64.
+  - Toàn bộ backend: `npx vitest run` 21 file **411/411**; lint exit 0; build exit 0.
+  - Frontend: `tsc --noEmit` exit 0; `next lint` 3 file sạch; `npm run build` exit 0 (lúc đó cổng 3000 trống).
+  - **Chạy thật** (sau `docker restart backend-dev`, script đồ bỏ 3 user): **14/14 PASS**:
+    - HOST online nhận "Lan vừa vào phòng …" ngay, envelope đúng, người thực hiện không nhận.
+    - A, B offline lúc HOST thêm B và bắt đầu buổi học → `GET` thấy đúng thông báo, mới nhất trước, đúng số chưa đọc; HOST không nhận thông báo do chính mình làm.
+    - `read` → 204, chưa đọc về 0; A online bị kick nhận ngay, sau mốc đọc tính là 1 chưa đọc.
+    - Giải tán: B nhận, A (đã bị kick) và HOST không nhận; không token → 401.
+    - Đọc thẳng Redis: `LLEN` của B = 3, TTL 604.792 s (~7 ngày), `readAt` có TTL, JSON đúng hình dạng.
+  - Lần chạy đầu gặp `502` khi tạo buổi học: LiveKit `createRoom` trả "Unknown internal error", lần sau qua. Lỗi ở máy chủ media, xảy ra trước code thông báo, chưa điều tra thêm.
+- **Chưa kiểm:** UI chuông trên trình duyệt (badge, panel, đóng khi bấm ra ngoài, chuyển trang).
+- **Sửa sau khi user test trình duyệt (2026-12-09):** (1) panel bị bóp còn ~38 px vì `.global-search-results` khai báo sau `.notification-panel`, cùng độ ưu tiên nên `width: 100%` / `left: 0` đè lên → đổi selector thành `.global-search-results.notification-panel`; (2) badge số đặt ở góc trong nút nên che icon chuông → dời ra ngoài góc (`top/right: -7px`).
+- **Dữ liệu thử còn trong DB dev / Redis:** user `nt_*`, phòng `Nhóm …` (đã giải tán), key `notifications:*` của các user đó (tự hết hạn sau 7 ngày).
+- **Commit:** chưa.

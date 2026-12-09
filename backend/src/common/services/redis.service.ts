@@ -58,6 +58,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     await this.client.lTrim(key, start, stop);
   }
 
+  // Đọc đoạn [start, stop] của List (dùng cho notifications:{userId})
+  async lrange(key: string, start: number, stop: number): Promise<string[]> {
+    return this.client.lRange(key, start, stop);
+  }
+
   async sadd(key: string, ...members: string[]): Promise<number> {
     return this.client.sAdd(key, members);
   }

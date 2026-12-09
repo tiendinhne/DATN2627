@@ -215,3 +215,31 @@ describe('RealtimePublisher AI', () => {
     );
   });
 });
+
+describe('RealtimePublisher notification', () => {
+  it('publishNotification gửi notification:new tới kênh user: của từng người nhận', () => {
+    const emit = vi.fn();
+    const namespace = { to: vi.fn().mockReturnValue({ emit }) };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+    const notification = { id: 'n1', type: 'KICKED', roomId: 'room-id', text: 't', createdAt: 'x' };
+
+    publisher.publishNotification({ actorId: 'host', roomId: 'room-id', userIds: ['a', 'b'], notification });
+
+    expect(namespace.to).toHaveBeenCalledWith(['user:a', 'user:b']);
+    expect(emit).toHaveBeenCalledWith(
+      'notification:new',
+      expect.objectContaining({ v: 1, seq: null, actorId: 'host', roomId: 'room-id', meetingId: null, data: { notification } }),
+    );
+  });
+
+  it('publishNotification không emit khi không có người nhận', () => {
+    const namespace = { to: vi.fn() };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+
+    publisher.publishNotification({ actorId: 'u', roomId: 'r', userIds: [], notification: {} });
+
+    expect(namespace.to).not.toHaveBeenCalled();
+  });
+});

@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { MeetingsService } from './meetings.service.js';
-import { EndReason, MeetingStatus, RoomRole, RoomStatus } from '../../shared/enums.js';
+import { EndReason, MeetingStatus, NotificationType, RoomRole, RoomStatus } from '../../shared/enums.js';
 
 // Query Mongoose giả: lean/sort/skip/limit/select nối chuỗi, exec() trả result
 function query(result: unknown) {
@@ -108,6 +108,8 @@ function build() {
     leaveMeeting: vi.fn().mockResolvedValue(undefined),
     publishRoomChanged: vi.fn(),
   };
+  // Chuông thông báo: notify không bao giờ ném (spec notification §4)
+  const notifications = { notify: vi.fn().mockResolvedValue(undefined) };
   const service = new MeetingsService(
     meetingModel as any,
     participantModel as any,
@@ -117,8 +119,9 @@ function build() {
     media as any,
     whiteboard as any,
     realtime as any,
+    notifications as any,
   );
-  return { service, meetingModel, participantModel, roomModel, access, redis, media, whiteboard, realtime };
+  return { service, meetingModel, participantModel, roomModel, access, redis, media, whiteboard, realtime, notifications };
 }
 
 // Lỗi trùng unique index của Mongo
@@ -906,5 +909,40 @@ describe('room:changed — buổi học bắt đầu / kết thúc (spec room_ev
 
     await expect(service.endMeeting(meetingId, EndReason.HOST_ENDED, endedAt, userId)).resolves.toBeUndefined();
     expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe('thông báo ở chuông — buổi học bắt đầu (spec notification §2)', () => {
+  it('báo mọi thành viên (notify tự bỏ người bắt đầu), kèm tên phòng và tên buổi học', async () => {
+    const { service, meetingModel, roomModel, notifications } = build();
+    meetingModel.create.mockResolvedValue(fakeMeeting());
+    roomModel.findById.mockReturnValue(query({ name: 'Nhóm Toán' }));
+
+    await service.startMeeting(userId, roomId, { title: 'Ôn thi' });
+
+    expect(notifications.notify).toHaveBeenCalledWith({
+      userIds: ['member-1', 'member-2'],
+      actorId: userId,
+      type: NotificationType.MEETING_STARTED,
+      roomId,
+      text: 'Phòng "Nhóm Toán" vừa bắt đầu buổi học "Ôn thi"',
+    });
+  });
+
+  it('tạo buổi học lỗi (409) → không báo', async () => {
+    const { service, meetingModel, notifications } = build();
+    meetingModel.findOne.mockReturnValue(query(fakeMeeting()));
+
+    await expect(service.startMeeting(userId, roomId, { title: 'x' })).rejects.toBeInstanceOf(ConflictException);
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('đọc danh sách thành viên lỗi → không ném, buổi học vẫn tạo được', async () => {
+    const { service, meetingModel, access, notifications } = build();
+    meetingModel.create.mockResolvedValue(fakeMeeting());
+    access.listMemberIds.mockRejectedValue(new Error('mongo down'));
+
+    await expect(service.startMeeting(userId, roomId, { title: 'x' })).resolves.toMatchObject({ id: meetingId });
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 });

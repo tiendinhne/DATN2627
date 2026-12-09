@@ -128,6 +128,23 @@ export class RealtimePublisher {
       });
   }
 
+  // Thông báo ở chuông: gửi ngay cho người đang online qua kênh user:{id}.
+  // Người offline không mất — NotificationsService đã ghi vào Redis trước khi gọi hàm này (spec notification §4)
+  publishNotification(input: { actorId: string | null; roomId: string; userIds: string[]; notification: unknown }) {
+    if (input.userIds.length === 0) return;
+    this.requireNamespace()
+      .to(input.userIds.map((id) => `user:${id}`))
+      .emit('notification:new', {
+        v: 1,
+        seq: null,
+        ts: new Date().toISOString(),
+        actorId: input.actorId,
+        roomId: input.roomId,
+        meetingId: null,
+        data: { notification: input.notification },
+      });
+  }
+
   // Whiteboard: snapshot gửi riêng socket vừa meeting:join (spec whiteboard §3.2)
   sendSnapshot(
     socket: Socket,

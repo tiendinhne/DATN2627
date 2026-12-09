@@ -540,6 +540,8 @@ export class AiRequest {
 | `wb:persist-lock:{meetingId}` | String | 15 s | Khoá giới hạn ghi Mongo |
 | `wb:seq:{meetingId}` | String (INCR) | 24h | Bộ đếm seq |
 | `presence:{meetingId}` | Set | 24h | userId đang online — webhook joined (SADD) / left (SREM) ghi, finalize xoá khi meeting kết thúc |
+| `notifications:{userId}` | List (JSON, mới nhất ở đầu) | 7 ngày (gia hạn mỗi lần có thông báo) | Chuông thông báo, tối đa 20 phần tử `{ id, type, roomId, text, createdAt }` — LPUSH + LTRIM `[phát sinh kỹ thuật]` (ADR-041) |
+| `notifications:{userId}:readAt` | String (ISO) | 7 ngày | Mốc đã đọc; chưa đọc = `createdAt > readAt` |
 | `lock:{jobName}` | String | 30s | Distributed lock cho cron (SET NX PX) |
 | `rl:{scope}:{id}` | String | tuỳ | Rate limit counter |
 | `socket.io#*` | (adapter tự quản) | — | Pub/Sub broadcast giữa instance |
