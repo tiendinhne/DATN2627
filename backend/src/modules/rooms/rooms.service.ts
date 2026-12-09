@@ -20,11 +20,12 @@ import type { UserDocument } from '../users/schemas/user.schema.js';
 import { RoomAccessService } from '../room-members/room-access.service.js';
 import { MeetingsService } from '../meetings/meetings.service.js';
 import { RedisService } from '../../common/services/redis.service.js';
-import { MeetingStatus, RoomRole, RoomStatus } from '../../shared/enums.js';
+import { MeetingStatus, NotificationType, RoomRole, RoomStatus } from '../../shared/enums.js';
 import { RoomAction } from '../../shared/permissions.js';
 import { CreateRoomDto } from './dto/create-room.dto.js';
 import { UpdateRoomDto } from './dto/update-room.dto.js';
 import { RealtimePublisher } from '../realtime/realtime-publisher.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 // Mã tham gia: 8 ký tự base32, ngẫu nhiên, không tuần tự (§16)
 const JOIN_CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -97,6 +98,7 @@ export class RoomsService {
     // Kick / rời / giải tán ảnh hưởng meeting đang diễn ra (spec meeting §8)
     private meetings: MeetingsService,
     private realtime: RealtimePublisher,
+    private notifications: NotificationsService,
   ) {}
 
   // POST /rooms — người tạo thành HOST
@@ -143,6 +145,14 @@ export class RoomsService {
     }
 
     await this.roomModel.updateOne({ _id: room._id }, { $inc: { memberCount: 1 } }).exec();
+    await this.notifyRoomChanged(String(room._id), userId);
+    await this.sendNotification({
+      roomId: String(room._id),
+      actorId: userId,
+      userIds: [String(room.ownerId)],
+      type: NotificationType.MEMBER_JOINED,
+      text: (roomName, actorName) => `${actorName} vừa vào phòng "${roomName}"`,
+    });
     return toRoomResponse({ ...room, memberCount: (room.memberCount ?? 0) + 1 }, RoomRole.MEMBER);
   }
 
@@ -269,6 +279,7 @@ export class RoomsService {
     if (!room) {
       throw new NotFoundException('Room không tồn tại');
     }
+    await this.notifyRoomChanged(roomId, userId);
     return toRoomResponse(room, member.role);
   }
 
@@ -344,6 +355,14 @@ export class RoomsService {
     }
 
     await this.roomModel.updateOne({ _id: roomId }, { $inc: { memberCount: 1 } }).exec();
+    await this.notifyRoomChanged(roomId, hostId);
+    await this.sendNotification({
+      roomId,
+      actorId: hostId,
+      userIds: [String(user._id)],
+      type: NotificationType.MEMBER_ADDED,
+      text: (roomName) => `Bạn được thêm vào phòng "${roomName}"`,
+    });
     return {
       userId: String(user._id),
       displayName: user.displayName ?? '',
@@ -373,6 +392,15 @@ export class RoomsService {
     // Đưa ra khỏi cuộc gọi đang diễn ra — hàm không ném lỗi, kick vẫn 204
     await this.meetings.removeFromActiveMeeting(roomId, targetUserId);
     await this.realtime.revokeUser(roomId, targetUserId, hostId, 'KICKED');
+    // Thành viên còn lại tải lại danh sách (người bị kick đã nhận room:access_revoked)
+    await this.notifyRoomChanged(roomId, hostId);
+    await this.sendNotification({
+      roomId,
+      actorId: hostId,
+      userIds: [targetUserId],
+      type: NotificationType.KICKED,
+      text: (roomName) => `Bạn đã bị mời ra khỏi phòng "${roomName}"`,
+    });
   }
 
   // DELETE /rooms/:roomId/members/me — MEMBER tự rời. HOST không rời được, chỉ giải tán (ADR-020)
@@ -386,6 +414,7 @@ export class RoomsService {
     // Rời phòng thì rời luôn cuộc gọi đang diễn ra
     await this.meetings.removeFromActiveMeeting(roomId, userId);
     await this.realtime.revokeUser(roomId, userId, userId, 'LEFT');
+    await this.notifyRoomChanged(roomId, userId);
   }
 
   // POST /rooms/:roomId/dissolve — chỉ HOST. Giữ room_members làm lịch sử.
@@ -401,7 +430,53 @@ export class RoomsService {
       .exec();
     // Kết thúc meeting đang diễn ra (ROOM_DISSOLVED) + đóng room LiveKit — hàm không ném lỗi
     await this.meetings.endActiveMeetingOfRoom(roomId);
-    await this.realtime.revokeRoom(roomId, hostId);
+    // room_members được giữ khi giải tán → vẫn lấy được danh sách để báo từng người
+    const memberIds = await this.access.listMemberIds(roomId);
+    await this.realtime.revokeRoom(roomId, hostId, memberIds);
+    await this.sendNotification({
+      roomId,
+      actorId: hostId,
+      userIds: memberIds,
+      type: NotificationType.ROOM_DISSOLVED,
+      text: (roomName) => `Phòng "${roomName}" đã bị giải tán`,
+    });
+  }
+
+  // Báo mọi thành viên phòng có thay đổi (room:changed) — client tự tải lại.
+  // KHÔNG BAO GIỜ ném: thao tác chính đã ghi DB xong, lỗi báo chỉ ghi log (spec room_events §2.1)
+  private async notifyRoomChanged(roomId: string, actorId: string) {
+    try {
+      const userIds = await this.access.listMemberIds(roomId);
+      this.realtime.publishRoomChanged({ actorId, roomId, userIds });
+    } catch (err) {
+      this.logger.error(`Không báo được room:changed cho room ${roomId}: ${err}`);
+    }
+  }
+
+  // Thông báo ở chuông: đọc lại tên phòng + tên người thực hiện để ghép câu.
+  // KHÔNG BAO GIỜ ném — thao tác chính đã xong, lỗi chỉ ghi log (spec notification §4)
+  private async sendNotification(input: {
+    roomId: string;
+    actorId: string;
+    userIds: string[];
+    type: NotificationType;
+    text: (roomName: string, actorName: string) => string;
+  }) {
+    try {
+      const [room, actor] = await Promise.all([
+        this.roomModel.findById(input.roomId).select('name').lean().exec(),
+        this.userModel.findById(input.actorId).select('displayName').lean().exec(),
+      ]);
+      await this.notifications.notify({
+        userIds: input.userIds,
+        actorId: input.actorId,
+        type: input.type,
+        roomId: input.roomId,
+        text: input.text(room?.name ?? '', actor?.displayName || 'Một thành viên'),
+      });
+    } catch (err) {
+      this.logger.error(`Không gửi được thông báo ${input.type} của room ${input.roomId}: ${err}`);
+    }
   }
 
   // Xoá thành viên; chỉ giảm memberCount khi thật sự xoá được → 2 request cùng lúc không trừ 2 lần

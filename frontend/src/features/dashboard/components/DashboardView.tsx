@@ -17,6 +17,7 @@ import { useAuth } from '@/context/auth.context';
 import { getMyMeetingStats } from "@/services/meeting.service";
 import { createRoom, joinRoom, listMyRooms } from "@/services/room.service";
 import type { MyMeetingStats, Room as BackendRoom } from "@/types/backend";
+import { useRoomEventsKey } from "@/features/room/hooks/useRoomEventsKey";
 import { useNow } from "./hooks/useNow";
 import { getGreeting, formatEyebrow } from "./utils/greeting";
 
@@ -49,6 +50,9 @@ export function DashboardView({
     }
   }, [token, isLoading, router]);
 
+  // Tăng mỗi khi có phòng thay đổi (room:changed / room:access_revoked) → 2 effect dưới tải lại
+  const roomEventsKey = useRoomEventsKey(token);
+
   // Load danh sách phòng thật từ backend
   useEffect(() => {
     if (!token) return;
@@ -63,7 +67,7 @@ export function DashboardView({
       .finally(() => {
         setIsFetchingRooms(false);
       });
-  }, [token]);
+  }, [token, roomEventsKey]);
 
   useEffect(() => {
     if (!token) return;
@@ -72,7 +76,7 @@ export function DashboardView({
       .catch((err) => {
         console.error("Lỗi tải thống kê cuộc họp:", err);
       });
-  }, [token]);
+  }, [token, roomEventsKey]);
 
   if (isLoading) {
     return (

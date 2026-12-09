@@ -50,10 +50,11 @@ describe('RealtimePublisher', () => {
       }),
     );
     expect(namespace.in).toHaveBeenCalledWith('user:user-id');
-    expect(socketsLeave).toHaveBeenCalledWith('room:room-id');
+    // Rời cả kênh chat lẫn kênh trang phòng (presence, room:changed) — không dựa vào client tự ngắt
+    expect(socketsLeave).toHaveBeenCalledWith(['room:room-id', 'room-page:room-id']);
   });
 
-  it('removes all sockets from a dissolved room', async () => {
+  it('báo giải tán tới kênh user: của mọi thành viên, mọi socket rời cả 2 kênh phòng', async () => {
     const emit = vi.fn();
     const socketsLeave = vi.fn().mockResolvedValue(undefined);
     const namespace = {
@@ -63,14 +64,40 @@ describe('RealtimePublisher', () => {
     const publisher = new RealtimePublisher();
     publisher.setNamespace(namespace as any);
 
-    await publisher.revokeRoom('room-id', 'host-id');
+    await publisher.revokeRoom('room-id', 'host-id', ['host-id', 'member-id']);
 
-    expect(namespace.to).toHaveBeenCalledWith('room:room-id');
+    expect(namespace.to).toHaveBeenCalledWith(['user:host-id', 'user:member-id']);
     expect(emit).toHaveBeenCalledWith(
       'room:access_revoked',
-      expect.objectContaining({ data: { reason: 'DISSOLVED' } }),
+      expect.objectContaining({ roomId: 'room-id', actorId: 'host-id', data: { reason: 'DISSOLVED' } }),
     );
-    expect(socketsLeave).toHaveBeenCalledWith('room:room-id');
+    expect(namespace.in).toHaveBeenCalledWith(['room:room-id', 'room-page:room-id']);
+    expect(socketsLeave).toHaveBeenCalledWith(['room:room-id', 'room-page:room-id']);
+  });
+
+  it('publishRoomChanged phát room:changed tới kênh user: của từng thành viên, data rỗng', () => {
+    const emit = vi.fn();
+    const namespace = { to: vi.fn().mockReturnValue({ emit }) };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+
+    publisher.publishRoomChanged({ actorId: null, roomId: 'room-id', userIds: ['a', 'b'] });
+
+    expect(namespace.to).toHaveBeenCalledWith(['user:a', 'user:b']);
+    expect(emit).toHaveBeenCalledWith(
+      'room:changed',
+      expect.objectContaining({ v: 1, seq: null, actorId: null, roomId: 'room-id', meetingId: null, data: {} }),
+    );
+  });
+
+  it('publishRoomChanged không emit khi phòng không còn thành viên', () => {
+    const namespace = { to: vi.fn() };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+
+    publisher.publishRoomChanged({ actorId: 'u', roomId: 'room-id', userIds: [] });
+
+    expect(namespace.to).not.toHaveBeenCalled();
   });
 });
 
@@ -186,5 +213,33 @@ describe('RealtimePublisher AI', () => {
         data: { requestId: 'req-12345678', status: 'failed', code: 'TIMEOUT', message: 'AI phản hồi quá lâu, hãy thử lại.' },
       }),
     );
+  });
+});
+
+describe('RealtimePublisher notification', () => {
+  it('publishNotification gửi notification:new tới kênh user: của từng người nhận', () => {
+    const emit = vi.fn();
+    const namespace = { to: vi.fn().mockReturnValue({ emit }) };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+    const notification = { id: 'n1', type: 'KICKED', roomId: 'room-id', text: 't', createdAt: 'x' };
+
+    publisher.publishNotification({ actorId: 'host', roomId: 'room-id', userIds: ['a', 'b'], notification });
+
+    expect(namespace.to).toHaveBeenCalledWith(['user:a', 'user:b']);
+    expect(emit).toHaveBeenCalledWith(
+      'notification:new',
+      expect.objectContaining({ v: 1, seq: null, actorId: 'host', roomId: 'room-id', meetingId: null, data: { notification } }),
+    );
+  });
+
+  it('publishNotification không emit khi không có người nhận', () => {
+    const namespace = { to: vi.fn() };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+
+    publisher.publishNotification({ actorId: 'u', roomId: 'r', userIds: [], notification: {} });
+
+    expect(namespace.to).not.toHaveBeenCalled();
   });
 });

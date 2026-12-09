@@ -152,6 +152,7 @@ export function RoomView({
     const pendingChanges = new Map<string, boolean>();
     let hasSnapshot = false;
     let heartbeat: ReturnType<typeof setInterval> | null = null;
+    let revokedTimer: ReturnType<typeof setTimeout> | null = null;
 
     socket.on("connect", () => {
       hasSnapshot = false;
@@ -216,20 +217,40 @@ export function RoomView({
         return next;
       });
     });
-    socket.on("room:access_revoked", (event: unknown) => {
+    // Phòng vừa đổi (tên, thành viên, buổi học) → tải lại cả 3 phần. Socket này đã ở kênh user:{id}
+    // nên nhận được mà không cần subscribe thêm (spec room_events §4)
+    socket.on("room:changed", (event: unknown) => {
       if (!event || typeof event !== "object") return;
       const envelope = event as { roomId?: unknown };
-      if (envelope.roomId === roomId) socket.disconnect();
+      if (envelope.roomId === roomId) setReloadKey((k) => k + 1);
+    });
+    // Bị kick / tự rời / phòng giải tán → báo lý do rồi về danh sách phòng
+    socket.on("room:access_revoked", (event: unknown) => {
+      if (!event || typeof event !== "object") return;
+      const envelope = event as { roomId?: unknown; data?: { reason?: unknown } };
+      if (envelope.roomId !== roomId) return;
+      socket.disconnect();
+      const reason = envelope.data?.reason;
+      setToast(
+        reason === "KICKED"
+          ? "Bạn đã bị mời ra khỏi phòng"
+          : reason === "DISSOLVED"
+            ? "Phòng đã bị giải tán"
+            : "Bạn đã rời phòng"
+      );
+      setToastType(reason === "LEFT" ? "success" : "error");
+      revokedTimer = setTimeout(() => router.push("/rooms"), 1500);
     });
 
     return () => {
       if (heartbeat) clearInterval(heartbeat);
+      if (revokedTimer) clearTimeout(revokedTimer);
       if (socket.connected) {
         socket.emit("room:presence:unsubscribe", { roomId });
       }
       socket.disconnect();
     };
-  }, [token, roomId]);
+  }, [token, roomId, router]);
 
   // Bắt đầu cuộc họp mới
   const handleStartMeeting = async (titleInput?: string) => {

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Bell,
   BookOpen,
   ChevronDown,
   GraduationCap,
@@ -22,6 +21,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useAuth } from "@/context/auth.context";
 import { searchMyRooms } from "@/services/room.service";
 import type { RoomSearchResponse } from "@/types/backend";
+import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 
 export type NavPage = "dashboard" | "room" | "profile" | "settings";
 
@@ -252,10 +252,7 @@ export function AppShell({
             <button className="icon-button" onClick={handleThemeChange} aria-label="Đổi giao diện">
               {isDark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <button className="icon-button notification" aria-label="Thông báo">
-              <Bell size={19} />
-              <span />
-            </button>
+            <NotificationBell />
             <div className="user-divider" />
             <button className="user-menu" onClick={() => router.push("/profile")}>
               <span className="avatar">{(user?.displayName || user?.username || "U")

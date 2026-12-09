@@ -11,6 +11,7 @@ import { WhiteboardModule } from './modules/whiteboard/whiteboard.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module.js';
 import { RedisModule } from './common/redis.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { RedisModule } from './common/redis.module.js';
     WhiteboardModule,
     RealtimeModule,
     AiAssistantModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

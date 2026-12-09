@@ -7,6 +7,7 @@ import { Modal } from "@/components/common/Modal";
 import { useAuth } from "@/context/auth.context";
 import { createRoom, joinRoom, listMyRooms } from "@/services/room.service";
 import type { Room } from "@/types/backend";
+import { useRoomEventsKey } from "../hooks/useRoomEventsKey";
 
 const ROOM_COLORS = ["#5667e9", "#e0534b", "#10b981", "#8b5cf6", "#f59e0b"];
 
@@ -22,6 +23,8 @@ export function RoomListView() {
   const [createName, setCreateName] = useState("");
   const [createDescription, setCreateDescription] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  // Tăng mỗi khi có phòng thay đổi (room:changed / room:access_revoked) → tải lại danh sách
+  const roomEventsKey = useRoomEventsKey(token);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -62,7 +65,7 @@ export function RoomListView() {
     return () => {
       isActive = false;
     };
-  }, [isAuthLoading, router, token]);
+  }, [isAuthLoading, router, token, roomEventsKey]);
 
   const handleCreateRoom = async (event: React.FormEvent) => {
     event.preventDefault();

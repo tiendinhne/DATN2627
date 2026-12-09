@@ -240,16 +240,41 @@ button.brand {
   position: relative;
 }
 
+/* Số thông báo chưa đọc trên chuông (trước là chấm đỏ cố định) */
 .notification span {
+  /* Đặt ra ngoài góc trên-phải để không che icon chuông */
   position: absolute;
-  right: 8px;
-  top: 7px;
-  width: 6px;
-  height: 6px;
+  right: -7px;
+  top: -7px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
   border: 2px solid white;
   border-radius: 99px;
   background: #f05f68;
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
   box-sizing: content-box;
+}
+
+/* Panel thông báo: dùng lại kiểu .global-search-*, chỉ đổi vị trí + cho chữ xuống dòng */
+.notification-bell {
+  position: relative;
+}
+
+/* Ghép 2 class để thắng .global-search-results (khai báo phía sau, có width: 100%; left: 0) */
+.global-search-results.notification-panel {
+  left: auto;
+  right: 0;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+}
+
+.notification-panel .global-search-result strong {
+  white-space: normal;
 }
 
 .user-divider {
