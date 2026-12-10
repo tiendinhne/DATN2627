@@ -1543,6 +1543,12 @@ button.brand {
   background: transparent;
 }
 
+/* PreJoin trong hộp thoại "Bắt đầu cuộc họp" (modal nền sáng) → khung tối cho nút thiết bị của LiveKit */
+.start-prejoin {
+  border-radius: 14px;
+  background: #111;
+}
+
 .board-area {
   min-width: 0;
   display: flex;
@@ -5201,4 +5207,38 @@ button.brand {
 .meeting-workspace.dark .chat-pending-file.in-input {
   border-bottom-color: #3a414d;
   background: transparent
+}
+
+/* Yêu cầu vào phòng / lời mời đang chờ (spec membership §6) */
+.invitations-card {
+  margin-bottom: 22px;
+  padding: 20px 24px;
+}
+
+.pending-block {
+  padding: 4px 24px 16px;
+  border-bottom: 1px solid #e7e9f1;
+}
+
+.pending-block h3 {
+  margin: 8px 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pending-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.pending-row .member-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pending-actions {
+  display: flex;
+  gap: 8px;
 }

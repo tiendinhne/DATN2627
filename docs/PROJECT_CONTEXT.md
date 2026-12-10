@@ -107,6 +107,7 @@ GVHD nêu rõ: nhân bản server mà code không hỗ trợ distributed thì **
 | Rate limit | counter in-memory | **Redis** (`INCR` + `EXPIRE`) |
 | File upload | ghi `/tmp` local | **Amazon S3 qua presigned URL** |
 | Cron job | `@Cron` chạy mọi replica | **Distributed lock** |
+| Thêm / bớt thành viên + `memberCount` | 2 lệnh rời rạc | **Mongo transaction** (single-node replica set, §7.8) |
 
 **Quy tắc kiểm tra khi code:** *"Nếu request tiếp theo của user này rơi vào instance khác, có còn đúng không?"* Nếu không → state đang sai chỗ.
 
@@ -133,6 +134,14 @@ Auto-scale sẽ thu hồi instance đang có kết nối. Cần: `GET /health` (
 ### 7.7 Không dựng integration event bus riêng
 
 Socket.IO Redis adapter đã lo toàn bộ fan-out giữa các instance, và backend không giữ state trong RAM nên không có cache nào cần invalidate cross-instance. Thêm một message bus nữa sẽ vi phạm nguyên tắc "mỗi công nghệ phải có lý do" mà không giải quyết vấn đề nào có thật.
+
+### 7.8 Transaction cho thay đổi membership `[phát sinh kỹ thuật]` (ADR-042)
+
+Mọi thay đổi membership — HOST duyệt yêu cầu, người được mời chấp nhận, nhập mã khi đã được mời, kick, tự rời — chạy trong `connection.transaction()` của Mongoose: claim bản ghi chờ (`room_requests`) → giữ chỗ bằng `updateOne` có điều kiện `status: ACTIVE, memberCount < 50` → tạo / xoá `room_members`. Hai request tranh chỗ cuối, hoặc đụng lệnh giải tán, cùng ghi document `rooms` nên Mongo tuần tự hoá bằng write conflict (driver tự retry) — đúng cả khi chạy nhiều instance. Emit (`room:changed`, chuông) chỉ chạy **sau commit**, không bao giờ trong callback transaction (callback có thể chạy lại khi retry).
+
+**Limitations** (ghi vào báo cáo):
+- Mongo chạy **single-node replica set** (`rs0`) chỉ để có transaction — **không có HA**, Mongo vẫn là single point of failure như Redis (§7.5).
+- Event phát sau commit có thể mất nếu instance crash ngay sau commit (client vẫn đúng khi tải lại REST). Outbox Pattern để Future work.
 
 ## 8. Bandwidth — ràng buộc quyết định mục tiêu
 đọc mục 6,7 docs/architecture/webrtc.md
@@ -184,7 +193,7 @@ Socket.IO **chỉ** cho application data. Không bao giờ audio/video/screen.
 | `room:presence_changed` | envelope `seq: null`, `data: { userId, online }` — kênh `room-page:{roomId}` trừ socket gửi `[phát sinh kỹ thuật]` |
 | `chat:new` | envelope chuẩn, `data: { message }` — emit tới `room:{roomId}`; client lọc theo `meetingId` cho khung chat meeting |
 | `room:access_revoked` | envelope chuẩn, `data: { reason: 'LEFT' \| 'KICKED' \| 'DISSOLVED' }`; phát tới `user:{id}` (LEFT/KICKED: người đó; DISSOLVED: mọi thành viên), rồi server ép socket rời cả `room:{roomId}` và `room-page:{roomId}` |
-| `room:changed` | envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` null khi hệ thống tự kết thúc buổi học. Phát tới `user:{id}` của mọi thành viên khi sửa phòng, có người vào / được thêm / bị kick / rời, bắt đầu hoặc kết thúc buổi học (trừ khi giải tán). Client tự gọi lại REST `[phát sinh kỹ thuật]` (ADR-040) |
+| `room:changed` | envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` null khi hệ thống tự kết thúc buổi học. Phát tới `user:{id}` của mọi thành viên khi sửa phòng, có người vào / được thêm / bị kick / rời, bắt đầu hoặc kết thúc buổi học (trừ khi giải tán); và tới người liên quan chưa là thành viên (người xin vào / được mời) khi yêu cầu / lời mời đổi trạng thái (ADR-042, spec membership §5.2). Client tự gọi lại REST `[phát sinh kỹ thuật]` (ADR-040) |
 | `notification:new` | envelope `seq: null`, `meetingId: null`, `data: { notification: { id, type, roomId, text, createdAt } }`; tới `user:{id}` của từng người nhận, không gửi cho người thực hiện. Bản lưu ở Redis `notifications:{userId}` cho người offline `[phát sinh kỹ thuật]` (ADR-041) |
 | `wb:ops` | envelope, `data: { elements[] }` — chỉ element thắng, kênh `meeting:{id}` trừ người gửi |
 | `wb:pointer` | envelope `seq` null, `data: { userId, displayName, x, y, tool, button }` — volatile |

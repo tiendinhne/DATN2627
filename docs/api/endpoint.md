@@ -85,8 +85,12 @@ Tham gia phòng bằng mã (link `/join/:code` ở frontend gọi cùng API).
 |---|---|---|
 | code | string | 8 ký tự A–Z, 2–7 (không phân biệt hoa thường) |
 
-- Response `200`: room response. Đã là thành viên thì trả luôn, không tính thêm.
+- Response `200` (ADR-042):
+  - đã là thành viên → `{ status: "JOINED", room }` (room response);
+  - HOST đã mời người này → thành thành viên ngay (transaction), `{ status: "JOINED", room }` với `myRole: "MEMBER"`;
+  - còn lại → tạo yêu cầu chờ HOST duyệt, `{ status: "PENDING", room: { id, name } }` (không lộ mã / mô tả). Nhập lại khi đang chờ vẫn `PENDING`, không tạo bản ghi mới, không gia hạn.
 - `404`: sai mã **hoặc** phòng đã giải tán (cùng thông báo).
+- `409`: phòng đã có 50 yêu cầu chờ duyệt; hoặc (khi đã được mời) phòng đủ 50 thành viên.
 - `429`: quá 10 lần/phút mỗi user (Redis `ratelimit:join:{userId}`).
 
 ### GET /rooms
@@ -98,6 +102,10 @@ Phòng của tôi (chỉ phòng đang hoạt động), mới tham gia trước.
 | limit | number | 20 | 1–50 |
 
 Response `200`: `{ items: (RoomResponse & { hasActiveMeeting: boolean })[], page, limit, hasMore }`. `hasActiveMeeting` phản ánh phòng có meeting đang `ACTIVE` hay không.
+
+### GET /rooms/invitations `[phát sinh kỹ thuật]` (ADR-042)
+Lời mời vào phòng còn hạn của tôi, chỉ phòng còn hoạt động, mới nhất trước, tối đa 50.
+Response `200`: `{ items: [{ roomId, roomName, invitedByName, createdAt }] }`.
 
 ### GET /rooms/search?q=... `[phát sinh kỹ thuật]`
 Tìm phòng trong các phòng user là thành viên.
@@ -127,7 +135,7 @@ Danh sách thành viên, HOST đứng đầu rồi theo thời gian vào phòng.
 Response `200`: `[{ userId, email, displayName, avatarUrl, role, joinedAt }]`.
 
 ### GET /rooms/:roomId/members/search?q=...
-Tìm user theo tiền tố email hoặc username để HOST chọn thêm vào phòng. Chỉ trả tối đa 10 kết quả và loại user đã là thành viên.
+Tìm user theo tiền tố email hoặc username để HOST chọn mời vào phòng. Chỉ trả tối đa 10 kết quả và loại user đã là thành viên.
 
 | Query | Kiểu | Ràng buộc |
 |---|---|---|
@@ -136,16 +144,40 @@ Tìm user theo tiền tố email hoặc username để HOST chọn thêm vào ph
 - Response `200`: `[{ id, email, username, displayName, avatarUrl }]`.
 - `400`: query không hợp lệ. `403`: không phải HOST.
 
-### POST /rooms/:roomId/members
-Thêm một người **đã có tài khoản** vào phòng bằng email, với role MEMBER (`invitedBy` = HOST). Quyền: HOST.
+### Yêu cầu vào phòng & lời mời `[phát sinh kỹ thuật]` (ADR-042)
+Bỏ `POST /rooms/:roomId/members` (thêm thẳng). Bản ghi chờ nằm ở `room_requests`, hết hạn sau 3 ngày. Duyệt / chấp nhận chạy trong Mongo transaction, giới hạn 50 thành viên / phòng. `roomId` / `userId` sai định dạng → `400`. "Không còn" (`404`) = đã bị xử lý ở nơi khác hoặc đã hết hạn.
+
+#### POST /rooms/:roomId/invitations
+HOST mời một người **đã có tài khoản** bằng email. Quyền: HOST.
 
 | Body | Kiểu | Ràng buộc |
 |---|---|---|
 | email | string | email hợp lệ; tự trim + chữ thường |
 
-- Response `201`: `{ userId, displayName, avatarUrl, role, joinedAt }` (cùng dạng một phần tử của `GET /members`).
-- `400`: email sai định dạng. `403`: không phải HOST.
-- `404`: email chưa đăng ký tài khoản (không gửi mail mời). `409`: người đó đã ở trong phòng.
+- Response `201`: `{ status: "INVITED" }`; hoặc `{ status: "JOINED" }` nếu người đó đang xin vào (hai bên đã đồng ý → duyệt luôn).
+- `400`: email sai định dạng. `403`: không phải HOST. `404`: email chưa đăng ký tài khoản.
+- `409`: người đó đã ở trong phòng · đã mời, đang chờ chấp nhận · phòng đã có 50 lời mời chờ · (khi duyệt luôn) phòng đủ 50 thành viên.
+
+#### GET /rooms/:roomId/requests
+HOST xem yêu cầu vào phòng + lời mời đang chờ, mới nhất trước. Quyền: HOST.
+Response `200`: `{ items: [{ userId, type, displayName, email, avatarUrl, createdAt }] }`, `type` ∈ `REQUEST` · `INVITE`. `403`: không phải HOST.
+
+#### POST /rooms/:roomId/requests/:userId/approve
+HOST duyệt yêu cầu vào phòng. Quyền: HOST.
+- Response `204`.
+- `403`: không phải HOST. `404`: không còn yêu cầu. `409`: phòng đủ 50 thành viên / phòng không còn hoạt động (yêu cầu được giữ nguyên).
+
+#### DELETE /rooms/:roomId/requests/:userId
+HOST từ chối yêu cầu **hoặc** hủy lời mời đã gửi. Quyền: HOST.
+- Response `204`. `403`: không phải HOST. `404`: không còn bản ghi.
+
+#### POST /rooms/:roomId/invitations/accept
+Người được mời chấp nhận. Quyền: chính người được mời.
+- Response `200`: `{ room }` (room response, `myRole: "MEMBER"`).
+- `404`: không có lời mời (đã hủy / hết hạn). `409`: phòng đủ 50 thành viên / không còn hoạt động.
+
+#### DELETE /rooms/:roomId/invitations/me
+Người được mời từ chối. Response `204`. `404`: không có lời mời.
 
 ### DELETE /rooms/:roomId/members/me
 Tự rời phòng. Quyền: thành viên không phải HOST.
@@ -316,13 +348,14 @@ Sau khi lưu thành công, server phát đúng một `chat:new` vào `room:{room
 Khi thành viên rời/bị kick hoặc Room giải tán, server phát `room:access_revoked` (envelope chuẩn, `data.reason` là `LEFT`, `KICKED` hoặc `DISSOLVED`) tới kênh `user:{id}`: rời/kick gửi cho người đó, giải tán gửi cho mọi thành viên. Sau đó server buộc các socket trên mọi Backend instance rời cả `room:{roomId}` lẫn `room-page:{roomId}` qua Redis Adapter. Trang phòng hiện lý do rồi chuyển về `/rooms`.
 
 #### `room:changed` `[phát sinh kỹ thuật]` (ADR-040)
-Server → Client, envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` là người thao tác, hoặc `null` khi hệ thống tự kết thúc buổi học. Gửi tới `user:{id}` của mọi thành viên hiện tại (socket tự ở kênh này khi kết nối, không cần subscribe), sau khi ghi DB xong, khi:
+Server → Client, envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` là người thao tác, hoặc `null` khi hệ thống tự kết thúc buổi học. Gửi tới `user:{id}` của mọi thành viên hiện tại — và của người liên quan chưa là thành viên (người xin vào / được mời, ADR-042) — (socket tự ở kênh này khi kết nối, không cần subscribe), sau khi ghi DB xong (sau commit transaction), khi:
 
 | Thao tác | REST |
 |---|---|
 | Sửa tên / mô tả phòng | `PATCH /rooms/:roomId` |
-| Vào phòng bằng mã (chỉ khi là thành viên mới) | `POST /rooms/join` |
-| HOST thêm thành viên (người được thêm cũng nhận) | `POST /rooms/:roomId/members` |
+| Có thành viên mới: HOST duyệt / người được mời chấp nhận / nhập mã khi đã được mời (người mới cũng nhận) | `POST .../requests/:userId/approve`, `POST .../invitations/accept`, `POST /rooms/:roomId/invitations` (JOINED), `POST /rooms/join` (JOINED) |
+| Có yêu cầu vào phòng (chỉ HOST nhận) · lời mời bị từ chối (chỉ HOST) | `POST /rooms/join` (PENDING), `DELETE .../invitations/me` |
+| HOST mời / từ chối yêu cầu / hủy lời mời (chỉ người liên quan nhận — chưa là thành viên) | `POST /rooms/:roomId/invitations`, `DELETE .../requests/:userId` |
 | Kick / tự rời (gửi cho thành viên còn lại) | `DELETE /rooms/:roomId/members/:userId`, `DELETE /rooms/:roomId/members/me` |
 | Bắt đầu buổi học | `POST /rooms/:roomId/meetings` |
 | Kết thúc buổi học (HOST hoặc webhook LiveKit; không gửi khi giải tán phòng) | `POST /meetings/:meetingId/end`, webhook |
@@ -406,7 +439,7 @@ Khi gửi file: gọi API tạo upload → PUT `File` vào `upload.url` với `u
 Chuông thông báo, lưu ở Redis (không có collection Mongo). Header `Authorization: Bearer <accessToken>`; chỉ đọc thông báo của chính mình (userId lấy từ JWT). Không có body / query.
 
 ### GET /notifications
-`200 { items: { id, type, roomId, text, createdAt }[], unreadCount }`, mới nhất trước, tối đa 20. `type` ∈ `MEETING_STARTED` · `MEMBER_ADDED` · `MEMBER_JOINED` · `KICKED` · `ROOM_DISSOLVED` (`shared/enums.ts`). `unreadCount` là số thông báo tạo sau lần đọc cuối. Thông báo được giữ 7 ngày kể từ thông báo mới nhất. `401` khi không có token.
+`200 { items: { id, type, roomId, text, createdAt }[], unreadCount }`, mới nhất trước, tối đa 20. `type` ∈ `MEETING_STARTED` · `KICKED` · `ROOM_DISSOLVED` · `JOIN_REQUESTED` · `JOIN_APPROVED` · `JOIN_DECLINED` · `INVITED` · `INVITE_ACCEPTED` (`shared/enums.ts`; `MEMBER_ADDED` / `MEMBER_JOINED` đã bỏ theo ADR-042, thông báo cũ còn trong Redis vẫn hiện vì đã lưu sẵn `text`). `unreadCount` là số thông báo tạo sau lần đọc cuối. Thông báo được giữ 7 ngày kể từ thông báo mới nhất. `401` khi không có token.
 
 ### POST /notifications/read
 `204`: đánh dấu mọi thông báo hiện có là đã đọc. Frontend gọi khi mở chuông.
@@ -417,8 +450,11 @@ Envelope `seq: null`, `meetingId: null`, `data: { notification }`. Gửi tới `
 | Khi | Ai nhận (trừ người thực hiện) |
 |---|---|
 | `POST /rooms/:roomId/meetings` | mọi thành viên — `MEETING_STARTED` |
-| `POST /rooms/:roomId/members` | người được thêm — `MEMBER_ADDED` |
-| `POST /rooms/join` (thành viên mới) | HOST — `MEMBER_JOINED` |
+| `POST /rooms/join` (tạo yêu cầu mới) | HOST — `JOIN_REQUESTED` |
+| `POST .../requests/:userId/approve`, hoặc HOST mời người đang xin vào | người xin vào — `JOIN_APPROVED` |
+| `DELETE .../requests/:userId` (từ chối yêu cầu) | người xin vào — `JOIN_DECLINED` |
+| `POST /rooms/:roomId/invitations` (tạo lời mời) | người được mời — `INVITED` |
+| `POST .../invitations/accept`, hoặc nhập mã khi đã được mời | HOST đã mời — `INVITE_ACCEPTED` |
 | `DELETE /rooms/:roomId/members/:userId` | người bị kick — `KICKED` |
 | `POST /rooms/:roomId/dissolve` | mọi thành viên — `ROOM_DISSOLVED` |
 

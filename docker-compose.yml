@@ -3,15 +3,19 @@ services:
     image: mongo:7
     container_name: mongo-dev
     restart: unless-stopped
+    # Single-node replica set: chỉ để có transaction (spec membership §4), KHÔNG phải HA
+    command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27018:27017"
     volumes:
       - mongo-data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      # Lần đầu chưa có replica set → rs.initiate. Chỉ healthy khi node đã là PRIMARY (ghi được)
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
 
   redis:
     image: redis:7-alpine
@@ -55,7 +59,7 @@ services:
       - ./backend/.env
     environment:
       NODE_OPTIONS: "--dns-result-order=ipv4first"
-      MONGO_URI: mongodb://mongo:27017/online-group-learning
+      MONGO_URI: mongodb://mongo:27017/online-group-learning?replicaSet=rs0
       REDIS_URL: redis://redis:6379
       LIVEKIT_URL: http://livekit:7880
     depends_on:

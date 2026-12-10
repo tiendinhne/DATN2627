@@ -3,6 +3,12 @@ export enum RoomStatus {
   DISSOLVED = 'DISSOLVED',
 }
 
+// Bản ghi chờ trong room_requests (spec membership §2.1): người dùng xin vào, hoặc HOST mời
+export enum RoomRequestType {
+  REQUEST = 'REQUEST',
+  INVITE = 'INVITE',
+}
+
 export enum RoomRole {
   HOST = 'HOST',
   MEMBER = 'MEMBER',
@@ -50,8 +56,11 @@ export enum AiRequestStatus {
 // Loại thông báo ở chuông (spec notification §2) — frontend dùng để biết có mở được phòng không
 export enum NotificationType {
   MEETING_STARTED = 'MEETING_STARTED',
-  MEMBER_ADDED = 'MEMBER_ADDED',
-  MEMBER_JOINED = 'MEMBER_JOINED',
   KICKED = 'KICKED',
   ROOM_DISSOLVED = 'ROOM_DISSOLVED',
+  JOIN_REQUESTED = 'JOIN_REQUESTED',
+  JOIN_APPROVED = 'JOIN_APPROVED',
+  JOIN_DECLINED = 'JOIN_DECLINED',
+  INVITED = 'INVITED',
+  INVITE_ACCEPTED = 'INVITE_ACCEPTED',
 }

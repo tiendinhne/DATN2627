@@ -276,3 +276,12 @@ Phần này không nằm trong scope hiện tại
 **Alternatives:** (1) collection Mongo `notifications`; (2) chỉ realtime, danh sách giữ ở `localStorage`; (3) suy ra thông báo từ `meetings` / `room_members` có sẵn.
 **Rejected because:** (1) user không muốn thêm DB; (2) người offline mất thông báo, không đồng bộ giữa các trình duyệt; (3) không suy ra được kick (bản ghi member đã bị xoá), truy vấn nhiều phòng phức tạp hơn.
 **Status:** CONFIRMED — user duyệt thiết kế 2026-12-09. Spec / plan: `docs/task/notification/notification_{spec,plan}.md`. Contract: PROJECT_CONTEXT §9, `docs/api/endpoint.md` mục Notifications, DB_DESIGN phần E.
+
+## ADR-042 — Vào phòng cần duyệt, thêm thành viên bằng lời mời; membership đổi trong Mongo transaction `[phát sinh kỹ thuật]`
+
+**Decision:** Nhập mã / link tạo yêu cầu chờ HOST duyệt; HOST mời bằng email, người được mời phải chấp nhận. Lưu ở collection `room_requests` (TTL 3 ngày). Mọi thay đổi membership (duyệt, chấp nhận, nhập mã khi đã được mời, kick, rời) chạy trong Mongo transaction; Mongo chuyển sang single-node replica set. Giới hạn 50 thành viên / phòng, giữ chỗ bằng `updateOne` có điều kiện `status: ACTIVE, memberCount < 50` trong transaction.
+**Reason:** user yêu cầu (2026-12-09). Transaction giữ `memberCount` đúng khi nhiều request đồng thời trên nhiều instance (P5, P9). Đổi status DISSOLVED là bước đầu của giải tán và mọi transaction thêm thành viên ghi cùng document `rooms` → write conflict tuần tự hoá, không cần trạng thái `DISSOLVING`.
+**Alternatives:** thêm `status` vào `room_members`; lưu Redis; không transaction (chỉ lệnh atomic từng document); trạng thái `DISSOLVING`.
+**Rejected because:** `status` trong `room_members` buộc mọi truy vấn quyền phải lọc thêm, sót một chỗ là lỗ hổng; Redis mất dữ liệu thì mất lời mời; không transaction thì crash giữa các lệnh làm lệch `memberCount`; `DISSOLVING` thêm chỗ kẹt khi crash mà không chặn thêm trường hợp nào.
+**Limitations:** single-node replica set không có HA; event sau commit có thể mất khi crash — Outbox Pattern để sau. Đổi TTL phải `collMod`.
+**Status:** CONFIRMED — user duyệt thiết kế (spec) và quyết định replica set + transaction cho mọi thay đổi membership. Spec / plan: `docs/task/membership/membership_request_{spec,plan}.md`. Contract: `docs/api/endpoint.md` mục Rooms, PROJECT_CONTEXT §7.8 / §9, DB_DESIGN C.11.

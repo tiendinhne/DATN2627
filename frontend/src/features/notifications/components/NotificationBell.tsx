@@ -14,8 +14,8 @@ import {
 } from "@/services/notification.service";
 
 const LIMIT = 20;
-// Bị mời ra / phòng giải tán: không còn quyền vào phòng nên không mở link
-const NO_LINK = [NotificationType.KICKED, NotificationType.ROOM_DISSOLVED];
+// Không điều hướng: không còn quyền vào phòng / bị từ chối
+const NO_LINK = [NotificationType.KICKED, NotificationType.ROOM_DISSOLVED, NotificationType.JOIN_DECLINED];
 
 // Payload từ socket là dữ liệu ngoài → kiểm hình dạng trước khi dùng
 function isNotification(value: unknown): value is NotificationItem {
@@ -99,7 +99,8 @@ export function NotificationBell() {
   const openItem = (item: NotificationItem) => {
     if (NO_LINK.includes(item.type)) return;
     setOpen(false);
-    router.push(`/rooms/${item.roomId}`);
+    // Lời mời: chưa là thành viên → mở /rooms để chấp nhận ở khối "Lời mời vào phòng"
+    router.push(item.type === NotificationType.INVITED ? "/rooms" : `/rooms/${item.roomId}`);
   };
 
   return (

@@ -4,20 +4,24 @@ import { useEffect, useState } from "react";
 import { AlertCircle, Check, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
+import type { LocalUserChoices } from "@livekit/components-react";
 import { useAuth } from "@/context/auth.context";
 import { RoomChat } from "@/features/chat";
 import { API_BASE_URL } from "@/services/api";
 import {
-  addMember,
+  approveRequest,
   dissolveRoom,
   getRoom,
+  inviteMember,
   kickMember,
   leaveRoom,
   listMembers,
+  listRoomRequests,
+  removeRequest,
   updateRoom,
 } from "@/services/room.service";
 import { endMeeting, listMeetings, startMeeting } from "@/services/meeting.service";
-import type { Meeting as BackendMeeting, Room as BackendRoom } from "@/types/backend";
+import type { Meeting as BackendMeeting, Room as BackendRoom, RoomPendingItem } from "@/types/backend";
 import type { Meeting } from "@/types";
 import type { RoomDialogType, RoomMember, RoomRole } from "../types";
 import { mapBackendMember } from "../services/room.service";
@@ -69,6 +73,8 @@ export function RoomView({
   const [toastType, setToastType] = useState<"success" | "error">("success");
   const [copied, setCopied] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // HOST: yêu cầu vào phòng + lời mời đang chờ
+  const [pending, setPending] = useState<RoomPendingItem[]>([]);
 
   const reload = () => setReloadKey((k) => k + 1);
 
@@ -108,6 +114,12 @@ export function RoomView({
         setJoinCode(roomData.joinCode);
         setRole(roomData.myRole === "HOST" ? "owner" : "member");
         setMemberCount(roomData.memberCount || 1);
+        // Chỉ HOST tải danh sách chờ (thành viên thường gọi sẽ bị backend trả 403)
+        if (roomData.myRole === "HOST") {
+          listRoomRequests(token, roomId)
+            .then((res) => setPending(res.items))
+            .catch(() => setPending([]));
+        }
       })
       .catch((err) => {
         console.warn("Không tải được chi tiết phòng từ backend:", err.message);
@@ -253,14 +265,22 @@ export function RoomView({
   }, [token, roomId, router]);
 
   // Bắt đầu cuộc họp mới
-  const handleStartMeeting = async (titleInput?: string) => {
+  const handleStartMeeting = async (titleInput: string, choices: LocalUserChoices) => {
     setDialog(null);
     const meetingTitle = titleInput || `Họp tiến độ ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`;
 
     if (token && roomId && backendRoom) {
       try {
         const newMeeting = await startMeeting(token, roomId, meetingTitle);
-        router.push(`/meetings/${newMeeting.id}?roomId=${encodeURIComponent(roomId)}`);
+        // Host đã xem trước trong hộp thoại → truyền lựa chọn qua URL để trang meeting vào thẳng, không hiện PreJoin lần 2
+        const query = new URLSearchParams({
+          roomId,
+          mic: choices.audioEnabled ? "1" : "0",
+          cam: choices.videoEnabled ? "1" : "0",
+          micId: choices.audioDeviceId,
+          camId: choices.videoDeviceId,
+        });
+        router.push(`/meetings/${newMeeting.id}?${query.toString()}`);
         return;
       } catch (err) {
         notify(
@@ -307,21 +327,34 @@ export function RoomView({
     notify("Phòng đã được cập nhật thành công.");
   };
 
-  // Mời thành viên bằng email
-  const handleInviteMember = async (email?: string) => {
-    if (token && roomId && email) {
-      try {
-        await addMember(token, roomId, email);
-        notify(`Đã thêm thành viên ${email} vào phòng.`);
-        reload();
-        return;
-      } catch (err) {
-        notify(err instanceof Error ? err.message : "Không thể thêm thành viên");
-        return;
-      }
-    }
-    notify("Đã gửi lời mời thành công.");
+  // Mời bằng email (spec membership §3.2). Lỗi ném lại để InviteDialog hiện ngay trong hộp thoại
+  const handleInviteMember = async (email: string) => {
+    if (!token) return;
+    const result = await inviteMember(token, roomId, email);
+    notify(result.status === "JOINED" ? `Đã thêm ${email} vào phòng.` : `Đã gửi lời mời tới ${email}.`);
+    reload();
   };
+
+  // HOST duyệt yêu cầu / từ chối yêu cầu / hủy lời mời. 404, 409 → báo đúng lỗi backend rồi tải lại
+  const handlePendingAction = async (item: RoomPendingItem, approve: boolean) => {
+    if (!token) return;
+    const name = item.displayName || item.email;
+    try {
+      if (approve) {
+        await approveRequest(token, roomId, item.userId);
+        notify(`Đã duyệt ${name} vào phòng.`);
+      } else {
+        await removeRequest(token, roomId, item.userId);
+        notify(item.type === "INVITE" ? `Đã hủy lời mời ${name}.` : `Đã từ chối ${name}.`);
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Không thực hiện được", "error");
+    } finally {
+      reload();
+    }
+  };
+
+  const pendingRequestCount = pending.filter((item) => item.type === "REQUEST").length;
 
   // Kick thành viên
   const handleRemoveMember = async () => {
@@ -414,7 +447,7 @@ export function RoomView({
             onClick={() => setTab(item)}
             type="button"
           >
-            {item}
+            {item === "Thành viên" && pendingRequestCount > 0 ? `${item} · ${pendingRequestCount} chờ duyệt` : item}
           </button>
         ))}
       </nav>
@@ -483,6 +516,9 @@ export function RoomView({
             setRemoveTarget({ name, userId });
             setDialog("remove");
           }}
+          pending={pending}
+          onApprove={(item) => handlePendingAction(item, true)}
+          onRemovePending={(item) => handlePendingAction(item, false)}
         />
       )}
 

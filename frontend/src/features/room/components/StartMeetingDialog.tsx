@@ -2,24 +2,28 @@
 
 import { useState } from "react";
 import { Video } from "lucide-react";
+import { PreJoin, usePersistentUserChoices, type LocalUserChoices } from "@livekit/components-react";
+import "@livekit/components-styles";
 import { Modal } from "@/components/common/Modal";
 import { defaultMeetingTitle } from "@/features/meeting/services/meeting.service";
 
 interface StartMeetingDialogProps {
   onClose: () => void;
-  onStart: (title?: string) => void;
+  onStart: (title: string, choices: LocalUserChoices) => void;
 }
 
+// Host xem trước mic/camera NGAY TRONG hộp thoại, bấm "Bắt đầu ngay" mới tạo buổi học.
+// Tránh buổi học đã mở (thành viên nhận thông báo, LiveKit đếm giờ tự đóng) khi host còn đang chỉnh thiết bị.
 export function StartMeetingDialog({
   onClose,
   onStart,
 }: StartMeetingDialogProps) {
   const [title, setTitle] = useState("");
+  // Mặc định bật/tắt lấy từ trang Cài đặt — chỉ đọc, không ghi
+  const { userChoices: settingsChoices } = usePersistentUserChoices({ preventSave: true });
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    const finalTitle = title.trim() || defaultMeetingTitle();
-    onStart(finalTitle);
+  const handleStart = (choices: LocalUserChoices) => {
+    onStart(title.trim() || defaultMeetingTitle(), choices);
   };
 
   return (
@@ -28,10 +32,8 @@ export function StartMeetingDialog({
       subtitle="Tạo một phiên học mới bên trong Room."
       onClose={onClose}
     >
-      <form
-        className="modal-form"
-        onSubmit={handleSubmit}
-      >
+      {/* Không bọc <form>: PreJoin có form riêng, không lồng form trong form */}
+      <div className="modal-form">
         <label>
           Tên cuộc họp
           <input
@@ -49,6 +51,22 @@ export function StartMeetingDialog({
             <span>Chat của phiên học vẫn được lưu trong Room Chat.</span>
           </p>
         </div>
+        {/* Ẩn ô username của PreJoin bằng CSS .meeting-prejoin (tên lấy từ tài khoản) */}
+        <div className="meeting-prejoin start-prejoin" data-lk-theme="default">
+          <PreJoin
+            defaults={{
+              username: "", // ô bị ẩn, onValidate luôn cho qua; tên thật lấy từ token backend
+              audioEnabled: settingsChoices.audioEnabled,
+              videoEnabled: settingsChoices.videoEnabled,
+            }}
+            persistUserChoices={false}
+            onValidate={() => true}
+            onSubmit={handleStart}
+            joinLabel="Bắt đầu ngay"
+            micLabel="Micro"
+            camLabel="Camera"
+          />
+        </div>
         <div className="dialog-actions">
           <button
             type="button"
@@ -57,11 +75,8 @@ export function StartMeetingDialog({
           >
             Hủy
           </button>
-          <button className="button primary" type="submit">
-            <Video size={16} /> Bắt đầu ngay
-          </button>
         </div>
-      </form>
+      </div>
     </Modal>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { MoreHorizontal, ShieldCheck, Trash2, UserRound, Users } from "lucide-react";
+import { Check, MoreHorizontal, ShieldCheck, Trash2, UserRound, Users, X } from "lucide-react";
+import type { RoomPendingItem } from "@/types/backend";
 import type { RoomMember } from "../types";
 
 interface MembersTabProps {
@@ -10,6 +11,10 @@ interface MembersTabProps {
   canManage: boolean;
   onInvite: () => void;
   onRemove: (name: string, userId?: string) => void;
+  // Chỉ HOST: yêu cầu vào phòng + lời mời đang chờ (spec membership §6)
+  pending?: RoomPendingItem[];
+  onApprove?: (item: RoomPendingItem) => void;
+  onRemovePending?: (item: RoomPendingItem) => void;
 }
 
 export function MembersTab({
@@ -18,6 +23,9 @@ export function MembersTab({
   canManage,
   onInvite,
   onRemove,
+  pending = [],
+  onApprove,
+  onRemovePending,
 }: MembersTabProps) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
 
@@ -25,6 +33,8 @@ export function MembersTab({
   const activeMembers = sourceMembers.filter(
     (member) => !removedMembers.includes(member.name) && (!member.userId || !removedMembers.includes(member.userId))
   );
+  const requests = pending.filter((item) => item.type === "REQUEST");
+  const invites = pending.filter((item) => item.type === "INVITE");
 
   return (
     <section className="panel-card members-card">
@@ -41,6 +51,45 @@ export function MembersTab({
           </button>
         )}
       </div>
+      {canManage && requests.length > 0 && (
+        <div className="pending-block">
+          <h3>Chờ duyệt ({requests.length})</h3>
+          {requests.map((item) => (
+            <div className="pending-row" key={item.userId}>
+              <div className="member-info">
+                <strong>{item.displayName || item.email}</strong>
+                <span>{item.email}</span>
+              </div>
+              <div className="pending-actions">
+                <button className="button primary small" onClick={() => onApprove?.(item)} type="button">
+                  <Check size={14} /> Duyệt
+                </button>
+                <button className="button secondary small" onClick={() => onRemovePending?.(item)} type="button">
+                  <X size={14} /> Từ chối
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {canManage && invites.length > 0 && (
+        <div className="pending-block">
+          <h3>Đã mời ({invites.length})</h3>
+          {invites.map((item) => (
+            <div className="pending-row" key={item.userId}>
+              <div className="member-info">
+                <strong>{item.displayName || item.email}</strong>
+                <span>{item.email}</span>
+              </div>
+              <div className="pending-actions">
+                <button className="button secondary small" onClick={() => onRemovePending?.(item)} type="button">
+                  <X size={14} /> Hủy lời mời
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="member-list">
         {activeMembers.map((member) => (
           <div className="member-row" key={member.userId || member.email || member.name}>

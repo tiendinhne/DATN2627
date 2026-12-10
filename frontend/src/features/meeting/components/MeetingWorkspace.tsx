@@ -71,6 +71,8 @@ interface MeetingWorkspaceProps {
   dark?: boolean;
   meetingId: string;
   initialRoomId?: string;
+  // Lựa chọn mic/camera host đã chọn ở hộp thoại "Bắt đầu cuộc họp" → bỏ qua PreJoin
+  startChoices?: Omit<LocalUserChoices, "username">;
   onBack?: () => void;
 }
 
@@ -359,6 +361,7 @@ export function MeetingWorkspace({
   dark: propDark,
   meetingId,
   initialRoomId,
+  startChoices,
   onBack,
 }: MeetingWorkspaceProps) {
   const router = useRouter();
@@ -377,7 +380,18 @@ export function MeetingWorkspace({
   const [pinnedContent, setPinnedContent] = useState<MeetingPin>(null);
   // Lựa chọn ở màn trước khi vào (bật/tắt + thiết bị mic/camera). null = chưa bấm "Vào buổi học".
   // "Vào lại" sau khi mất kết nối giữ nguyên lựa chọn, không hỏi lại.
-  const [userChoices, setUserChoices] = useState<LocalUserChoices | null>(null);
+  // Host vừa bắt đầu buổi học thì đã chọn ở hộp thoại → vào thẳng
+  const [userChoices, setUserChoices] = useState<LocalUserChoices | null>(
+    startChoices ? { ...startChoices, username: "" } : null
+  );
+  // Đã đọc lựa chọn → xoá mic/cam khỏi URL, F5 lại thì hiện PreJoin như thành viên khác
+  useEffect(() => {
+    if (!startChoices) return;
+    const query = initialRoomId ? `?roomId=${encodeURIComponent(initialRoomId)}` : "";
+    window.history.replaceState(null, "", `/meetings/${meetingId}${query}`);
+    // Chỉ chạy một lần khi vào trang
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Mặc định bật/tắt mic, camera lấy từ trang Cài đặt — chỉ đọc, không ghi (preview không đổi Cài đặt)
   const { userChoices: settingsChoices } = usePersistentUserChoices({ preventSave: true });
 

@@ -30,6 +30,7 @@ export function InviteDialog({
   const [result, setResult] = useState<{ query: string; users: RoomUserSearchResult[] } | null>(null);
   const [searchError, setSearchError] = useState<{ query: string; message: string } | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const normalizedQuery = query.trim();
 
@@ -65,8 +66,12 @@ export function InviteDialog({
   const handleSubmit = async () => {
     if (!selected || isSending) return;
     setIsSending(true);
+    setSubmitError("");
     try {
       await onInvite(selected.email);
+    } catch (err) {
+      // 409 đã mời / đã ở trong phòng / quá nhiều lời mời → hiện ngay trong hộp thoại (spec membership §6)
+      setSubmitError(err instanceof Error ? err.message : "Không gửi được lời mời");
     } finally {
       setIsSending(false);
     }
@@ -74,8 +79,8 @@ export function InviteDialog({
 
   return (
     <Modal
-      title="Thêm thành viên"
-      subtitle="Tìm bạn học theo email hoặc username để thêm vào phòng."
+      title="Mời thành viên"
+      subtitle="Tìm bạn học theo email hoặc username để gửi lời mời vào phòng."
       onClose={onClose}
     >
       <div className="invite-dialog">
@@ -143,6 +148,7 @@ export function InviteDialog({
             {copied ? "Đã sao chép" : "Sao chép"}
           </button>
         </div>
+        {submitError && <p className="dialog-eyebrow text-red-600">{submitError}</p>}
         <div className="dialog-actions">
           <button className="button secondary" onClick={onClose} type="button">
             Hủy
@@ -153,7 +159,7 @@ export function InviteDialog({
             disabled={!selected || isSending}
             type="button"
           >
-            <Users size={16} /> {isSending ? "Đang thêm..." : "Thêm vào phòng"}
+            <Users size={16} /> {isSending ? "Đang gửi..." : "Gửi lời mời"}
           </button>
         </div>
       </div>

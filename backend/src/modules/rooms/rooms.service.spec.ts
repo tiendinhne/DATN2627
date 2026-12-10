@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   HttpException,
   InternalServerErrorException,
@@ -10,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { RoomsService, generateJoinCode } from './rooms.service.js';
+import { RoomNotifier } from './room-notifier.service.js';
 import { NotificationType, RoomRole, RoomStatus } from '../../shared/enums.js';
 
 // Query Mongoose giả: lean/sort/populate/select nối chuỗi, exec() trả result
@@ -88,6 +88,20 @@ function build() {
     revokeRoom: vi.fn().mockResolvedValue(undefined),
     publishRoomChanged: vi.fn(),
   };
+  // Transaction giả: chạy callback ngay với session giả → test kiểm { session } được truyền (spec membership §3.4)
+  const session = { id: 'session' };
+  const connection = { transaction: vi.fn(async (fn: (s: unknown) => unknown) => fn(session)) };
+  const requestModel = { deleteMany: q({ deletedCount: 0 }) };
+  // Luồng yêu cầu vào phòng đã có test riêng (membership-requests.service.spec.ts) → ở đây chỉ giả lập
+  const requests = { requestToJoin: vi.fn().mockResolvedValue('PENDING') };
+  // RoomNotifier thật dựng trên các mock → assertion cũ trên realtime / notifications giữ nguyên
+  const notifier = new RoomNotifier(
+    roomModel as any,
+    userModel as any,
+    access as any,
+    realtime as any,
+    notifications as any,
+  );
   const service = new RoomsService(
     roomModel as any,
     memberModel as any,
@@ -96,9 +110,26 @@ function build() {
     userModel as any,
     meetings as any,
     realtime as any,
-    notifications as any,
+    notifier as any,
+    connection as any,
+    requestModel as any,
+    requests as any,
   );
-  return { service, roomModel, memberModel, access, redis, userModel, meetings, realtime, notifications };
+  return {
+    service,
+    roomModel,
+    memberModel,
+    access,
+    redis,
+    userModel,
+    meetings,
+    realtime,
+    notifications,
+    session,
+    connection,
+    requestModel,
+    requests,
+  };
 }
 
 // Lỗi trùng unique index của Mongo
@@ -337,28 +368,39 @@ describe('joinRoom', () => {
     });
   });
 
-  it('thành viên mới → thêm MEMBER, tăng memberCount', async () => {
-    const { service, roomModel, memberModel } = build();
+  it('đã là thành viên → JOINED với role hiện có, không gửi yêu cầu', async () => {
+    const { service, roomModel, memberModel, requests } = build();
     const room = fakeRoom();
     roomModel.findOne.mockReturnValue(query(room));
-
-    const res = await service.joinRoom(userId, 'ABCDEFGH');
-
-    expect(memberModel.create).toHaveBeenCalledWith({ roomId: room._id, userId, role: RoomRole.MEMBER });
-    expect(roomModel.updateOne).toHaveBeenCalledWith({ _id: room._id }, { $inc: { memberCount: 1 } });
-    expect(res).toMatchObject({ id: roomId, myRole: RoomRole.MEMBER, memberCount: 2 });
-  });
-
-  it('đã là thành viên → trả room với role hiện có, không tăng memberCount', async () => {
-    const { service, roomModel, memberModel } = build();
-    roomModel.findOne.mockReturnValue(query(fakeRoom()));
-    memberModel.create.mockRejectedValue(duplicateKeyError());
     memberModel.findOne.mockReturnValue(query({ role: RoomRole.HOST }));
 
     const res = await service.joinRoom(userId, 'ABCDEFGH');
 
-    expect(res.myRole).toBe(RoomRole.HOST);
-    expect(roomModel.updateOne).not.toHaveBeenCalled();
+    expect(memberModel.findOne).toHaveBeenCalledWith({ roomId: room._id, userId });
+    expect(res).toMatchObject({ status: 'JOINED', room: { id: roomId, myRole: RoomRole.HOST } });
+    expect(requests.requestToJoin).not.toHaveBeenCalled();
+  });
+
+  it('chưa là thành viên → gửi yêu cầu, trả PENDING chỉ kèm id + tên phòng, không tạo thành viên', async () => {
+    const { service, roomModel, memberModel, requests } = build();
+    const ownerId = new Types.ObjectId();
+    roomModel.findOne.mockReturnValue(query(fakeRoom({ ownerId })));
+
+    const res = await service.joinRoom(userId, 'ABCDEFGH');
+
+    expect(requests.requestToJoin).toHaveBeenCalledWith(userId, roomId, String(ownerId));
+    expect(res).toEqual({ status: 'PENDING', room: { id: roomId, name: 'Nhóm Toán' } });
+    expect(memberModel.create).not.toHaveBeenCalled();
+  });
+
+  it('đã được HOST mời → JOINED (MEMBER), memberCount + 1', async () => {
+    const { service, roomModel, requests } = build();
+    roomModel.findOne.mockReturnValue(query(fakeRoom()));
+    requests.requestToJoin.mockResolvedValue('JOINED');
+
+    const res = await service.joinRoom(userId, 'ABCDEFGH');
+
+    expect(res).toMatchObject({ status: 'JOINED', room: { id: roomId, myRole: RoomRole.MEMBER, memberCount: 2 } });
   });
 
   it('lần thử đầu trong cửa sổ → đặt hạn 60s cho key rate limit', async () => {
@@ -554,62 +596,6 @@ describe('listMembers', () => {
   });
 });
 
-describe('addMember', () => {
-  const email = 'ban@example.com';
-  const newUser = { _id: new Types.ObjectId(), displayName: 'Bạn mới', avatarUrl: null };
-
-  it('MEMBER gọi → 403, không tìm user, không thêm', async () => {
-    const { service, access, userModel, memberModel } = build();
-    access.assertRoomPermission.mockRejectedValue(new ForbiddenException());
-
-    await expect(service.addMember(userId, roomId, email)).rejects.toBeInstanceOf(ForbiddenException);
-    expect(userModel.findOne).not.toHaveBeenCalled();
-    expect(memberModel.create).not.toHaveBeenCalled();
-  });
-
-  it('email chưa đăng ký tài khoản → 404, không thêm', async () => {
-    const { service, memberModel } = build();
-
-    await expect(service.addMember(userId, roomId, email)).rejects.toBeInstanceOf(NotFoundException);
-    expect(memberModel.create).not.toHaveBeenCalled();
-  });
-
-  it('người đó đã ở trong phòng → 409, không tăng memberCount', async () => {
-    const { service, userModel, memberModel, roomModel } = build();
-    userModel.findOne.mockReturnValue(query(newUser));
-    memberModel.create.mockRejectedValue(duplicateKeyError());
-
-    await expect(service.addMember(userId, roomId, email)).rejects.toBeInstanceOf(ConflictException);
-    expect(roomModel.updateOne).not.toHaveBeenCalled();
-  });
-
-  it('thêm thành công → tạo MEMBER, tăng memberCount 1, trả thông tin thành viên', async () => {
-    const { service, access, userModel, memberModel, roomModel } = build();
-    const joinedAt = new Date('2026-09-28T00:00:00Z');
-    userModel.findOne.mockReturnValue(query(newUser));
-    memberModel.create.mockResolvedValue({ role: RoomRole.MEMBER, joinedAt });
-
-    const res = await service.addMember(userId, roomId, email);
-
-    expect(access.assertRoomPermission).toHaveBeenCalledWith(userId, roomId, 'ADD_MEMBER');
-    expect(userModel.findOne).toHaveBeenCalledWith({ email });
-    expect(memberModel.create).toHaveBeenCalledWith({
-      roomId,
-      userId: newUser._id,
-      role: RoomRole.MEMBER,
-      invitedBy: userId,
-    });
-    expect(roomModel.updateOne).toHaveBeenCalledWith({ _id: roomId }, { $inc: { memberCount: 1 } });
-    expect(res).toEqual({
-      userId: String(newUser._id),
-      displayName: 'Bạn mới',
-      avatarUrl: null,
-      role: RoomRole.MEMBER,
-      joinedAt,
-    });
-  });
-});
-
 describe('kickMember', () => {
   const targetId = new Types.ObjectId().toString();
 
@@ -651,13 +637,13 @@ describe('kickMember', () => {
   });
 
   it('kick thành công → xoá bản ghi, giảm memberCount 1', async () => {
-    const { service, memberModel, roomModel, access, realtime } = build();
+    const { service, memberModel, roomModel, access, realtime, session } = build();
 
     await service.kickMember(userId, roomId, targetId);
 
     expect(access.assertRoomPermission).toHaveBeenCalledWith(userId, roomId, 'KICK_MEMBER');
-    expect(memberModel.deleteOne).toHaveBeenCalledWith({ roomId, userId: targetId });
-    expect(roomModel.updateOne).toHaveBeenCalledWith({ _id: roomId }, { $inc: { memberCount: -1 } });
+    expect(memberModel.deleteOne).toHaveBeenCalledWith({ roomId, userId: targetId }, { session });
+    expect(roomModel.updateOne).toHaveBeenCalledWith({ _id: roomId }, { $inc: { memberCount: -1 } }, { session });
     expect(realtime.revokeUser).toHaveBeenCalledWith(roomId, targetId, userId, 'KICKED');
   });
 });
@@ -672,12 +658,12 @@ describe('leaveRoom', () => {
   });
 
   it('MEMBER → xoá bản ghi của mình, giảm memberCount 1', async () => {
-    const { service, memberModel, roomModel, realtime } = build();
+    const { service, memberModel, roomModel, realtime, session } = build();
 
     await service.leaveRoom(userId, roomId);
 
-    expect(memberModel.deleteOne).toHaveBeenCalledWith({ roomId, userId });
-    expect(roomModel.updateOne).toHaveBeenCalledWith({ _id: roomId }, { $inc: { memberCount: -1 } });
+    expect(memberModel.deleteOne).toHaveBeenCalledWith({ roomId, userId }, { session });
+    expect(roomModel.updateOne).toHaveBeenCalledWith({ _id: roomId }, { $inc: { memberCount: -1 } }, { session });
     expect(realtime.revokeUser).toHaveBeenCalledWith(roomId, userId, userId, 'LEFT');
   });
 });
@@ -796,33 +782,14 @@ describe('room:changed — báo thành viên phòng có thay đổi (spec room_e
     expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
   });
 
-  it('vào phòng bằng mã (thành viên mới) → phát', async () => {
-    const { service, roomModel, realtime } = build();
-    roomModel.findOne.mockReturnValue(query(fakeRoom()));
-
-    await service.joinRoom(userId, 'ABCDEFGH');
-
-    expect(realtime.publishRoomChanged).toHaveBeenCalledWith(changed);
-  });
-
   it('vào phòng khi đã là thành viên → không phát (không có gì đổi)', async () => {
     const { service, roomModel, memberModel, realtime } = build();
     roomModel.findOne.mockReturnValue(query(fakeRoom()));
-    memberModel.create.mockRejectedValue(duplicateKeyError());
     memberModel.findOne.mockReturnValue(query({ role: RoomRole.MEMBER }));
 
     await service.joinRoom(userId, 'ABCDEFGH');
 
     expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
-  });
-
-  it('HOST thêm thành viên → phát (người được thêm nằm trong danh sách thành viên)', async () => {
-    const { service, userModel, realtime } = build();
-    userModel.findOne.mockReturnValue(query({ _id: new Types.ObjectId(), displayName: 'Bạn', avatarUrl: null }));
-
-    await service.addMember(userId, roomId, 'ban@example.com');
-
-    expect(realtime.publishRoomChanged).toHaveBeenCalledWith(changed);
   });
 
   it('kick → phát cho thành viên còn lại, SAU khi xoá thành viên', async () => {
@@ -869,51 +836,14 @@ describe('room:changed — báo thành viên phòng có thay đổi (spec room_e
 describe('thông báo ở chuông (spec notification §2)', () => {
   const targetId = new Types.ObjectId().toString();
 
-  it('có người vào phòng bằng mã → báo HOST, kèm tên người vào và tên phòng', async () => {
-    const { service, roomModel, userModel, notifications } = build();
-    const room = fakeRoom({ name: 'Nhóm Toán' });
-    roomModel.findOne.mockReturnValue(query(room));
-    roomModel.findById.mockReturnValue(query({ name: 'Nhóm Toán' }));
-    userModel.findById.mockReturnValue(query({ displayName: 'Lan' }));
-
-    await service.joinRoom(targetId, 'ABCDEFGH');
-
-    expect(notifications.notify).toHaveBeenCalledWith({
-      userIds: [userId],
-      actorId: targetId,
-      type: NotificationType.MEMBER_JOINED,
-      roomId,
-      text: 'Lan vừa vào phòng "Nhóm Toán"',
-    });
-  });
-
   it('vào lại khi đã là thành viên → không báo', async () => {
     const { service, roomModel, memberModel, notifications } = build();
     roomModel.findOne.mockReturnValue(query(fakeRoom()));
-    memberModel.create.mockRejectedValue(duplicateKeyError());
     memberModel.findOne.mockReturnValue(query({ role: RoomRole.MEMBER }));
 
     await service.joinRoom(targetId, 'ABCDEFGH');
 
     expect(notifications.notify).not.toHaveBeenCalled();
-  });
-
-  it('HOST thêm thành viên → báo người được thêm', async () => {
-    const { service, roomModel, userModel, notifications } = build();
-    const added = new Types.ObjectId();
-    userModel.findOne.mockReturnValue(query({ _id: added, displayName: 'Bạn', avatarUrl: null }));
-    roomModel.findById.mockReturnValue(query({ name: 'Nhóm Toán' }));
-
-    await service.addMember(userId, roomId, 'ban@example.com');
-
-    expect(notifications.notify).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userIds: [String(added)],
-        actorId: userId,
-        type: NotificationType.MEMBER_ADDED,
-        text: 'Bạn được thêm vào phòng "Nhóm Toán"',
-      }),
-    );
   });
 
   it('kick → báo người bị kick', async () => {
@@ -957,5 +887,52 @@ describe('thông báo ở chuông (spec notification §2)', () => {
     await expect(service.kickMember(userId, roomId, targetId)).resolves.toBeUndefined();
     expect(notifications.notify).not.toHaveBeenCalled();
     logSpy.mockRestore();
+  });
+});
+
+describe('transaction membership — kick / rời / giải tán (spec membership §3.5)', () => {
+  const targetId = new Types.ObjectId().toString();
+
+  it('kick → xoá thành viên + giảm memberCount trong CÙNG một transaction', async () => {
+    const { service, connection, memberModel, roomModel } = build();
+    // Ghi lại các lệnh chạy bên trong callback transaction
+    let insideCalls = 0;
+    connection.transaction.mockImplementation(async (fn: (s: unknown) => unknown) => {
+      const result = await fn({ id: 'session' });
+      insideCalls = memberModel.deleteOne.mock.calls.length + roomModel.updateOne.mock.calls.length;
+      return result;
+    });
+
+    await service.kickMember(userId, roomId, targetId);
+
+    expect(connection.transaction).toHaveBeenCalledTimes(1);
+    expect(insideCalls).toBe(2);
+  });
+
+  it('kick người không có trong phòng → transaction không giảm memberCount, 404', async () => {
+    const { service, memberModel, roomModel } = build();
+    memberModel.deleteOne.mockReturnValue(query({ deletedCount: 0 }));
+
+    await expect(service.kickMember(userId, roomId, targetId)).rejects.toBeInstanceOf(NotFoundException);
+    expect(roomModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('rời phòng → dùng transaction', async () => {
+    const { service, connection } = build();
+
+    await service.leaveRoom(userId, roomId);
+
+    expect(connection.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('giải tán → xoá mọi yêu cầu / lời mời của phòng, SAU khi đổi status DISSOLVED', async () => {
+    const { service, roomModel, requestModel } = build();
+
+    await service.dissolveRoom(userId, roomId);
+
+    expect(requestModel.deleteMany).toHaveBeenCalledWith({ roomId });
+    expect(roomModel.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
+      requestModel.deleteMany.mock.invocationCallOrder[0],
+    );
   });
 });

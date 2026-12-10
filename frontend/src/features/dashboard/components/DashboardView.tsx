@@ -43,6 +43,8 @@ export function DashboardView({
   const [createName, setCreateName] = useState("");
   const [createDescription, setCreateDescription] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  // Thông báo sau khi gửi yêu cầu vào phòng (chờ HOST duyệt)
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (!isLoading && !token) {
@@ -145,10 +147,15 @@ export function DashboardView({
     setModalBusy(true);
 
     try {
-      const joinedRoom = await joinRoom(token, joinCode.trim().toUpperCase());
+      const result = await joinRoom(token, joinCode.trim().toUpperCase());
       setModal(null);
       setJoinCode("");
-      router.push(`/rooms/${joinedRoom.id}`);
+      if (result.status === "JOINED") {
+        router.push(`/rooms/${result.room.id}`);
+        return;
+      }
+      // Chưa là thành viên → đã gửi yêu cầu, chờ HOST duyệt (spec membership §6)
+      setNotice(`Đã gửi yêu cầu vào phòng "${result.room.name}", chờ host duyệt`);
     } catch (err) {
       setModalError(err instanceof Error ? err.message : "Tham gia phòng thất bại");
     } finally {
@@ -158,6 +165,11 @@ export function DashboardView({
 
   return (
     <div className="content-wrap">
+      {notice && (
+        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+          {notice}
+        </div>
+      )}
       <section className="welcome-row">
         <div>
           <p className="eyebrow">{formatEyebrow(now)}</p>

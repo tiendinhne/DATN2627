@@ -5,7 +5,7 @@ Code hiện có (cập nhật 2026-12-08, theo `dev` `514b301`)
 Phần	Trạng thái
 Auth (đăng ký, đăng nhập local, Google OAuth, /auth/me)	Chạy được; refresh token cookie httpOnly xoay vòng, access token chỉ trong memory (2026-10-12)
 9 schema Mongoose + index	Đã có, đúng theo DB_DESIGN.md
-Rooms, room-members	REST đầy đủ + frontend (chạy thật qua Docker 2026-10-01); thêm 1 thành viên bằng email; presence realtime trang phòng (ADR-035); tìm phòng ở header (ADR-039). **Import/export thành viên: hoãn, chưa làm** (`[GVHD-verbal]`, phải làm trước bảo vệ)
+Rooms, room-members	REST đầy đủ + frontend (chạy thật qua Docker 2026-10-01); vào phòng cần HOST duyệt, thêm thành viên bằng lời mời, membership đổi trong Mongo transaction (ADR-042); presence realtime trang phòng (ADR-035); tìm phòng ở header (ADR-039). **Import/export thành viên: hoãn, chưa làm** (`[GVHD-verbal]`, phải làm trước bảo vệ)
 Meetings + LiveKit	Port `media` + adapter LiveKit, token, webhook, kick/rời/giải tán; chạy thật 11 kịch bản (2026-10-08); thống kê theo tuần trên dashboard
 Chat	Text, ảnh, file (S3); tìm tin nhắn trong phòng + lọc chat phòng / cuộc họp (ADR-036)
 Whiteboard	Đồng bộ realtime (Redis Hash + Lua, lưu Mongo, 2026-11-03); laser realtime; xem lại bảng buổi đã kết thúc; chỉ báo "Có bảng vẽ" (ADR-038)
@@ -1504,6 +1504,30 @@ Cập nhật lại các role * đọc file rule/role.md
   - `VideoRail`: `ConnectionQualityIndicator` góc trên trái mỗi ô camera (không có ở ô chia sẻ màn hình), màu theo `data-lk-quality`.
   - `SettingsView`: 2 công tắc mic/camera dùng `usePersistentUserChoices` (khoá localStorage `lk-user-choices`); chỉ render sau khi mount để tránh lệch hydrate.
   - **Sửa cùng ngày (user chốt):** Cài đặt là mặc định duy nhất, chỉ đổi khi user vào Cài đặt. `PreJoin` dùng `persistUserChoices={false}` (không đọc/ghi lựa chọn lần trước), `defaults` bật/tắt lấy từ Cài đặt qua `usePersistentUserChoices({ preventSave: true })` (chỉ đọc). Đánh đổi: không nhớ thiết bị đã chọn, mỗi lần vào bắt đầu từ thiết bị mặc định của hệ điều hành. Công tắc "Bật thông báo" vẫn chỉ là state (ngoài phạm vi). Mặc định khi chưa lưu: cả hai bật (mặc định của LiveKit; trước đây UI để mic tắt).
-- **Kiểm tra:** `npx tsc --noEmit` exit 0; `next lint` 3 file sạch. Không chạy `next build` (tránh ghi đè `.next`); dev server không chạy nên chưa mở trang.
+  - **Sửa lỗi cùng ngày — buổi học mở trước khi host vào:** `RoomView` gọi `startMeeting` ngay khi bấm "Bắt đầu ngay" → backend tạo room LiveKit + meeting `ACTIVE` + `room:changed` + chuông cho thành viên, rồi host mới tới PreJoin. Host chờ ở PreJoin quá `MEETING_AUTO_END_AFTER_MIN` (3 phút) mà chưa ai vào → LiveKit đóng room trống (`auto_create: false`) → buổi học tự kết thúc, bấm vào bị lỗi / 409. Sửa (user chọn cách 1): `StartMeetingDialog` hiện tên buổi học + `PreJoin` (mặc định từ Cài đặt, không lưu); bấm "Bắt đầu ngay" mới gọi `startMeeting`, chuyển `/meetings/:id?roomId&mic&cam&micId&camId`. `page.tsx` chỉ nhận `mic`/`cam` = `0`/`1` (sai dạng → hiện PreJoin bình thường), id thiết bị cắt 200 ký tự; `MeetingWorkspace` prop `startChoices` → vào thẳng LiveKit, rồi `history.replaceState` xoá tham số (F5 lại thì có PreJoin). Thành viên vào buổi đang diễn ra vẫn qua PreJoin ở trang meeting. Backend không đổi.
+- **Kiểm tra:** `npx tsc --noEmit` exit 0; `next lint` 3 file sạch. Không chạy `next build` (tránh ghi đè `.next`); dev server không chạy nên chưa mở trang. Sau khi sửa lỗi host: `tsc` exit 0, `next lint` 4 file (`MeetingWorkspace`, `StartMeetingDialog`, `RoomView`, `meetings/[meetingId]/page.tsx`) sạch.
 - **Chưa kiểm:** trên trình duyệt — xem trước camera, chọn thiết bị, vào với mic/camera tắt, "Vào lại", chỉ báo kết nối, công tắc Cài đặt → PreJoin (đổi ở PreJoin không làm đổi Cài đặt).
 - **Commit:** chưa (user tự commit). Lưu ý: `globals.css` cũng đang có thay đổi chưa commit của nhánh notification.
+
+## 2026-12-10 — Yêu cầu vào phòng & lời mời (ADR-042)
+
+- **Vì sao:** user yêu cầu: nhập mã / link phải được HOST duyệt; HOST mời thì người được mời phải chấp nhận; có transaction, xử lý race, giới hạn số lượng, TTL. Spec + plan: `docs/task/membership/membership_request_{spec,plan}.md`.
+- **Đã làm (theo plan Task 1–13):**
+  - Hạ tầng: Mongo chuyển sang single-node replica set `rs0` (`docker-compose.yml`: `--replSet rs0`, healthcheck tự `rs.initiate`); `MONGO_URI` của container backend thêm `?replicaSet=rs0`; `backend/.env.example` cho chạy native: `localhost:27018/...?directConnection=true`. Dữ liệu cũ giữ nguyên (83 phòng / 383 user / 357 thành viên trước = sau).
+  - Backend: collection `room_requests` (REQUEST | INVITE, unique `{roomId, userId}`, TTL 3 ngày); `RoomNotifier` (tách nguyên 2 helper báo tin khỏi `RoomsService`); `MembershipRequestsService` (transaction "thành thành viên": claim → giữ chỗ `status ACTIVE, memberCount < 50` → tạo member; emit sau commit); `joinRoom` trả `{ status: JOINED | PENDING }`; kick / rời trong transaction; giải tán xoá yêu cầu chờ; 6 route mới, bỏ `POST /rooms/:roomId/members`; `NotificationType` thêm 5, bỏ `MEMBER_ADDED` / `MEMBER_JOINED`.
+  - Frontend: khối "Lời mời vào phòng" ở `/rooms` (`RoomInvitations`); nhập mã → thông báo "chờ host duyệt" (`RoomListView`, `DashboardView`); `/join/:code` hiện màn "Đang chờ host duyệt"; tab Thành viên của HOST có "Chờ duyệt" / "Đã mời" + số chờ duyệt trên tab; `InviteDialog` đổi sang "Mời thành viên", lỗi hiện trong hộp thoại; chuông: `JOIN_DECLINED` không điều hướng, `INVITED` mở `/rooms`.
+  - Docs: DB_DESIGN (B.1, C.0, C.11, bảng index), `endpoint.md` (join, mục "Yêu cầu vào phòng & lời mời", bảng `room:changed` + chuông), PROJECT_CONTEXT (§7.1, §7.8 kèm Limitations, §9), ADR-042.
+- **Lệch so với plan:**
+  - `import { Connection } from 'mongoose'` build + vitest qua nhưng **app không khởi động** trong Docker: mongoose là CJS, Node ESM không thấy named export `Connection` (`Model`, `Types` thì thấy). Sửa: `import type { Connection }` (chỉ dùng làm kiểu, token do `@InjectConnection` lo) ở `rooms.service.ts` + `membership-requests.service.ts`.
+  - Plan sót `DashboardView` (hộp thoại "Tham gia phòng" ở dashboard cũng gọi `joinRoom`) → `tsc` báo; sửa giống `RoomListView` (đóng hộp thoại + dải thông báo xanh).
+  - DB_DESIGN C.0 vốn không liệt kê `NotificationType` → chỉ thêm `RoomRequestType`; danh sách loại thông báo cập nhật ở `endpoint.md`.
+  - Chuông lọc theo enum **chỉ với event socket**; danh sách `GET /notifications` không lọc → thông báo `MEMBER_ADDED` / `MEMBER_JOINED` cũ còn trong Redis vẫn hiện.
+- **Kiểm tra:**
+  - Backend: `npx vitest run` **442/442 PASS** (22 file; `membership-requests.service.spec.ts` 34 test mới viết trước, thấy fail rồi mới code), `npm run build` + `npm run lint` exit 0.
+  - Mongo: `rs.status()` → `PRIMARY`; transaction abort thật (insert trong transaction rồi abort → 0 bản ghi); `room_requests` có đủ 4 index, TTL 259200 s.
+  - Chạy thật trên Docker + replica set (script đồ bỏ ở scratchpad, 8 user): **26/26 PASS** — nhập mã → PENDING / nhập lại không tạo trùng / người ngoài 403 / HOST nhận `room:changed` + `JOIN_REQUESTED`; duyệt → vào được, duyệt lần 2 → 404, `JOIN_APPROVED`; **tranh chỗ cuối** (memberCount 49, duyệt 2 người song song) → đúng 1 thành công + 1 `409`, memberCount = 50, yêu cầu bên thua còn nguyên; **nhập mã đúng lúc HOST mời** → thành thành viên, không còn bản ghi chờ; chấp nhận / hủy / mời trùng; kick giữ memberCount = số `room_members`; **giải tán đúng lúc duyệt** → không vào được, không còn bản ghi chờ.
+  - Frontend: `npx tsc --noEmit` exit 0, `next lint` sạch, `npm run build` exit 0 (cổng 3000 trống lúc build).
+- **Chưa kiểm:** trên trình duyệt (kịch bản 2 tài khoản trong plan Task 12 Step 3).
+- **Dữ liệu thử còn trong DB dev:** user `host_* / ua_* … ug_*` (`@test.dev`), phòng `mr <stamp>` (đã giải tán).
+- **Lưu ý cho máy dev:** backend chạy native phải sửa `MONGO_URI` trong `backend/.env` thành `mongodb://localhost:27018/online-group-learning?directConnection=true` (file `.env` không bị sửa).
+- **Commit:** chưa (user tự commit).
