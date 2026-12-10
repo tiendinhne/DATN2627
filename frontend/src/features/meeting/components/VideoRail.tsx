@@ -64,10 +64,13 @@ export function VideoRail({
 export function LiveVideoRail({
   tracks,
   pinnedTrackKey,
+  raisedHands = [],
   onPinTrack,
 }: {
   tracks: TrackReferenceOrPlaceholder[];
   pinnedTrackKey?: string;
+  // userId đang giơ tay (identity LiveKit = userId) — spec reaction §4
+  raisedHands?: string[];
   onPinTrack: (key: string, name: string) => void;
 }) {
   return (
@@ -115,6 +118,11 @@ export function LiveVideoRail({
               {/* Chất lượng kết nối do LiveKit đo (excellent / good / poor / lost); bỏ qua ô chia sẻ màn hình */}
               {!isScreenShare && (
                 <ConnectionQualityIndicator className="participant-quality" participant={p} />
+              )}
+              {!isScreenShare && raisedHands.includes(p.identity) && (
+                <b className="participant-hand" title={`${name} đang giơ tay`}>
+                  ✋
+                </b>
               )}
               <span style={{ zIndex: 2 }}>
                 {isScreenShare ? `Màn hình ${name}` : p.isLocal ? "Bạn" : name}

@@ -148,7 +148,15 @@ export class RealtimePublisher {
   // Whiteboard: snapshot gửi riêng socket vừa meeting:join (spec whiteboard §3.2)
   sendSnapshot(
     socket: Socket,
-    input: { seq: number | null; actorId: string; roomId: string; meetingId: string; elements: unknown[] },
+    input: {
+      seq: number | null;
+      actorId: string;
+      roomId: string;
+      meetingId: string;
+      elements: unknown[];
+      // userId đang giơ tay — người vào sau / F5 vẫn thấy đúng (spec reaction §2)
+      raisedHands: string[];
+    },
   ) {
     socket.emit('meeting:snapshot', {
       v: 1,
@@ -157,8 +165,38 @@ export class RealtimePublisher {
       actorId: input.actorId,
       roomId: input.roomId,
       meetingId: input.meetingId,
-      data: { elements: input.elements },
+      data: { elements: input.elements, raisedHands: input.raisedHands },
     });
+  }
+
+  // Thả cảm xúc: volatile (mạng chậm thì bỏ), tới cả kênh meeting kể cả người gửi, không lưu (spec reaction §2)
+  publishReaction(input: { actorId: string; displayName: string; roomId: string; meetingId: string; emoji: string }) {
+    this.requireNamespace()
+      .volatile.to(`meeting:${input.meetingId}`)
+      .emit('meeting:reaction', {
+        v: 1,
+        seq: null,
+        ts: new Date().toISOString(),
+        actorId: input.actorId,
+        roomId: input.roomId,
+        meetingId: input.meetingId,
+        data: { userId: input.actorId, displayName: input.displayName, emoji: input.emoji },
+      });
+  }
+
+  // Giơ / hạ tay: trạng thái nên không volatile, tới cả kênh meeting kể cả người gửi
+  publishHand(input: { actorId: string; roomId: string; meetingId: string; raised: boolean }) {
+    this.requireNamespace()
+      .to(`meeting:${input.meetingId}`)
+      .emit('meeting:hand', {
+        v: 1,
+        seq: null,
+        ts: new Date().toISOString(),
+        actorId: input.actorId,
+        roomId: input.roomId,
+        meetingId: input.meetingId,
+        data: { userId: input.actorId, raised: input.raised },
+      });
   }
 
   // Whiteboard: element thắng tới mọi người trong meeting trừ người gửi — qua Redis adapter tới mọi instance

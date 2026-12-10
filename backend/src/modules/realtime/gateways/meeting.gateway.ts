@@ -8,6 +8,7 @@ import {
   BadRequestException,
   ForbiddenException,
   HttpException,
+  HttpStatus,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -28,8 +29,14 @@ import type { WbElement } from '../../whiteboard/element.validator.js';
 import { AiAssistantService } from '../../ai-assistant/ai-assistant.service.js';
 import { AiGenerateDto } from '../../ai-assistant/dto/ai-generate.dto.js';
 import { RedisService } from '../../../common/services/redis.service.js';
+import { MeetingHandDto, MeetingReactionDto } from '../dto/meeting-live.dto.js';
 
 const ROOM_PRESENCE_TTL_SECONDS = 60;
+// Giơ tay lưu Redis Set hand:{meetingId}, tự hết hạn sau 24h (spec reaction §1)
+const HAND_TTL_SECONDS = 24 * 60 * 60;
+// Chống spam giơ tay / thả cảm xúc: tối đa 5 lần / 10 s mỗi user mỗi loại (spec reaction §1)
+const LIVE_RATE_LIMIT = 5;
+const LIVE_RATE_WINDOW_SECONDS = 10;
 
 class RoomIdDto {
   @IsMongoId()
@@ -260,8 +267,10 @@ export class MeetingGateway
       // roomId của meeting giữ trên kết nối (không phải state server) để gắn envelope cho wb:*
       socket.data.meetingRoomIds = { ...socket.data.meetingRoomIds, [dto.meetingId]: roomId };
       let snapshot: Awaited<ReturnType<WhiteboardService['getSnapshot']>>;
+      let raisedHands: string[];
       try {
         snapshot = await this.whiteboard.getSnapshot(dto.meetingId);
+        raisedHands = await this.redis.smembers(`hand:${dto.meetingId}`);
       } catch (snapshotError) {
         // Không để socket nằm trong kênh mà không có snapshot (sẽ nhận op rời rạc trên nền sai)
         await socket.leave(`meeting:${dto.meetingId}`);
@@ -273,6 +282,7 @@ export class MeetingGateway
         roomId,
         meetingId: dto.meetingId,
         elements: snapshot.elements,
+        raisedHands,
       });
     } catch (error) {
       this.sendExpectedError(socket, error);
@@ -283,7 +293,12 @@ export class MeetingGateway
   async handleMeetingLeave(socket: Socket, data: unknown) {
     try {
       const dto = await this.validatePayload(MeetingIdDto, data);
+      const roomId: string | undefined = socket.data.meetingRoomIds?.[dto.meetingId];
       await socket.leave(`meeting:${dto.meetingId}`);
+      // Rời trang buổi học → tự hạ tay (chỉ phát khi thật sự đang giơ). Mất mạng rồi nối lại thì KHÔNG hạ
+      if (roomId && (await this.redis.srem(`hand:${dto.meetingId}`, socket.data.userId))) {
+        this.publisher.publishHand({ actorId: socket.data.userId, roomId, meetingId: dto.meetingId, raised: false });
+      }
     } catch (error) {
       this.sendExpectedError(socket, error);
     }
@@ -334,6 +349,45 @@ export class MeetingGateway
     }
   }
 
+  // Thả cảm xúc: chỉ chuyển tiếp, không lưu (spec reaction §2)
+  @SubscribeMessage('meeting:reaction')
+  async handleMeetingReaction(socket: Socket, data: unknown) {
+    try {
+      const dto = await this.validatePayload(MeetingReactionDto, data);
+      const roomId = this.assertInMeeting(socket, dto.meetingId);
+      await this.checkLiveRateLimit(`ratelimit:reaction:${socket.data.userId}`);
+      this.publisher.publishReaction({
+        actorId: socket.data.userId,
+        displayName: socket.data.displayName,
+        roomId,
+        meetingId: dto.meetingId,
+        emoji: dto.emoji,
+      });
+    } catch (error) {
+      this.sendExpectedError(socket, error);
+    }
+  }
+
+  // Giơ / hạ tay của chính mình: ghi Redis trước, phát sau (spec reaction §3)
+  @SubscribeMessage('meeting:hand')
+  async handleMeetingHand(socket: Socket, data: unknown) {
+    try {
+      const dto = await this.validatePayload(MeetingHandDto, data);
+      const roomId = this.assertInMeeting(socket, dto.meetingId);
+      await this.checkLiveRateLimit(`ratelimit:hand:${socket.data.userId}`);
+      const key = `hand:${dto.meetingId}`;
+      if (dto.raised) {
+        await this.redis.sadd(key, socket.data.userId);
+        await this.redis.expire(key, HAND_TTL_SECONDS);
+      } else {
+        await this.redis.srem(key, socket.data.userId);
+      }
+      this.publisher.publishHand({ actorId: socket.data.userId, roomId, meetingId: dto.meetingId, raised: dto.raised });
+    } catch (error) {
+      this.sendExpectedError(socket, error);
+    }
+  }
+
   // AI sinh sơ đồ (spec AI §3): thành viên đang ở kênh meeting → service → trả RIÊNG socket này.
   // Không broadcast: sơ đồ tới người khác qua wb:ops khi trình duyệt người yêu cầu chèn vào bảng
   @SubscribeMessage('ai:generate')
@@ -358,6 +412,17 @@ export class MeetingGateway
   }
 
   // Socket phải đang ở kênh meeting (đã join, chưa bị kick / meeting chưa kết thúc) — kiểm trong RAM, không query
+  // Đếm trong Redis (đúng cả khi nhiều instance): lần đầu đặt hạn 10 s, quá 5 lần → 429
+  private async checkLiveRateLimit(key: string) {
+    const count = await this.redis.incr(key);
+    if (count === 1) {
+      await this.redis.expire(key, LIVE_RATE_WINDOW_SECONDS);
+    }
+    if (count > LIVE_RATE_LIMIT) {
+      throw new HttpException('Bạn thao tác quá nhanh, vui lòng đợi một chút', HttpStatus.TOO_MANY_REQUESTS);
+    }
+  }
+
   private assertInMeeting(socket: Socket, meetingId: string): string {
     const roomId: string | undefined = socket.data.meetingRoomIds?.[meetingId];
     if (!roomId || !socket.rooms.has(`meeting:${meetingId}`)) {

@@ -387,12 +387,16 @@ Cùng namespace `/meeting`. Spec: `docs/task/whiteboard/whiteboard_sync_spec.md`
 | `meeting:leave` | `{ meetingId }` | 400 |
 | `wb:ops` | `{ meetingId, elements[] }` — 1–100 element, ≤ 512 KB; mỗi element có `id`, `type` (rectangle, diamond, ellipse, arrow, line, freedraw, text, frame), `version` ≥ 1, `versionNonce`, `isDeleted` | 400 sai / trùng `id` trong batch / vượt 5.000 đối tượng · 403 chưa join · 409 buổi học đã kết thúc |
 | `wb:pointer` | `{ meetingId, x, y, tool, button }` — x, y ±1e7; `tool` ∈ `pointer` · `laser`; `button` ∈ `down` · `up` | 400 · 403 |
+| `meeting:reaction` | `{ meetingId, emoji }` — `emoji` ∈ 👍 👏 😂 ❤️ 🎉 😮 | 400 · 403 chưa join · 429 quá 5 lần / 10 s |
+| `meeting:hand` | `{ meetingId, raised: boolean }` — chỉ giơ / hạ tay của chính mình | 400 · 403 chưa join · 429 quá 5 lần / 10 s |
 
 | Server → Client | `data` | Gửi tới |
 |---|---|---|
-| `meeting:snapshot` | `{ elements[] }` (gồm tombstone), `seq` hiện tại hoặc `null` | riêng socket vừa join |
+| `meeting:snapshot` | `{ elements[], raisedHands[] }` (gồm tombstone; `raisedHands` = userId đang giơ tay), `seq` hiện tại hoặc `null` | riêng socket vừa join |
 | `wb:ops` | `{ elements[] }` — chỉ element thắng LWW | kênh `meeting:{id}` trừ người gửi |
 | `wb:pointer` | `{ userId, displayName, x, y, tool, button }`, `seq: null`, volatile | kênh `meeting:{id}` trừ người gửi |
+| `meeting:reaction` | `{ userId, displayName, emoji }`, `seq: null`, volatile, không lưu | kênh `meeting:{id}` kể cả người gửi |
+| `meeting:hand` | `{ userId, raised }`, `seq: null` | kênh `meeting:{id}` kể cả người gửi; `meeting:leave` tự hạ tay (mất kết nối thì không) |
 
 Kick / rời phòng / meeting kết thúc → server ép socket rời kênh `meeting:{id}` trên mọi instance; `wb:*` sau đó trả 403.
 

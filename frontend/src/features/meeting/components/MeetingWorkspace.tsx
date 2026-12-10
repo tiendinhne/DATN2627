@@ -36,7 +36,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { MeetingChat } from "@/features/chat";
 import { getAvatarColor, getInitials } from "@/features/meeting/services/meeting.service";
 import { AIPanel, WhiteboardCanvas } from "@/features/whiteboard";
-import type { WhiteboardAi } from "@/features/whiteboard";
+import type { MeetingLive, WhiteboardAi } from "@/features/whiteboard";
 import { endMeeting, joinMeeting } from "@/services/meeting.service";
 import { getRoom } from "@/services/room.service";
 import type { JoinMeetingResponse } from "@/types/backend";
@@ -113,6 +113,8 @@ function LiveMeetingContent({
   const [sideTab, setSideTab] = useState<"chat" | "people" | "ai">("chat");
   // Trạng thái AI của bảng (WhiteboardCanvas báo lên) → AIPanel ở panel bên
   const [wbAi, setWbAi] = useState<WhiteboardAi | null>(null);
+  // Giơ tay + cảm xúc (spec reaction §4) — WhiteboardCanvas báo lên, giống AI
+  const [live, setLive] = useState<MeetingLive | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [endConfirm, setEndConfirm] = useState(false);
   const tracks = useTracks(
@@ -180,6 +182,7 @@ function LiveMeetingContent({
         <LiveVideoRail
           tracks={tracks}
           pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
+          raisedHands={live?.raisedHands}
           onPinTrack={(key, label) => {
             onPinContent(
               pinnedContent?.type === "track" && pinnedContent.key === key
@@ -276,7 +279,19 @@ function LiveMeetingContent({
             token={accessToken}
             meetingId={meetingData.meeting.id}
             onAiChange={setWbAi}
+            onLiveChange={setLive}
           />
+          {/* Cảm xúc bay lên ở góc dưới khu vực chính, tự biến mất sau ~3 s */}
+          {live && live.reactions.length > 0 && (
+            <div className="reaction-float" aria-live="polite">
+              {live.reactions.map((reaction) => (
+                <span key={reaction.id}>
+                  {reaction.emoji}
+                  <small>{reaction.displayName}</small>
+                </span>
+              ))}
+            </div>
+          )}
         </main>
 
         {panelOpen && (
@@ -332,6 +347,7 @@ function LiveMeetingContent({
       </div>
 
       <LiveMeetingControls
+        live={live}
         onOpenChat={() => {
           setPanelOpen(true);
           setSideTab("chat");

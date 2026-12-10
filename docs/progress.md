@@ -1531,3 +1531,20 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Dữ liệu thử còn trong DB dev:** user `host_* / ua_* … ug_*` (`@test.dev`), phòng `mr <stamp>` (đã giải tán).
 - **Lưu ý cho máy dev:** backend chạy native phải sửa `MONGO_URI` trong `backend/.env` thành `mongodb://localhost:27018/online-group-learning?directConnection=true` (file `.env` không bị sửa).
 - **Commit:** chưa (user tự commit).
+
+## 2026-12-10 — Giơ tay + thả cảm xúc trong buổi học (B3)
+
+- **Vì sao:** rà soát chức năng (2026-12-09) mục B3; user chọn phương án (a): giơ tay lưu Redis để đúng khi reconnect / đổi instance, cảm xúc chỉ phát không lưu. Truy vết: đề cương §5.5 "tương tác giữa các thành viên" `[phát sinh kỹ thuật]`. Spec: `docs/task/reaction/reaction_spec.md`.
+- **Đã làm:**
+  - Backend: `shared/reactions.ts` (6 emoji dùng chung FE/BE); DTO `MeetingReactionDto` / `MeetingHandDto`; gateway `meeting:reaction` (volatile, không lưu) + `meeting:hand` (Redis Set `hand:{meetingId}`, TTL 24h); `meeting:snapshot` thêm `raisedHands`; `meeting:leave` tự hạ tay (mất kết nối thì không, để F5 / đổi instance vẫn giữ); giới hạn 5 lần / 10 s / user mỗi loại (Redis `INCR` + `EXPIRE`) → 429. Emit qua `RealtimePublisher` (`publishReaction`, `publishHand`).
+  - Frontend: dùng chung socket whiteboard (`useWhiteboardSync` trả `live`, `WhiteboardCanvas` báo lên qua `onLiveChange`, giống AI); nút giơ tay + nút "Cảm xúc" (bảng 6 emoji) ở thanh điều khiển; ✋ trên ô camera người đang giơ tay; emoji bay lên ~3 s trên vùng bảng.
+  - Docs: PROJECT_CONTEXT §9, `endpoint.md` (bảng Socket.IO whiteboard).
+- **Không làm (theo spec):** HOST hạ tay người khác, thứ tự giơ tay, lưu lịch sử cảm xúc.
+- **Kiểm tra:**
+  - Backend: `npx vitest run` **459/459 PASS** (test mới viết trước, thấy fail rồi mới code), `npm run build` + `npm run lint` exit 0.
+  - Frontend: `npx tsc --noEmit` exit 0, `next lint` sạch.
+  - Chạy thật trên Docker (script đồ bỏ ở scratchpad, 2 user): **10/10 PASS** — chưa join → 403; snapshot có `raisedHands`; thành viên + người gửi nhận `meeting:hand`; vào sau thấy tay qua snapshot; nhận cảm xúc kèm tên; emoji lạ → 400; quá 5 lần / 10 s → 429; `meeting:leave` → mọi người nhận hạ tay.
+- **Sự cố môi trường lúc kiểm (không phải lỗi code):** `livekit.yaml` `webhook.api_key` bản đã commit khác `LIVEKIT_API_KEY` trong `backend/.env` (đổi 2026-12-09) → bắt đầu buổi học 502, LiveKit tạo lại thì khởi động lại liên tục. Bản `livekit.yaml` trong working tree (chưa commit) đã khớp `.env` → LiveKit chạy lại bình thường.
+- **Chưa kiểm:** trên trình duyệt.
+- **Dữ liệu thử còn trong DB dev:** user `rhost_* / rmem_*`, phòng thử của script.
+- **Commit:** chưa (user tự commit).

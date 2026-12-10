@@ -184,11 +184,13 @@ Socket.IO **chỉ** cho application data. Không bao giờ audio/video/screen.
 | `chat:send` | `{ roomId, clientMsgId, content, fileId?, meetingId? }` |
 | `wb:ops` | `{ meetingId, elements[] }` |
 | `wb:pointer` | `{ meetingId, x, y, tool, button }` — `tool` ∈ `pointer` · `laser`, `button` ∈ `down` · `up` (laser hiện ở máy khác) `[phát sinh kỹ thuật]` |
+| `meeting:reaction` | `{ meetingId, emoji }` — `emoji` ∈ 👍 👏 😂 ❤️ 🎉 😮 (`shared/reactions.ts`), tối đa 5 lần / 10 s / user `[phát sinh kỹ thuật]` (spec `docs/task/reaction/reaction_spec.md`) |
+| `meeting:hand` | `{ meetingId, raised }` — chỉ tự giơ / hạ tay mình, tối đa 5 lần / 10 s / user `[phát sinh kỹ thuật]` (spec `docs/task/reaction/reaction_spec.md`) |
 | `ai:generate` | `{ meetingId, requestId, prompt, kind }` — `meetingId` `[phát sinh kỹ thuật]` (spec AI §1 câu 8) |
 
 | Server → Client | Payload |
 |---|---|
-| `meeting:snapshot` | envelope, `data: { elements[] }` — gửi riêng socket vừa join, gồm cả tombstone |
+| `meeting:snapshot` | envelope, `data: { elements[], raisedHands[] }` — gửi riêng socket vừa join, gồm cả tombstone; `raisedHands` = userId đang giơ tay (Redis Set `hand:{meetingId}`, TTL 24h) |
 | `room:presence_snapshot` | envelope `seq: null`, `data: { onlineUserIds[] }` — gửi riêng socket subscribe `[phát sinh kỹ thuật]` |
 | `room:presence_changed` | envelope `seq: null`, `data: { userId, online }` — kênh `room-page:{roomId}` trừ socket gửi `[phát sinh kỹ thuật]` |
 | `chat:new` | envelope chuẩn, `data: { message }` — emit tới `room:{roomId}`; client lọc theo `meetingId` cho khung chat meeting |
@@ -197,6 +199,8 @@ Socket.IO **chỉ** cho application data. Không bao giờ audio/video/screen.
 | `notification:new` | envelope `seq: null`, `meetingId: null`, `data: { notification: { id, type, roomId, text, createdAt } }`; tới `user:{id}` của từng người nhận, không gửi cho người thực hiện. Bản lưu ở Redis `notifications:{userId}` cho người offline `[phát sinh kỹ thuật]` (ADR-041) |
 | `wb:ops` | envelope, `data: { elements[] }` — chỉ element thắng, kênh `meeting:{id}` trừ người gửi |
 | `wb:pointer` | envelope `seq` null, `data: { userId, displayName, x, y, tool, button }` — volatile |
+| `meeting:reaction` | envelope `seq: null`, `data: { userId, displayName, emoji }` — volatile, không lưu, kênh `meeting:{id}` kể cả người gửi `[phát sinh kỹ thuật]` (spec `docs/task/reaction/reaction_spec.md`) |
+| `meeting:hand` | envelope `seq: null`, `data: { userId, raised }` — kênh `meeting:{id}` kể cả người gửi; `meeting:leave` tự hạ tay `[phát sinh kỹ thuật]` (spec `docs/task/reaction/reaction_spec.md`) |
 | `ai:result` | envelope `seq: null`, `data: { requestId, diagram }` — chỉ socket người yêu cầu |
 | `ai:status` | envelope `seq: null`, `data: { requestId, status: 'failed', code, message }` — chỉ socket người yêu cầu |
 | `server:draining` | `{}` |

@@ -25,6 +25,7 @@ function build() {
     srem: vi.fn().mockResolvedValue(1),
     expire: vi.fn().mockResolvedValue(true),
     del: vi.fn().mockResolvedValue(1),
+    incr: vi.fn().mockResolvedValue(1),
   };
   const chat = {
     sendMessage: vi.fn().mockResolvedValue({
@@ -293,7 +294,7 @@ describe('MeetingGateway whiteboard events', () => {
     );
     expect(socket.emit).toHaveBeenCalledWith(
       'meeting:snapshot',
-      expect.objectContaining({ v: 1, seq: 3, roomId, meetingId, data: { elements: [{ id: 'a' }] } }),
+      expect.objectContaining({ v: 1, seq: 3, roomId, meetingId, data: { elements: [{ id: 'a' }], raisedHands: [] } }),
     );
   });
 
@@ -486,5 +487,150 @@ describe('MeetingGateway ai:generate', () => {
       }),
     );
     expect(to).not.toHaveBeenCalled();
+  });
+});
+
+describe('MeetingGateway giơ tay + thả cảm xúc (spec reaction)', () => {
+  it('meeting:join gửi kèm danh sách đang giơ tay trong snapshot', async () => {
+    const { gateway, redis, socket } = build();
+    redis.smembers.mockResolvedValue(['u2', 'u3']);
+
+    await gateway.handleMeetingJoin(socket as any, { meetingId });
+
+    expect(redis.smembers).toHaveBeenCalledWith(`hand:${meetingId}`);
+    expect(socket.emit).toHaveBeenCalledWith(
+      'meeting:snapshot',
+      expect.objectContaining({ data: { elements: [{ id: 'a' }], raisedHands: ['u2', 'u3'] } }),
+    );
+  });
+
+  it('meeting:reaction khi chưa join → 403, không phát', async () => {
+    const { gateway, socket, emit } = build();
+
+    await gateway.handleMeetingReaction(socket as any, { meetingId, emoji: '👍' });
+
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 403 }));
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['emoji ngoài danh sách', { emoji: '💩' }],
+    ['emoji là chuỗi dài', { emoji: '👍'.repeat(50) }],
+    ['thiếu emoji', { emoji: undefined }],
+    ['field lạ', { html: '<b>x</b>' }],
+  ])('meeting:reaction %s → 400', async (_name, patch) => {
+    const { gateway, socket, emit } = await joined();
+
+    await gateway.handleMeetingReaction(socket as any, { meetingId, emoji: '👍', ...patch });
+
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 400 }));
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('meeting:reaction phát volatile tới cả kênh meeting (kể cả người gửi), kèm tên, seq null, không lưu', async () => {
+    const { gateway, socket, redis, to, except, emit } = await joined();
+
+    await gateway.handleMeetingReaction(socket as any, { meetingId, emoji: '❤️' });
+
+    expect(redis.incr).toHaveBeenCalledWith(`ratelimit:reaction:${userId}`);
+    expect(redis.expire).toHaveBeenCalledWith(`ratelimit:reaction:${userId}`, 10);
+    expect(to).toHaveBeenCalledWith(`meeting:${meetingId}`);
+    expect(except).not.toHaveBeenCalled();
+    expect(redis.sadd).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(
+      'meeting:reaction',
+      expect.objectContaining({
+        v: 1,
+        seq: null,
+        actorId: userId,
+        roomId,
+        meetingId,
+        data: { userId, displayName: 'Student', emoji: '❤️' },
+      }),
+    );
+  });
+
+  it('meeting:reaction quá 5 lần / 10 s → 429, không phát', async () => {
+    const { gateway, socket, redis, emit } = await joined();
+    redis.incr.mockResolvedValue(6);
+
+    await gateway.handleMeetingReaction(socket as any, { meetingId, emoji: '👍' });
+
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 429 }));
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('meeting:hand raised=true → SADD + EXPIRE 24h rồi mới phát tới cả kênh', async () => {
+    const { gateway, socket, redis, emit } = await joined();
+
+    await gateway.handleMeetingHand(socket as any, { meetingId, raised: true });
+
+    expect(redis.incr).toHaveBeenCalledWith(`ratelimit:hand:${userId}`);
+    expect(redis.sadd).toHaveBeenCalledWith(`hand:${meetingId}`, userId);
+    expect(redis.expire).toHaveBeenCalledWith(`hand:${meetingId}`, 86400);
+    expect(redis.sadd.mock.invocationCallOrder[0]).toBeLessThan(emit.mock.invocationCallOrder[0]);
+    expect(emit).toHaveBeenCalledWith(
+      'meeting:hand',
+      expect.objectContaining({ seq: null, actorId: userId, meetingId, data: { userId, raised: true } }),
+    );
+  });
+
+  it('meeting:hand raised=false → SREM rồi phát', async () => {
+    const { gateway, socket, redis, emit } = await joined();
+
+    await gateway.handleMeetingHand(socket as any, { meetingId, raised: false });
+
+    expect(redis.srem).toHaveBeenCalledWith(`hand:${meetingId}`, userId);
+    expect(emit).toHaveBeenCalledWith('meeting:hand', expect.objectContaining({ data: { userId, raised: false } }));
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['raised là chuỗi', { raised: 'true' }],
+    ['thiếu raised', { raised: undefined }],
+    ['meetingId sai', { meetingId: 'abc' }],
+  ])('meeting:hand %s → 400, không ghi Redis', async (_name, patch) => {
+    const { gateway, socket, redis } = await joined();
+
+    await gateway.handleMeetingHand(socket as any, { meetingId, raised: true, ...patch });
+
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 400 }));
+    expect(redis.sadd).not.toHaveBeenCalled();
+  });
+
+  it('meeting:hand khi chưa join → 403, không ghi Redis', async () => {
+    const { gateway, socket, redis } = build();
+
+    await gateway.handleMeetingHand(socket as any, { meetingId, raised: true });
+
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 403 }));
+    expect(redis.sadd).not.toHaveBeenCalled();
+  });
+
+  it('meeting:hand quá 5 lần / 10 s → 429, không ghi Redis', async () => {
+    const { gateway, socket, redis } = await joined();
+    redis.incr.mockResolvedValue(6);
+
+    await gateway.handleMeetingHand(socket as any, { meetingId, raised: true });
+
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 429 }));
+    expect(redis.sadd).not.toHaveBeenCalled();
+  });
+
+  it('meeting:leave đang giơ tay → hạ tay + báo mọi người', async () => {
+    const { gateway, socket, redis, emit } = await joined();
+
+    await gateway.handleMeetingLeave(socket as any, { meetingId });
+
+    expect(redis.srem).toHaveBeenCalledWith(`hand:${meetingId}`, userId);
+    expect(emit).toHaveBeenCalledWith('meeting:hand', expect.objectContaining({ data: { userId, raised: false } }));
+  });
+
+  it('meeting:leave không giơ tay → không phát', async () => {
+    const { gateway, socket, redis, emit } = await joined();
+    redis.srem.mockResolvedValue(0);
+
+    await gateway.handleMeetingLeave(socket as any, { meetingId });
+
+    expect(emit).not.toHaveBeenCalledWith('meeting:hand', expect.anything());
   });
 });

@@ -9,6 +9,8 @@ import { API_BASE_URL } from "@/services/api";
 import { WB_ELEMENT_TYPES, WB_MAX_BATCH_BYTES, WB_MAX_BATCH_ELEMENTS } from "@shared/whiteboard";
 import type { AiDiagram } from "@shared/ai";
 import type { AiRequestKind } from "@shared/enums";
+import { MEETING_REACTIONS } from "@shared/reactions";
+import type { MeetingReaction } from "@shared/reactions";
 import { buildAiElements } from "../lib/aiDiagram";
 
 // Chu kỳ gửi nét vẽ / con trỏ — throttle, KHÔNG debounce: đang kéo hình vẫn gửi đều (spec §1 câu 7)
@@ -17,6 +19,9 @@ const SEND_INTERVAL_MS = 50;
 const POINTER_IDLE_MS = 5000;
 // Chờ kết quả AI tối đa 40 s (server hết hạn ở 30 s) — quá thì báo lỗi, kết quả tới muộn bị bỏ (spec AI §8.2)
 const AI_CLIENT_TIMEOUT_MS = 40_000;
+// Cảm xúc hiện ~3 s rồi biến mất; giữ tối đa 20 cái cùng lúc (spec reaction §1)
+const REACTION_SHOW_MS = 3000;
+const MAX_FLYING_REACTIONS = 20;
 
 type ExcalidrawLib = typeof import("@excalidraw/excalidraw");
 
@@ -39,6 +44,22 @@ export interface WhiteboardAi {
   status: "idle" | "pending" | "error";
   message: string;
   generate: (prompt: string, kind: AiRequestKind) => void;
+}
+
+// Một cảm xúc đang bay trên màn hình
+export interface FlyingReaction {
+  id: number;
+  userId: string;
+  displayName: string;
+  emoji: MeetingReaction;
+}
+
+// Giơ tay + thả cảm xúc (spec reaction §4) — đi chung socket bảng vẽ đã meeting:join, giống AI
+export interface MeetingLive {
+  raisedHands: string[];
+  reactions: FlyingReaction[];
+  sendReaction: (emoji: MeetingReaction) => void;
+  setHand: (raised: boolean) => void;
 }
 
 // Throttle tối giản: lần đầu chạy ngay, các lần gọi trong chu kỳ gộp thành 1 lần chạy cuối chu kỳ
@@ -80,6 +101,9 @@ export function useWhiteboardSync({
     status: "idle",
     message: "",
   });
+  // userId đang giơ tay (server là nguồn sự thật: snapshot + meeting:hand) và cảm xúc đang bay
+  const [raisedHands, setRaisedHands] = useState<string[]>([]);
+  const [reactions, setReactions] = useState<FlyingReaction[]>([]);
   // Bảng chưa nối socket (chạy local / đang tải) → không gửi được yêu cầu AI
   const notConnected = useCallback(
     () => setAiState({ status: "error", message: "Bảng vẽ chưa kết nối, hãy thử lại." }),
@@ -90,10 +114,14 @@ export function useWhiteboardSync({
     onChange: () => void;
     onPointer: (pointer: PointerState) => void;
     generate: (prompt: string, kind: AiRequestKind) => void;
+    sendReaction: (emoji: MeetingReaction) => void;
+    setHand: (raised: boolean) => void;
   }>({
     onChange: noop,
     onPointer: noop,
     generate: notConnected,
+    sendReaction: noop,
+    setHand: noop,
   });
   // id → version đã gửi đi hoặc nhận về gần nhất: chỉ gửi phần đổi + chống echo (spec §9)
   const syncedVersions = useRef(new Map<string, number>());
@@ -113,6 +141,9 @@ export function useWhiteboardSync({
     let joined = false;
     // Yêu cầu AI đang chờ của tab này (mỗi tab tối đa 1) — biến cục bộ của effect, không phải state server
     let pendingAi: { requestId: string; timer: ReturnType<typeof setTimeout> } | null = null;
+    // Cảm xúc đang bay: id tăng dần + hẹn giờ gỡ (biến cục bộ của effect, dọn khi unmount)
+    let reactionSeq = 0;
+    const reactionTimers = new Set<ReturnType<typeof setTimeout>>();
     const endAi = (status: "idle" | "error", message = "") => {
       if (pendingAi) clearTimeout(pendingAi.timer);
       pendingAi = null;
@@ -216,9 +247,10 @@ export function useWhiteboardSync({
       // Đang chờ AI mà mất kết nối → kết quả không tới được socket mới (spec AI §9)
       if (pendingAi) endAi("error", "Mất kết nối, hãy thử lại.");
     });
-    socket.on("meeting:snapshot", (envelope: Envelope<{ elements: unknown[] }>) => {
+    socket.on("meeting:snapshot", (envelope: Envelope<{ elements: unknown[]; raisedHands?: string[] }>) => {
       if (envelope.meetingId !== meetingId) return;
       setNotice("");
+      setRaisedHands(Array.isArray(envelope.data.raisedHands) ? envelope.data.raisedHands : []);
       joined = true; // trước applyRemote / flush để flush không bị chặn
       // Snapshot là sự thật của server — xoá map để phần chỉ có ở máy mình (op đang bay lúc mất kết nối,
       // op bị từ chối tạm thời) được gửi lại ở flush() ngay sau
@@ -243,6 +275,29 @@ export function useWhiteboardSync({
         });
         lastSeen.set(id, Date.now());
         showCollaborators();
+      }
+    );
+    // Giơ / hạ tay (kể cả của chính mình — server phát lại cho người gửi)
+    socket.on("meeting:hand", (envelope: Envelope<{ userId: string; raised: boolean }>) => {
+      if (envelope.meetingId !== meetingId || typeof envelope.data?.userId !== "string") return;
+      const { userId, raised } = envelope.data;
+      setRaisedHands((prev) =>
+        raised ? (prev.includes(userId) ? prev : [...prev, userId]) : prev.filter((id) => id !== userId)
+      );
+    });
+    // Cảm xúc: dữ liệu ngoài → chỉ nhận emoji trong danh sách, tự gỡ sau 3 s
+    socket.on(
+      "meeting:reaction",
+      (envelope: Envelope<{ userId: string; displayName: string; emoji: MeetingReaction }>) => {
+        if (envelope.meetingId !== meetingId || !MEETING_REACTIONS.includes(envelope.data?.emoji)) return;
+        const id = ++reactionSeq;
+        const item = { id, userId: envelope.data.userId, displayName: envelope.data.displayName, emoji: envelope.data.emoji };
+        setReactions((prev) => [...prev.slice(-(MAX_FLYING_REACTIONS - 1)), item]);
+        const timer = setTimeout(() => {
+          reactionTimers.delete(timer);
+          setReactions((prev) => prev.filter((r) => r.id !== id));
+        }, REACTION_SHOW_MS);
+        reactionTimers.add(timer);
       }
     );
     socket.on("error", (error: { message?: string | string[] }) => {
@@ -312,6 +367,13 @@ export function useWhiteboardSync({
         sendPointer();
       },
       generate,
+      // Chỉ gửi khi đã join (server trả 403 nếu chưa); mất mạng thì bỏ, không xếp hàng
+      sendReaction: (emoji) => {
+        if (socket.connected && joined) socket.emit("meeting:reaction", { meetingId, emoji });
+      },
+      setHand: (raised) => {
+        if (socket.connected && joined) socket.emit("meeting:hand", { meetingId, raised });
+      },
     };
 
     // Next.js SSR: chỉ tải thư viện ở trình duyệt (giống WhiteboardCanvas dùng next/dynamic)
@@ -322,7 +384,10 @@ export function useWhiteboardSync({
 
     return () => {
       disposed = true;
-      handlersRef.current = { onChange: noop, onPointer: noop, generate: notConnected };
+      handlersRef.current = { onChange: noop, onPointer: noop, generate: notConnected, sendReaction: noop, setHand: noop };
+      reactionTimers.forEach(clearTimeout);
+      setReactions([]);
+      setRaisedHands([]);
       if (pendingAi) endAi("idle"); // huỷ hẹn giờ, bỏ yêu cầu đang chờ
       flush(); // gửi nốt phần ≤ 50 ms chưa kịp gửi, trước khi huỷ throttle và rời kênh
       scheduleFlush.cancel();
@@ -347,6 +412,13 @@ export function useWhiteboardSync({
   );
   // useMemo: chỉ tạo object mới khi trạng thái AI đổi — WhiteboardCanvas báo object này lên cha (tránh render lặp)
   const ai = useMemo<WhiteboardAi>(() => ({ ...aiState, generate: generateDiagram }), [aiState, generateDiagram]);
+  const sendReaction = useCallback((emoji: MeetingReaction) => handlersRef.current.sendReaction(emoji), []);
+  const setHand = useCallback((raised: boolean) => handlersRef.current.setHand(raised), []);
+  // Giống ai: chỉ tạo object mới khi danh sách đổi → báo lên MeetingWorkspace không render lặp
+  const live = useMemo<MeetingLive>(
+    () => ({ raisedHands, reactions, sendReaction, setHand }),
+    [raisedHands, reactions, sendReaction, setHand]
+  );
 
-  return { onChange, onPointerUpdate, notice, clearNotice, ai };
+  return { onChange, onPointerUpdate, notice, clearNotice, ai, live };
 }
