@@ -46,3 +46,12 @@ export enum AiRequestStatus {
   TIMEOUT = 'TIMEOUT',
   RATE_LIMITED = 'RATE_LIMITED',
 }
+
+// Loại thông báo ở chuông (spec notification §2) — frontend dùng để biết có mở được phòng không
+export enum NotificationType {
+  MEETING_STARTED = 'MEETING_STARTED',
+  MEMBER_ADDED = 'MEMBER_ADDED',
+  MEMBER_JOINED = 'MEMBER_JOINED',
+  KICKED = 'KICKED',
+  ROOM_DISSOLVED = 'ROOM_DISSOLVED',
+}

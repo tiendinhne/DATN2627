@@ -367,11 +367,25 @@ Sau khi lưu thành công, server phát đúng một `chat:new` vào `room:{room
 ```
 
 `meetingId` được Backend kiểm tra rồi mới lưu; tin nhắn vẫn thuộc luồng Room. Client lọc theo `meetingId` để hiển thị khung chat Meeting. Sự kiện chỉ mang nội dung tin nhắn và metadata, không mang bytes hay URL tải file. Lỗi quyền/validate phát qua event `error` `{ statusCode, error, message }`.
+Khi thành viên rời/bị kick hoặc Room giải tán, server phát `room:access_revoked` (envelope chuẩn, `data.reason` là `LEFT`, `KICKED` hoặc `DISSOLVED`) tới kênh `user:{id}`: rời/kick gửi cho người đó, giải tán gửi cho mọi thành viên. Sau đó server buộc các socket trên mọi Backend instance rời cả `room:{roomId}` lẫn `room-page:{roomId}` qua Redis Adapter. Trang phòng hiện lý do rồi chuyển về `/rooms`.
 
 #### `chat:typing` `[phát sinh kỹ thuật]`
 Chỉ dành cho Room Chat. Client gửi `{ roomId, isTyping }` khi bắt đầu/dừng nhập. Backend validate payload, quyền thành viên và socket đã subscribe `room:{roomId}`; sau đó phát envelope `seq: null`, `data: { displayName, isTyping }` ở chế độ volatile đến các socket khác trong room. Không lưu Mongo/Redis. Client tự hết hạn trạng thái sau 5 giây nếu mất event dừng.
 
-Khi thành viên rời/bị kick hoặc Room giải tán, server phát `room:access_revoked` (envelope chuẩn, `data.reason` là `LEFT`, `KICKED` hoặc `DISSOLVED`) rồi buộc các socket trên mọi Backend instance rời `room:{roomId}` qua Redis Adapter.
+
+#### `room:changed` `[phát sinh kỹ thuật]` (ADR-040)
+Server → Client, envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` là người thao tác, hoặc `null` khi hệ thống tự kết thúc buổi học. Gửi tới `user:{id}` của mọi thành viên hiện tại (socket tự ở kênh này khi kết nối, không cần subscribe), sau khi ghi DB xong, khi:
+
+| Thao tác | REST |
+|---|---|
+| Sửa tên / mô tả phòng | `PATCH /rooms/:roomId` |
+| Vào phòng bằng mã (chỉ khi là thành viên mới) | `POST /rooms/join` |
+| HOST thêm thành viên (người được thêm cũng nhận) | `POST /rooms/:roomId/members` |
+| Kick / tự rời (gửi cho thành viên còn lại) | `DELETE /rooms/:roomId/members/:userId`, `DELETE /rooms/:roomId/members/me` |
+| Bắt đầu buổi học | `POST /rooms/:roomId/meetings` |
+| Kết thúc buổi học (HOST hoặc webhook LiveKit; không gửi khi giải tán phòng) | `POST /meetings/:meetingId/end`, webhook |
+
+Event không mang dữ liệu: client gọi lại REST (trang phòng: phòng + thành viên + buổi học; `/rooms`: danh sách phòng; dashboard: danh sách phòng + thống kê tuần). Lỗi khi phát chỉ ghi log, không làm REST thất bại.
 
 #### Room-page presence `[phát sinh kỹ thuật]`
 Trang phòng dùng kết nối Socket.IO riêng, không dùng kênh chat hay `meeting:join` để xác định presence. Các event chỉ phản ánh user đang mở trang phòng; chúng không cập nhật attendance của Meeting (attendance vẫn do webhook LiveKit quyết định).
@@ -387,7 +401,7 @@ Trang phòng dùng kết nối Socket.IO riêng, không dùng kênh chat hay `me
 | `room:presence_snapshot` | `{ onlineUserIds[] }`, `seq: null` | Riêng socket vừa subscribe |
 | `room:presence_changed` | `{ userId, online }`, `seq: null` | `room-page:{roomId}` trừ socket gửi |
 
-Heartbeat mỗi 20 giây gia hạn TTL 60 giây cho user trong Redis. Snapshot loại bỏ user có TTL hết hạn; khi disconnect/unsubscribe, chỉ socket cuối cùng của user mới xoá trạng thái online. Reconnect subscribe lại để lấy snapshot mới. `room:access_revoked` làm client đóng presence socket.
+Heartbeat mỗi 20 giây gia hạn TTL 60 giây cho user trong Redis. Snapshot loại bỏ user có TTL hết hạn; khi disconnect/unsubscribe, chỉ socket cuối cùng của user mới xoá trạng thái online. Reconnect subscribe lại để lấy snapshot mới. `room:access_revoked` làm client đóng presence socket; server cũng tự đưa socket của người bị thu hồi ra khỏi `room-page:{roomId}`.
 
 ### Socket.IO whiteboard
 Cùng namespace `/meeting`. Spec: `docs/task/whiteboard/whiteboard_sync_spec.md` §3.
@@ -444,3 +458,26 @@ socket.on('room:access_revoked', () => leaveRoomView());
 ```
 
 Khi gửi file: gọi API tạo upload → PUT `File` vào `upload.url` với `upload.headers` → gọi API `complete` → gửi `chat:send` kèm `fileId` và `clientMsgId: crypto.randomUUID()`. Khi render ảnh/tải file, gọi `download-url` theo `fileId` rồi dùng `url` trả về; URL hết hạn sau 15 phút nên chỉ yêu cầu khi cần hiển thị/tải.
+
+## Notifications `[phát sinh kỹ thuật]` (ADR-041)
+
+Chuông thông báo, lưu ở Redis (không có collection Mongo). Header `Authorization: Bearer <accessToken>`; chỉ đọc thông báo của chính mình (userId lấy từ JWT). Không có body / query.
+
+### GET /notifications
+`200 { items: { id, type, roomId, text, createdAt }[], unreadCount }`, mới nhất trước, tối đa 20. `type` ∈ `MEETING_STARTED` · `MEMBER_ADDED` · `MEMBER_JOINED` · `KICKED` · `ROOM_DISSOLVED` (`shared/enums.ts`). `unreadCount` là số thông báo tạo sau lần đọc cuối. Thông báo được giữ 7 ngày kể từ thông báo mới nhất. `401` khi không có token.
+
+### POST /notifications/read
+`204`: đánh dấu mọi thông báo hiện có là đã đọc. Frontend gọi khi mở chuông.
+
+### Socket.IO `notification:new`
+Envelope `seq: null`, `meetingId: null`, `data: { notification }`. Gửi tới `user:{id}` của người nhận (socket tự ở kênh này khi kết nối). Người offline không nhận event, nhưng thông báo đã nằm trong Redis nên mở web là `GET /notifications` thấy. Client tải lại danh sách mỗi lần socket kết nối, kể cả kết nối lại sau khi mất mạng.
+
+| Khi | Ai nhận (trừ người thực hiện) |
+|---|---|
+| `POST /rooms/:roomId/meetings` | mọi thành viên — `MEETING_STARTED` |
+| `POST /rooms/:roomId/members` | người được thêm — `MEMBER_ADDED` |
+| `POST /rooms/join` (thành viên mới) | HOST — `MEMBER_JOINED` |
+| `DELETE /rooms/:roomId/members/:userId` | người bị kick — `KICKED` |
+| `POST /rooms/:roomId/dissolve` | mọi thành viên — `ROOM_DISSOLVED` |
+
+Lỗi khi lưu hoặc phát thông báo chỉ ghi log, không làm REST gốc thất bại.

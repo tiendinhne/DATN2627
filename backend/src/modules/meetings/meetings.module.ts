@@ -7,6 +7,7 @@ import { Room, RoomSchema } from '../rooms/schemas/room.schema.js';
 import { RoomMembersModule } from '../room-members/room-members.module.js';
 import { WhiteboardModule } from '../whiteboard/whiteboard.module.js';
 import { RealtimeModule } from '../realtime/realtime.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { MeetingsController } from './meetings.controller.js';
 import { MediaWebhookController } from './media-webhook.controller.js';
 import { MeetingsService } from './meetings.service.js';
@@ -27,6 +28,8 @@ import { LivekitMediaAdapter } from './adapters/livekit-media.adapter.js';
     WhiteboardModule,
     // Đóng kênh whiteboard / ép rời kênh khi kick (RealtimePublisher)
     RealtimeModule,
+    // Chuông thông báo "buổi học bắt đầu"
+    NotificationsModule,
     // JwtAuthGuard cần AuthModuleOptions trong module dùng nó (bài học Task 10 module room)
     PassportModule.register({ session: false }),
   ],

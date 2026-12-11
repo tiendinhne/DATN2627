@@ -22,7 +22,8 @@ import { MEDIA_PORT } from './ports/media.port.js';
 import type { MediaEvent, MediaPort } from './ports/media.port.js';
 import { WhiteboardService } from '../whiteboard/whiteboard.service.js';
 import { RealtimePublisher } from '../realtime/realtime-publisher.service.js';
-import { EndReason, MeetingStatus, RoomStatus } from '../../shared/enums.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { EndReason, MeetingStatus, NotificationType, RoomStatus } from '../../shared/enums.js';
 import { RoomAction } from '../../shared/permissions.js';
 import { StartMeetingDto } from './dto/start-meeting.dto.js';
 
@@ -95,6 +96,7 @@ export class MeetingsService {
     @Inject(MEDIA_PORT) private media: MediaPort,
     private whiteboard: WhiteboardService,
     private realtime: RealtimePublisher,
+    private notifications: NotificationsService,
   ) {}
 
   // POST /rooms/:roomId/meetings — chỉ HOST (spec §5.2)
@@ -130,6 +132,9 @@ export class MeetingsService {
     }
 
     await this.roomModel.updateOne({ _id: roomId }, { $inc: { meetingCount: 1 } }).exec();
+    // Trang phòng / dashboard của thành viên khác hiện buổi học mới
+    await this.notifyRoomChanged(roomId, userId);
+    await this.notifyMeetingStarted(roomId, userId, dto.title);
     return toMeetingResponse(meeting);
   }
 
@@ -338,7 +343,7 @@ export class MeetingsService {
     const at = endedAt.getTime() < new Date(startedAt).getTime() ? startedAt : endedAt;
 
     // Điều kiện status ACTIVE: meeting đã kết thúc thì KHÔNG ghi đè endedAt / endReason
-    await this.meetingModel
+    const ended = await this.meetingModel
       .updateOne(
         { _id: meetingId, status: MeetingStatus.ACTIVE },
         { $set: { status: MeetingStatus.ENDED, endedAt: at, endedBy, endReason: reason } },
@@ -350,6 +355,43 @@ export class MeetingsService {
 
     // Vẫn chạy kể cả khi update không khớp → sửa được lần finalize trước bị dở
     await this.finalize(meetingId);
+
+    // Báo thành viên phòng SAU finalize (số liệu đã chốt), chỉ lần thật sự ACTIVE → ENDED.
+    // Giải tán phòng thì bỏ qua: ngay sau đó RoomsService phát room:access_revoked DISSOLVED
+    if (ended.modifiedCount === 1 && reason !== EndReason.ROOM_DISSOLVED) {
+      await this.notifyRoomChanged(String(meeting.roomId), endedBy);
+    }
+  }
+
+  // Chuông thông báo "buổi học bắt đầu" cho mọi thành viên (notify tự bỏ người bắt đầu).
+  // KHÔNG BAO GIỜ ném — buổi học đã tạo xong, lỗi chỉ ghi log (spec notification §4)
+  private async notifyMeetingStarted(roomId: string, actorId: string, title: string) {
+    try {
+      const [userIds, room] = await Promise.all([
+        this.access.listMemberIds(roomId),
+        this.roomModel.findById(roomId).select('name').lean().exec(),
+      ]);
+      await this.notifications.notify({
+        userIds,
+        actorId,
+        type: NotificationType.MEETING_STARTED,
+        roomId,
+        text: `Phòng "${room?.name ?? ''}" vừa bắt đầu buổi học "${title}"`,
+      });
+    } catch (err) {
+      this.logger.error(`Không gửi được thông báo buổi học bắt đầu của room ${roomId}: ${err}`);
+    }
+  }
+
+  // Báo mọi thành viên phòng có thay đổi (room:changed). actorId null = hệ thống.
+  // KHÔNG BAO GIỜ ném — thao tác chính đã xong, lỗi chỉ ghi log (spec room_events §2.1)
+  private async notifyRoomChanged(roomId: string, actorId: string | null) {
+    try {
+      const userIds = await this.access.listMemberIds(roomId);
+      this.realtime.publishRoomChanged({ actorId, roomId, userIds });
+    } catch (err) {
+      this.logger.error(`Không báo được room:changed cho room ${roomId}: ${err}`);
+    }
   }
 
   // Đóng kênh whiteboard + lưu bản cuối. KHÔNG BAO GIỜ ném — kết thúc meeting không phụ thuộc whiteboard

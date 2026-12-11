@@ -82,7 +82,7 @@ Ba tầng, **không được gộp**:
 | Tầng | Tên | Phạm vi | Cơ chế |
 |---|---|---|---|
 | Domain event | `meeting.ended` | trong 1 process | `EventEmitter2` |
-| Realtime event | `meeting:ended` | server → client | Socket.IO |
+| Realtime event | `room:changed` | server → client | Socket.IO |
 | Cross-instance fan-out | — | giữa các backend instance | Socket.IO Redis adapter |
 
 Domain event đổi tự do. Realtime event là contract với client, đổi phải sửa frontend.
