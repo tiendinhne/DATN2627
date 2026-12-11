@@ -3,8 +3,23 @@ import { Types } from 'mongoose';
 import { UsersService } from './users.service.js';
 
 function query(result: unknown) {
-  return {
+  const chain: any = {
+    select: vi.fn(() => chain),
+    lean: vi.fn(() => chain),
     exec: vi.fn().mockResolvedValue(result),
+  };
+  return chain;
+}
+
+function build(userModel: Record<string, unknown> = {}) {
+  const fileModel = { find: vi.fn(() => query([])) };
+  const storage = {
+    createDownloadUrl: vi.fn().mockResolvedValue('https://storage.test/fresh-avatar'),
+  };
+  return {
+    service: new UsersService(userModel as any, fileModel as any, storage as any),
+    fileModel,
+    storage,
   };
 }
 
@@ -15,7 +30,7 @@ describe('UsersService.updateDisplayName', () => {
     const userModel = {
       findByIdAndUpdate: vi.fn(() => updateQuery),
     };
-    const service = new UsersService(userModel as any);
+    const { service } = build(userModel);
 
     const result = await service.updateDisplayName('user-id', 'Tên mới');
 
@@ -32,9 +47,28 @@ describe('UsersService.updateDisplayName', () => {
     const userModel = {
       findByIdAndUpdate: vi.fn(() => query(null)),
     };
-    const service = new UsersService(userModel as any);
+    const { service } = build(userModel);
 
     await expect(service.updateDisplayName('missing-id', 'Tên mới')).resolves.toBeNull();
+  });
+});
+
+describe('UsersService.updateAvatar', () => {
+  it('stores the object key and clears the expiring presigned URL', async () => {
+    const updatedUser = { _id: userId, avatarUrl: null };
+    const userModel = {
+      findByIdAndUpdate: vi.fn(() => query(updatedUser)),
+    };
+    const { service } = build(userModel);
+    const storageKey = 'chat/avatars/user/avatar-id';
+
+    await service.updateAvatar(userId.toString(), storageKey);
+
+    expect(userModel.findByIdAndUpdate).toHaveBeenCalledWith(
+      userId.toString(),
+      { $set: { avatarUrl: null, avatarObjectKey: storageKey } },
+      { returnDocument: 'after', runValidators: true },
+    );
   });
 });
 
@@ -54,9 +88,9 @@ const userDoc = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('UsersService.toProfile', () => {
-  it('trả id (không _id, không __v), kèm createdAt và hasPassword', () => {
-    const service = new UsersService({} as any);
-    expect(service.toProfile(userDoc() as any)).toEqual({
+  it('trả id (không _id, không __v), kèm createdAt và hasPassword', async () => {
+    const { service } = build();
+    await expect(service.toProfile(userDoc() as any)).resolves.toEqual({
       id: userId.toString(),
       email: 'a@test.com',
       username: 'a',
@@ -68,16 +102,61 @@ describe('UsersService.toProfile', () => {
     });
   });
 
-  it('tài khoản chỉ dùng Google → hasPassword false', () => {
-    const service = new UsersService({} as any);
-    expect(service.toProfile(userDoc({ providers: ['google'] }) as any).hasPassword).toBe(false);
+  it('tài khoản chỉ dùng Google → hasPassword false', async () => {
+    const { service } = build();
+    await expect(
+      service.toProfile(userDoc({ providers: ['google'] }) as any),
+    ).resolves.toMatchObject({ hasPassword: false });
+  });
+});
+
+describe('UsersService.resolveAvatarUrl', () => {
+  it('tạo URL S3 mới từ object key thay vì dùng URL cũ đã hết hạn', async () => {
+    const storageKey = 'chat/avatars/user/avatar-id';
+    const file = {
+      storageKey,
+      mimeType: 'image/png',
+      originalName: 'avatar.png',
+    };
+    const fileQuery = query([file]);
+    const fileModel = { find: vi.fn(() => fileQuery) };
+    const { storage } = build();
+    const service = new UsersService({} as any, fileModel as any, storage as any);
+
+    await expect(
+      service.resolveAvatarUrl({
+        avatarUrl: 'https://storage.test/expired',
+        avatarObjectKey: storageKey,
+      }),
+    ).resolves.toBe('https://storage.test/fresh-avatar');
+    expect(fileModel.find).toHaveBeenCalledWith({
+      storageKey: { $in: [storageKey] },
+      purpose: 'AVATAR',
+      status: 'READY',
+      deletedAt: null,
+    });
+    expect(storage.createDownloadUrl).toHaveBeenCalledWith({
+      key: storageKey,
+      mimeType: 'image/png',
+      fileName: 'avatar.png',
+    });
+  });
+
+  it('keeps external Google avatar URLs without signing them', async () => {
+    const { service, fileModel, storage } = build();
+
+    await expect(
+      service.resolveAvatarUrl({ avatarUrl: 'https://google.test/avatar.png' }),
+    ).resolves.toBe('https://google.test/avatar.png');
+    expect(fileModel.find).not.toHaveBeenCalled();
+    expect(storage.createDownloadUrl).not.toHaveBeenCalled();
   });
 });
 
 describe('UsersService.setPassword', () => {
   it('lưu hash và thêm provider local (tài khoản Google đặt mật khẩu lần đầu đăng nhập được bằng mật khẩu)', async () => {
     const userModel = { findByIdAndUpdate: vi.fn(() => query(userDoc())) };
-    const service = new UsersService(userModel as any);
+    const { service } = build(userModel);
 
     await service.setPassword(userId.toString(), 'hash-moi');
 

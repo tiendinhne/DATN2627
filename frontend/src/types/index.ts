@@ -25,6 +25,7 @@ export interface Meeting {
   endedAt?: string | null;
   durationSeconds?: number;
   hasWhiteboard?: boolean;
+  whiteboardLastPersistedAt?: string | null;
 }
 
 export interface Participant {

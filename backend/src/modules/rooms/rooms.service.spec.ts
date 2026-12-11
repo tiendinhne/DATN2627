@@ -88,6 +88,16 @@ function build() {
     revokeRoom: vi.fn().mockResolvedValue(undefined),
     publishRoomChanged: vi.fn(),
   };
+  const usersService = {
+    resolveAvatarUrl: vi
+      .fn()
+      .mockImplementation(async (user) => user.avatarUrl ?? null),
+    resolveAvatarUrls: vi
+      .fn()
+      .mockImplementation(async (users) =>
+        users.map((user: { avatarUrl?: string | null }) => user.avatarUrl ?? null),
+      ),
+  };
   const service = new RoomsService(
     roomModel as any,
     memberModel as any,
@@ -96,9 +106,10 @@ function build() {
     userModel as any,
     meetings as any,
     realtime as any,
+    usersService as any,
     notifications as any,
   );
-  return { service, roomModel, memberModel, access, redis, userModel, meetings, realtime, notifications };
+  return { service, roomModel, memberModel, access, redis, userModel, meetings, realtime, usersService, notifications };
 }
 
 // Lỗi trùng unique index của Mongo
@@ -132,7 +143,9 @@ describe('searchUsers', () => {
         { _id: { $nin: [existingUserId] } },
       ],
     });
-    expect(searchResults.select).toHaveBeenCalledWith('email username displayName avatarUrl');
+    expect(searchResults.select).toHaveBeenCalledWith(
+      'email username displayName avatarUrl +avatarObjectKey',
+    );
     expect(searchResults.sort).toHaveBeenCalledWith({ username: 1 });
     expect(searchResults.limit).toHaveBeenCalledWith(10);
     expect(result).toEqual([
@@ -522,31 +535,37 @@ describe('updateRoom', () => {
 
 describe('listMembers', () => {
   it('HOST đứng đầu, map userId/displayName, bỏ bản ghi có user đã bị xoá', async () => {
-    const { service, memberModel } = build();
+    const { service, memberModel, usersService } = build();
     const joinedAt = new Date('2026-09-26T00:00:00Z');
     const hostUser = {
       _id: new Types.ObjectId(userId),
       email: 'host@example.com',
       displayName: 'Chủ phòng',
-      avatarUrl: null,
+      avatarUrl: 'https://storage.test/expired',
+      avatarObjectKey: 'chat/avatars/user/avatar-id',
     };
     const find = query([
       { userId: hostUser, role: RoomRole.HOST, joinedAt },
       { userId: null, role: RoomRole.MEMBER, joinedAt },
     ]);
     memberModel.find.mockReturnValue(find);
+    usersService.resolveAvatarUrls.mockResolvedValue(['https://storage.test/fresh']);
 
     const res = await service.listMembers(userId, roomId);
 
     expect(memberModel.find).toHaveBeenCalledWith({ roomId });
     expect(find.sort).toHaveBeenCalledWith({ role: 1, joinedAt: 1 });
-    expect(find.populate).toHaveBeenCalledWith('userId', 'email displayName avatarUrl');
+    expect(find.populate).toHaveBeenCalledWith(
+      'userId',
+      'email displayName avatarUrl +avatarObjectKey',
+    );
+    expect(usersService.resolveAvatarUrls).toHaveBeenCalledWith([hostUser]);
     expect(res).toEqual([
       {
         userId,
         email: 'host@example.com',
         displayName: 'Chủ phòng',
-        avatarUrl: null,
+        avatarUrl: 'https://storage.test/fresh',
         role: RoomRole.HOST,
         joinedAt,
       },

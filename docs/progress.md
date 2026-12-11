@@ -1,5 +1,39 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-11 — Hiển thị thời gian hoạt động gần đây
+- **Đã làm:** thẻ tổng quan phòng hiển thị thời gian tương đối của tin nhắn mới nhất, lần lưu bảng vẽ gần nhất và cuộc họp gần nhất; chưa có dữ liệu thì hiện “Chưa có hoạt động”.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — đề cương §5.6 và §6 mô tả chat, bảng vẽ, cuộc họp nhưng chưa quy định thẻ tổng quan hoặc thời gian hoạt động.
+- **Tài liệu:** endpoint danh sách cuộc họp trả thêm `whiteboardLastPersistedAt`.
+- **Kiểm tra:** 85 test meetings/whiteboard pass; backend build, frontend build và `git diff --check` pass. Frontend build có các cảnh báo lint sẵn có ở file khác.
+- **Commit:** chưa commit.
+
+## 2026-12-11 — Sửa avatar S3 hết hạn
+- **Nguyên nhân:** `avatarUrl` lưu trong user là presigned URL chỉ sống 15 phút; URL người dùng gửi đã quá hạn.
+- **Đã làm:** chỉ lưu `avatarObjectKey` cho avatar S3; ký URL mới khi trả auth profile/login/refresh và API danh sách/tìm kiếm/thêm thành viên. Avatar Google không đổi.
+- **Tài liệu:** cập nhật quy tắc `avatarUrl` trong `docs/api/endpoint.md`; response contract không đổi.
+- **Kiểm tra:** 88 test auth/users/rooms pass; backend build pass.
+- **Commit:** chưa commit.
+
+## 2026-12-11 — Xem trước ảnh trong chat
+- **Đã làm:** nhấn ảnh đính kèm trước khi gửi hoặc ảnh trong tin nhắn đã gửi để mở ảnh lớn toàn màn hình; ảnh được căn giữa, giữ nguyên tỉ lệ và không bị cắt trên lớp blur phía sau. Nút đóng nằm ở góc phải trên cùng; dialog có nút/phím chuyển ảnh trước-sau trong danh sách tin nhắn đang tải và ẩn khỏi layout chat khi chưa mở. Đóng bằng nút, nhấn nền hoặc phím Escape. Áp dụng cho Room Chat và Meeting Chat.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — tài liệu hiện tại không quy định thao tác xem ảnh lớn; bổ sung UX cho chức năng gửi ảnh đã có.
+- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có các cảnh báo lint sẵn có ở file khác.
+- **Commit:** chưa commit.
+
+## 2026-12-11 — Thêm thay đổi ảnh đại diện
+- **Đã xong:** thêm presigned upload avatar trên Amazon S3 private (`POST /auth/avatar/upload`, `POST /auth/avatar/:fileId/complete`), lưu metadata `FilePurpose.AVATAR`, lưu `avatarObjectKey` nội bộ và trả presigned `avatarUrl` sau xác nhận. Frontend trang hồ sơ có nút camera, hidden file input, preview `<img>` và cập nhật `AuthContext`.
+- **Quyết định:** chỉ nhận JPEG/PNG/WebP tối đa 5 MiB; bucket giữ private theo ADR-025/ADR-026, không thêm dependency.
+- **Sửa lỗi 2026-12-11:** xác nhận bằng presigned PUT thật rằng lỗi `403` là IAM thiếu `s3:PutObject` cho prefix `avatars/*`. Đổi key sang `chat/avatars/*` để khớp quyền bucket `chat/*` đã cấu hình; CORS S3 của `http://localhost:3000` cho `PUT`, `GET`, `HEAD` và `Content-Type` đã pass `OPTIONS`. Frontend bắt riêng `TypeError Failed to fetch` và báo lỗi CORS/S3 thay vì thông báo chung.
+- **Sửa hiển thị 2026-12-11:** binding ảnh đại diện vào `.avatar` của header, `.member-avatar` trong danh sách thành viên và kết quả tìm kiếm mời thành viên; không có `avatarUrl` thì giữ initials và màu nền cũ.
+- **Tài liệu:** thêm 2 endpoint vào `docs/api/endpoint.md`.
+- **Commit:** chưa commit.
+
+## 2026-12-11 — Trạng thái đang nhập trong Room Chat
+- **Đã làm:** thêm `chat:typing { roomId, isTyping }`; gateway validate payload, kiểm thành viên + room subscription; publisher phát volatile envelope `seq: null` tới thành viên khác. Room Chat gửi start/stop, lặp tối đa 2 giây khi đang gõ và tự dừng sau 2 giây idle/gửi/rời ô; trạng thái nhận tự hết hạn sau 5 giây. Meeting Chat không đổi.
+- **Tài liệu:** spec/plan tại `docs/task/chat/typing-indicator-spec-plan.md`; cập nhật realtime contract §9, API docs và ADR-041. Đánh dấu `[phát sinh kỹ thuật]` vì đề cương §6.3 không quy định typing event; PROJECT_CONTEXT §6 xác định typing là ephemeral.
+- **Kiểm tra:** backend gateway + publisher 47 tests pass; backend build pass; frontend `tsc --noEmit` pass; `git diff --check` pass.
+- **Commit:** chưa commit.
+
 
 Code hiện có (cập nhật 2026-12-08, theo `dev` `514b301`)
 Phần	Trạng thái
@@ -1408,18 +1442,15 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Lệch khỏi tài liệu:** `[phát sinh kỹ thuật]` thống kê cá nhân theo tuần phục vụ dashboard, không được nêu trực tiếp trong đề cương đã duyệt.
 - **Commit:** `2716136` `feat: thêm thống kê cuộc họp theo tuần` (PR #12, merge `f33bfc7`).
 
-## 2026-11-19 — Chuyển CTA tạo phòng đến đăng nhập nếu chưa xác thực
 
-- **Đã làm:** CTA “Tạo phòng đầu tiên” ở `HowSection` chờ kiểm tra phiên đăng nhập hoàn tất; người dùng đã đăng nhập đi tới dashboard, người chưa đăng nhập được chuyển đến login.
-- **Kiểm tra:** frontend `tsc --noEmit` pass; `npm run lint -- --file src/features/landing/components/HowSection.tsx` pass.
-- **Commit:** `9b08920` `search messages` (gộp chung với các việc khác, PR #13).
+## 2026-12-09 — Quên mật khẩu bằng reset-link email
+- **Đã làm:** thêm `POST /auth/forgot-password` và `POST /auth/reset-password`; reset token 32 byte được lưu SHA-256, hết hạn 15 phút và chỉ dùng một lần; đặt mật khẩu mới thu hồi mọi refresh token. Gửi email bằng Nodemailer qua SMTP; frontend thêm trang `/forgot-password` xử lý API và trang `/reset-password?token=...`.
+- **Cấu hình:** thêm `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` trong `backend/.env`.
+- **Tài liệu:** cập nhật `docs/api/endpoint.md` và thêm ADR-040.
+- **Kiểm tra:** auth service 23/23 test pass; backend build pass; frontend build pass.
+- **Chạy thật 2026-12-09:** rebuild/restart backend + frontend; `POST http://localhost:3001/auth/forgot-password` email không tồn tại trả `404` body `{ message: "Email chưa được đăng ký" }`; `/forgot-password` trả `200`.
+- **Kiểm tra:** auth service 24/24 pass; backend build pass; frontend build pass.
 
-## 2026-11-19 — Hiển thị email thành viên trong danh sách phòng
-
-- **Đã làm:** `GET /rooms/:roomId/members` trả thêm email; frontend mapping hiển thị email trong danh sách thành viên. Phạm vi truy cập vẫn giới hạn ở thành viên phòng.
-- **Tài liệu:** cập nhật response trong `docs/api/endpoint.md`.
-- **Kiểm tra:** `rooms.service.spec.ts` 50/50 pass; backend build và lint pass; frontend `tsc --noEmit` và lint pass.
-- **Commit:** `9b08920` `search messages` (gộp chung, PR #13).
 
 ## 2026-11-19 — Presence realtime trên trang phòng
 

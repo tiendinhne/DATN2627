@@ -6,9 +6,7 @@ import { Meeting, MeetingSchema } from '../meetings/schemas/meeting.schema.js';
 import { File, FileSchema } from '../rooms/schemas/file.schema.js';
 import { ChatController } from './chat.controller.js';
 import { ChatService } from './chat.service.js';
-import { S3ObjectStorageAdapter } from './adapters/s3-object-storage.adapter.js';
 import { Message, MessageSchema } from './schemas/message.schema.js';
-import { OBJECT_STORAGE_PORT } from './ports/object-storage.port.js';
 
 @Module({
   imports: [
@@ -23,7 +21,6 @@ import { OBJECT_STORAGE_PORT } from './ports/object-storage.port.js';
   controllers: [ChatController],
   providers: [
     ChatService,
-    { provide: OBJECT_STORAGE_PORT, useClass: S3ObjectStorageAdapter },
   ],
   exports: [ChatService],
 })

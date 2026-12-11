@@ -6,14 +6,17 @@ import { getMyLifetimeMeetingStats } from "@/services/meeting.service";
 import { listMyRooms } from "@/services/room.service";
 import { getMyProfile } from "@/services/user.service";
 import type { MyMeetingStats } from "@/types/backend";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
 export function ProfileView() {
   const [saved, setSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const { user, token, updateDisplayName } = useAuth();
+  const { user, token, updateDisplayName, updateAvatar } = useAuth();
   const [displayName, setDisplayName] = useState("");
+  const [avatarError, setAvatarError] = useState("");
+  const [isAvatarSaving, setIsAvatarSaving] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   // Số phòng thật từ GET /rooms; "—" khi chưa tải được
   const [roomCount, setRoomCount] = useState("—");
   const [meetingStats, setMeetingStats] = useState<MyMeetingStats | null>(null);
@@ -58,6 +61,21 @@ export function ProfileView() {
     }
   };
 
+  const handleAvatarChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setAvatarError("");
+    setIsAvatarSaving(true);
+    try {
+      await updateAvatar(file);
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : "Không thể đổi ảnh đại diện");
+    } finally {
+      setIsAvatarSaving(false);
+      event.target.value = "";
+    }
+  };
+
   const studyDuration = meetingStats
     ? meetingStats.totalDurationSeconds < 3600
       ? `${Math.floor(meetingStats.totalDurationSeconds / 60)} phút`
@@ -78,18 +96,37 @@ export function ProfileView() {
           <div className="profile-cover" />
           <div className="profile-identity">
             <div className="profile-avatar">
-              {(user?.displayName || user?.username || "U")
-                .slice(0, 2)
-                .toUpperCase()}
-              <button aria-label="Đổi ảnh đại diện" type="button">
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt="Ảnh đại diện" />
+              ) : (
+                (user?.displayName || user?.username || "U")
+                  .slice(0, 2)
+                  .toUpperCase()
+              )}
+              <button
+                aria-label="Đổi ảnh đại diện"
+                type="button"
+                disabled={isAvatarSaving}
+                onClick={() => avatarInputRef.current?.click()}
+              >
                 <Camera size={15} />
               </button>
+              <input
+                ref={avatarInputRef}
+                className="avatar-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleAvatarChange}
+              />
             </div>
             <div>
               <h2>{user?.displayName || user?.username || "Chưa cập nhật"}</h2>
               <p>@{user?.username}</p>
             </div>
           </div>
+          {avatarError && (
+            <p className="avatar-error" role="alert">{avatarError}</p>
+          )}
           <div className="profile-facts">
             <div>
               <strong>{roomCount}</strong>

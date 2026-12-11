@@ -43,10 +43,12 @@ function tokenDoc(overrides: Record<string, unknown> = {}) {
 
 function build(doc: unknown = tokenDoc(), claimed: unknown = { _id: 'x' }) {
   const usersService = {
+    findByEmail: vi.fn().mockResolvedValue(null),
     findById: vi.fn().mockResolvedValue(user),
     findByIdWithPassword: vi.fn().mockResolvedValue(user),
     setPassword: vi.fn().mockResolvedValue(undefined),
     updateDisplayName: vi.fn().mockResolvedValue({ ...user, displayName: 'Tên mới' }),
+    resolveAvatarUrl: vi.fn().mockImplementation(async (account) => account.avatarUrl ?? null),
   };
   const jwtService = { sign: vi.fn(() => 'access.jwt') };
   const refreshTokenModel = {
@@ -57,9 +59,95 @@ function build(doc: unknown = tokenDoc(), claimed: unknown = { _id: 'x' }) {
     updateOne: q({ modifiedCount: 1 }),
     updateMany: q({ modifiedCount: 2 }),
   };
-  const service = new AuthService(usersService as any, jwtService as any, refreshTokenModel as any);
-  return { service, usersService, jwtService, refreshTokenModel };
+  const passwordResetModel = {
+    create: vi.fn().mockResolvedValue({}),
+    findOne: q(null),
+    updateMany: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
+    findOneAndUpdate: vi.fn().mockResolvedValue({ _id: 'reset-1' }),
+  };
+  const passwordResetMail = { sendResetLink: vi.fn().mockResolvedValue(undefined) };
+  const fileModel = {
+    create: vi.fn().mockResolvedValue({ _id: new Types.ObjectId(), storageKey: 'chat/avatars/test' }),
+    findOne: q(null),
+  };
+  const storage = {
+    createUploadUrl: vi.fn().mockResolvedValue('https://storage.test/upload'),
+    createDownloadUrl: vi.fn().mockResolvedValue('https://storage.test/avatar'),
+    headObject: vi.fn().mockResolvedValue({ sizeBytes: 100, mimeType: 'image/png' }),
+  };
+  const service = new AuthService(
+    usersService as any,
+    jwtService as any,
+    refreshTokenModel as any,
+    passwordResetModel as any,
+    passwordResetMail as any,
+    fileModel as any,
+    storage as any,
+  );
+  return { service, usersService, jwtService, refreshTokenModel, passwordResetModel, passwordResetMail, fileModel, storage };
 }
+
+describe('AuthService.avatar', () => {
+  it('tạo presigned upload cho ảnh hợp lệ', async () => {
+    const { service, fileModel, storage } = build();
+
+    await expect(service.createAvatarUpload(userId.toString(), {
+      originalName: 'avatar.png',
+      mimeType: 'image/png',
+      sizeBytes: 100,
+    })).resolves.toMatchObject({
+      upload: {
+        method: 'PUT',
+        url: 'https://storage.test/upload',
+        headers: { 'Content-Type': 'image/png' },
+      },
+    });
+    expect(fileModel.create).toHaveBeenCalledWith(expect.objectContaining({
+      originalName: 'avatar.png',
+      mimeType: 'image/png',
+      sizeBytes: 100,
+      purpose: 'AVATAR',
+      status: 'PENDING',
+    }));
+    expect(storage.createUploadUrl).toHaveBeenCalled();
+  });
+
+  it('từ chối ảnh vượt 5 MiB hoặc MIME không hợp lệ', async () => {
+    const { service, storage } = build();
+
+    await expect(service.createAvatarUpload(userId.toString(), {
+      originalName: 'avatar.png',
+      mimeType: 'image/png',
+      sizeBytes: 5 * 1024 * 1024 + 1,
+    })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.createAvatarUpload(userId.toString(), {
+      originalName: 'avatar.gif',
+      mimeType: 'image/gif',
+      sizeBytes: 100,
+    } as any)).rejects.toBeInstanceOf(BadRequestException);
+    expect(storage.createUploadUrl).not.toHaveBeenCalled();
+  });
+
+  it('từ chối hoàn tất khi object không khớp metadata', async () => {
+    const fileId = new Types.ObjectId();
+    const { service, fileModel, storage } = build();
+    fileModel.findOne = vi.fn().mockReturnValue({
+      exec: vi.fn().mockResolvedValue({
+        _id: fileId,
+        storageKey: 'chat/avatars/test',
+        originalName: 'avatar.png',
+        mimeType: 'image/png',
+        sizeBytes: 101,
+        status: 'PENDING',
+        save: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+    storage.headObject.mockResolvedValue({ sizeBytes: 100, mimeType: 'image/png' });
+
+    await expect(service.completeAvatarUpload(userId.toString(), fileId.toString()))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+});
 
 describe('AuthService.updateProfile', () => {
   it('updates the authenticated user displayName and returns public user fields', async () => {
@@ -254,5 +342,92 @@ describe('AuthService.changePassword', () => {
     await expect(
       service.changePassword(userId.toString(), { newPassword: 'new-pass' }, rawToken),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+});
+
+describe('AuthService.password reset', () => {
+  it('trả thời điểm hết hạn của token reset còn hiệu lực', async () => {
+    const { service, passwordResetModel } = build();
+    const token = 'd'.repeat(64);
+
+    await expect(service.getPasswordResetTokenExpiry('bad')).resolves.toBeNull();
+    expect(passwordResetModel.findOne).not.toHaveBeenCalled();
+
+    const expiresAt = new Date(Date.now() + 60_000);
+    passwordResetModel.findOne.mockImplementation(
+      q({ _id: 'reset-1', expiresAt, usedAt: null }),
+    );
+    await expect(service.getPasswordResetTokenExpiry(token)).resolves.toBe(expiresAt);
+    expect(passwordResetModel.findOne).toHaveBeenCalledWith({
+      tokenHash: sha256(token),
+      usedAt: null,
+      expiresAt: { $gt: expect.any(Date) },
+    });
+
+    passwordResetModel.findOne.mockImplementation(q(null));
+    await expect(service.getPasswordResetTokenExpiry(token)).resolves.toBeNull();
+  });
+
+  it('email không tồn tại → 404; không tạo token và không gửi mail', async () => {
+    const { service, usersService, passwordResetModel, passwordResetMail } = build();
+    usersService.findByEmail.mockResolvedValue(null);
+
+    await expect(
+      service.requestPasswordReset({ email: 'missing@test.com' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(passwordResetModel.create).not.toHaveBeenCalled();
+    expect(passwordResetMail.sendResetLink).not.toHaveBeenCalled();
+
+    usersService.findByEmail.mockResolvedValue({ ...user, password: 'hash' });
+    await service.requestPasswordReset({ email: 'a@test.com' });
+
+    const created = passwordResetModel.create.mock.calls[0][0];
+    expect(created.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(created.tokenHash).not.toMatch(/^a+$/);
+    expect(created.expiresAt).toBeInstanceOf(Date);
+    expect(passwordResetMail.sendResetLink).toHaveBeenCalledWith(
+      'a@test.com',
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+    );
+  });
+
+  it('đặt lại mật khẩu: token hợp lệ đổi hash, thu hồi token và phiên đăng nhập', async () => {
+    const { service, usersService, passwordResetModel, refreshTokenModel } = build();
+    passwordResetModel.findOneAndUpdate.mockResolvedValue({
+      _id: 'reset-1',
+      userId,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+    });
+
+    await service.resetPassword({ token: 'b'.repeat(64), newPassword: 'new-pass' });
+
+    expect(usersService.setPassword).toHaveBeenCalledWith(
+      userId.toString(),
+      expect.stringMatching(/^\$2[aby]\$/),
+    );
+    expect(passwordResetModel.updateMany).toHaveBeenCalledWith(
+      { userId: userId.toString(), usedAt: null },
+      { $set: { usedAt: expect.any(Date) } },
+    );
+    expect(refreshTokenModel.updateMany).toHaveBeenCalledWith(
+      { userId: userId.toString(), revokedAt: null },
+      { $set: { revokedAt: expect.any(Date) } },
+    );
+  });
+
+  it('token sai định dạng hoặc đã hết hạn/dùng rồi → 400', async () => {
+    const { service, passwordResetModel, usersService } = build();
+
+    await expect(
+      service.resetPassword({ token: 'bad', newPassword: 'new-pass' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    passwordResetModel.findOneAndUpdate.mockResolvedValue(null);
+    await expect(
+      service.resetPassword({ token: 'c'.repeat(64), newPassword: 'new-pass' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(usersService.setPassword).not.toHaveBeenCalled();
   });
 });

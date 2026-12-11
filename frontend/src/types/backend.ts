@@ -59,6 +59,7 @@ export interface Meeting {
   messageCount: number;
   durationSeconds: number;
   hasWhiteboard?: boolean;
+  whiteboardLastPersistedAt?: string | null;
 }
 
 export interface MeetingListResponse {

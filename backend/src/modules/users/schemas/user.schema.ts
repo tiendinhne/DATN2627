@@ -28,6 +28,10 @@ export class User {
   @Prop({ type: String, required: false, default: null })
   avatarUrl?: string | null;
 
+  // Key S3 nội bộ; không rò ra response, URL xem ảnh luôn được ký lại theo thời hạn.
+  @Prop({ type: String, required: false, select: false, default: null })
+  avatarObjectKey?: string | null;
+
   @Prop({ type: Date, required: false, default: null })
   lastLoginAt?: Date | null;
 

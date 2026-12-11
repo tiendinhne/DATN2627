@@ -52,10 +52,65 @@ Header `Authorization: Bearer <accessToken>` → `200` **Profile**; `401` token 
 - `400`: thiếu / sai mật khẩu hiện tại (`Cần nhập mật khẩu hiện tại`, `Mật khẩu hiện tại không đúng`), `newPassword` không hợp lệ. Dùng 400 chứ không 401 — frontend coi 401 là hết phiên.
 - `401`: thiếu / sai access token.
 
+### POST /auth/forgot-password
+Yêu cầu gửi liên kết đặt lại mật khẩu qua email.
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| email | string | email hợp lệ |
+
+- `200`: đã gửi liên kết đến email đăng ký.
+- `404`: email chưa được đăng ký (`Email chưa được đăng ký`), không tạo token hoặc gửi mail.
+- `400`: email sai định dạng.
+- Gửi qua SMTP khi SMTP đã được cấu hình bằng `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`.
+
+### POST /auth/reset-password
+Đặt mật khẩu mới bằng reset token lấy từ liên kết trong email.
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| token | string | 64 ký tự hex |
+| newPassword | string | ≥ 6 ký tự |
+
+- `204`: token hợp lệ đã đổi mật khẩu, token reset bị đánh dấu đã dùng, mọi refresh token đăng nhập bị thu hồi.
+- `400`: token sai định dạng / hết hạn / đã dùng; mật khẩu mới không hợp lệ.
+
+Reset token chỉ lưu hash trong Mongo collection `password_reset_tokens`, hết hạn sau 15 phút. Dùng một lần bằng atomic update `{ tokenHash, usedAt: null, expiresAt > now }`.
+
+### POST /auth/validate-reset-password
+Frontend gọi ngay khi mở trang reset để xác minh liên kết trước khi hiện form nhập mật khẩu.
+
+Body: `{ token }`.
+- `200`: `{ valid: boolean, expiresAt: string | null }`; `expiresAt` là thời điểm ISO 8601. `valid` là `false` nếu token không tồn tại, hết hạn hoặc đã dùng.
+- `400`: thiếu token hoặc payload không hợp lệ.
+
 ### PATCH /auth/me
 Header `Authorization: Bearer <accessToken>`. Body: `{ displayName }` — trim khoảng trắng, 1–20 ký tự.
 - `200`: `{ id, email, username, displayName, avatarUrl }` đã cập nhật.
 - `400`: tên hiển thị rỗng, quá dài hoặc sai kiểu. `401`: token sai / hết hạn. `404`: tài khoản không còn tồn tại.
+
+### POST /auth/avatar/upload
+Tạo presigned URL để tải ảnh đại diện trực tiếp lên Amazon S3.
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| originalName | string | 1–255 ký tự |
+| mimeType | string | `image/jpeg`, `image/png`, `image/webp` |
+| sizeBytes | number | số nguyên 1–5 MiB |
+
+- `200`: `{ fileId, upload: { method: "PUT", url, headers: { "Content-Type": mimeType }, expiresInSeconds: 300 } }`.
+- `400`: định dạng hoặc dung lượng không hợp lệ.
+- `401`: thiếu/sai access token.
+
+### POST /auth/avatar/:fileId/complete
+Xác minh object đã upload bằng `HeadObject`, lưu metadata trong `files`, rồi cập nhật `avatarObjectKey` của user. `avatarUrl` trong response là presigned URL mới; không lưu URL hết hạn vào user document.
+
+- `200`: `{ id, email, username, displayName, avatarUrl }`.
+- `400`: `fileId` sai hoặc object chưa upload/metadata không khớp.
+- `401`: thiếu/sai access token.
+- `404`: file hoặc tài khoản không tồn tại.
+
+Frontend dùng `PUT` đúng URL/MIME/size; bucket private, URL tải ảnh là presigned URL có hạn 15 phút. Mỗi API response có `avatarUrl` sẽ ký URL mới từ `avatarObjectKey` và metadata file; không dùng lại URL đã hết hạn. Avatar Google vẫn dùng URL gốc.
 
 ### GET /auth/google, GET /auth/google/callback
 Chỉ hoạt động khi có `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. Callback đặt cookie `refresh_token` rồi chuyển về `<FRONTEND_URL>/auth/callback` **không kèm token trên query** (PROJECT_CONTEXT §16); frontend lấy access token bằng `POST /auth/refresh`.
@@ -124,7 +179,7 @@ Phải có ít nhất 1 field (không thì `400`). `403` nếu không phải HOS
 
 ### GET /rooms/:roomId/members
 Danh sách thành viên, HOST đứng đầu rồi theo thời gian vào phòng. Quyền: thành viên.
-Response `200`: `[{ userId, email, displayName, avatarUrl, role, joinedAt }]`.
+Response `200`: `[{ userId, email, displayName, avatarUrl, role, joinedAt }]`. Với avatar S3, `avatarUrl` được ký mới trong response và sống 15 phút.
 
 ### GET /rooms/:roomId/members/search?q=...
 Tìm user theo tiền tố email hoặc username để HOST chọn thêm vào phòng. Chỉ trả tối đa 10 kết quả và loại user đã là thành viên.
@@ -133,7 +188,7 @@ Tìm user theo tiền tố email hoặc username để HOST chọn thêm vào ph
 |---|---|---|
 | q | string | trim, 2–100 ký tự |
 
-- Response `200`: `[{ id, email, username, displayName, avatarUrl }]`.
+- Response `200`: `[{ id, email, username, displayName, avatarUrl }]`. Với avatar S3, `avatarUrl` được ký mới trong response và sống 15 phút.
 - `400`: query không hợp lệ. `403`: không phải HOST.
 
 ### POST /rooms/:roomId/members
@@ -192,7 +247,7 @@ Lịch sử buổi học, mới nhất trước (buổi đang diễn ra đứng 
 | page | number | 1 | 1–1000 |
 | limit | number | 20 | 1–50 |
 
-Response `200`: `{ items: (MeetingResponse & { hasWhiteboard: boolean })[], page, limit, hasMore }`. `hasWhiteboard` chỉ true khi snapshot có ít nhất một element hiển thị (`elementCount > 0`).
+Response `200`: `{ items: (MeetingResponse & { hasWhiteboard: boolean; whiteboardLastPersistedAt: string | null })[], page, limit, hasMore }`. `hasWhiteboard` chỉ true khi snapshot có ít nhất một element hiển thị (`elementCount > 0`); `whiteboardLastPersistedAt` là thời điểm snapshot được lưu gần nhất, hoặc `null` nếu chưa có.
 
 ### GET /meetings/me/stats
 [phát sinh kỹ thuật] Thống kê các cuộc họp user đã tham gia trong tuần lịch hiện tại (Thứ Hai–Chủ Nhật, giờ Việt Nam). Chỉ tính meeting đã kết thúc; tổng thời gian là thời lượng tham gia của user đó.
@@ -312,8 +367,11 @@ Sau khi lưu thành công, server phát đúng một `chat:new` vào `room:{room
 ```
 
 `meetingId` được Backend kiểm tra rồi mới lưu; tin nhắn vẫn thuộc luồng Room. Client lọc theo `meetingId` để hiển thị khung chat Meeting. Sự kiện chỉ mang nội dung tin nhắn và metadata, không mang bytes hay URL tải file. Lỗi quyền/validate phát qua event `error` `{ statusCode, error, message }`.
-
 Khi thành viên rời/bị kick hoặc Room giải tán, server phát `room:access_revoked` (envelope chuẩn, `data.reason` là `LEFT`, `KICKED` hoặc `DISSOLVED`) tới kênh `user:{id}`: rời/kick gửi cho người đó, giải tán gửi cho mọi thành viên. Sau đó server buộc các socket trên mọi Backend instance rời cả `room:{roomId}` lẫn `room-page:{roomId}` qua Redis Adapter. Trang phòng hiện lý do rồi chuyển về `/rooms`.
+
+#### `chat:typing` `[phát sinh kỹ thuật]`
+Chỉ dành cho Room Chat. Client gửi `{ roomId, isTyping }` khi bắt đầu/dừng nhập. Backend validate payload, quyền thành viên và socket đã subscribe `room:{roomId}`; sau đó phát envelope `seq: null`, `data: { displayName, isTyping }` ở chế độ volatile đến các socket khác trong room. Không lưu Mongo/Redis. Client tự hết hạn trạng thái sau 5 giây nếu mất event dừng.
+
 
 #### `room:changed` `[phát sinh kỹ thuật]` (ADR-040)
 Server → Client, envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` là người thao tác, hoặc `null` khi hệ thống tự kết thúc buổi học. Gửi tới `user:{id}` của mọi thành viên hiện tại (socket tự ở kênh này khi kết nối, không cần subscribe), sau khi ghi DB xong, khi:
@@ -381,7 +439,7 @@ Envelope `seq: null`. Sơ đồ tới thành viên khác qua `wb:ops` sau khi tr
 Tạo bucket Amazon S3 riêng và đặt `AWS_REGION` cùng `S3_BUCKET` trong `backend/.env` (giá trị thật phụ thuộc AWS account; không dùng các placeholder trong `.env.example`). Bucket phải private. Adapter dùng AWS SDK for JavaScript v3 với credential provider chain mặc định; không cấu hình endpoint hay key/secret trong source.
 
 - **Development:** khi chạy bằng Compose, đặt `AWS_ACCESS_KEY_ID` và `AWS_SECRET_ACCESS_KEY` (cùng `AWS_SESSION_TOKEN` nếu là credentials tạm thời) trong file `.env` ở root repo; Compose chỉ chuyển chúng vào container Backend, không chuyển sang LiveKit. File `.env` bị gitignore, không commit. Chỉ dùng credentials giới hạn quyền trong bucket test.
-- **Production trên AWS:** ưu tiên IAM Role/Task Role gắn với workload, không truyền access key tĩnh. Cấp tối thiểu `s3:PutObject` và `s3:GetObject` trên `arn:aws:s3:::<bucket>/chat/*`; không cấp quyền public hoặc `ListBucket` nếu không cần.
+- **Production trên AWS:** ưu tiên IAM Role/Task Role gắn với workload, không truyền access key tĩnh. Cấp tối thiểu `s3:PutObject` và `s3:GetObject` trên `arn:aws:s3:::<bucket>/chat/*`; avatar lưu dưới prefix `chat/avatars/*`, cùng bucket policy này. Không cấp quyền public hoặc `ListBucket` nếu không cần.
 - Cấu hình CORS của bucket cho đúng Frontend origin, methods `PUT` và `GET`, allowed header `Content-Type`. Ví dụ development dùng `http://localhost:3000`; production thay bằng origin HTTPS thực tế. Không bật public access.
 
 Docker Compose không khởi chạy dịch vụ lưu trữ local; Backend gọi Amazon S3 trực tiếp. File đã upload vào MinIO trước đây không tự được sao chép sang S3, và dữ liệu/bucket cũ không bị xóa bởi thay đổi này. Nếu có file cần giữ, phải lập kế hoạch copy sang bucket S3 và cập nhật metadata trước khi ngừng nguồn cũ.

@@ -114,7 +114,13 @@ export function InviteDialog({
                   onClick={() => setSelected(user)}
                   type="button"
                 >
-                  <span>{initials}</span>
+                  <span>
+                    {user.avatarUrl ? (
+                      <img src={user.avatarUrl} alt={displayName} />
+                    ) : (
+                      initials
+                    )}
+                  </span>
                   <p>
                     <strong>{displayName}</strong>
                     <small>{user.email} · @{user.username}</small>

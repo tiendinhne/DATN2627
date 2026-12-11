@@ -173,6 +173,7 @@ Socket.IO **chỉ** cho application data. Không bao giờ audio/video/screen.
 | `meeting:join` | `{ meetingId }` |
 | `meeting:leave` | `{ meetingId }` |
 | `chat:send` | `{ roomId, clientMsgId, content, fileId?, meetingId? }` |
+| `chat:typing` | `{ roomId, isTyping }` — chỉ Room Chat, ephemeral, `[phát sinh kỹ thuật]` |
 | `wb:ops` | `{ meetingId, elements[] }` |
 | `wb:pointer` | `{ meetingId, x, y, tool, button }` — `tool` ∈ `pointer` · `laser`, `button` ∈ `down` · `up` (laser hiện ở máy khác) `[phát sinh kỹ thuật]` |
 | `ai:generate` | `{ meetingId, requestId, prompt, kind }` — `meetingId` `[phát sinh kỹ thuật]` (spec AI §1 câu 8) |
@@ -183,6 +184,7 @@ Socket.IO **chỉ** cho application data. Không bao giờ audio/video/screen.
 | `room:presence_snapshot` | envelope `seq: null`, `data: { onlineUserIds[] }` — gửi riêng socket subscribe `[phát sinh kỹ thuật]` |
 | `room:presence_changed` | envelope `seq: null`, `data: { userId, online }` — kênh `room-page:{roomId}` trừ socket gửi `[phát sinh kỹ thuật]` |
 | `chat:new` | envelope chuẩn, `data: { message }` — emit tới `room:{roomId}`; client lọc theo `meetingId` cho khung chat meeting |
+| `chat:typing` | envelope `seq: null`, `meetingId: null`, `data: { displayName, isTyping }` — volatile tới `room:{roomId}` trừ người gửi; chỉ Room Chat `[phát sinh kỹ thuật]` |
 | `room:access_revoked` | envelope chuẩn, `data: { reason: 'LEFT' \| 'KICKED' \| 'DISSOLVED' }`; phát tới `user:{id}` (LEFT/KICKED: người đó; DISSOLVED: mọi thành viên), rồi server ép socket rời cả `room:{roomId}` và `room-page:{roomId}` |
 | `room:changed` | envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` null khi hệ thống tự kết thúc buổi học. Phát tới `user:{id}` của mọi thành viên khi sửa phòng, có người vào / được thêm / bị kick / rời, bắt đầu hoặc kết thúc buổi học (trừ khi giải tán). Client tự gọi lại REST `[phát sinh kỹ thuật]` (ADR-040) |
 | `notification:new` | envelope `seq: null`, `meetingId: null`, `data: { notification: { id, type, roomId, text, createdAt } }`; tới `user:{id}` của từng người nhận, không gửi cho người thực hiện. Bản lưu ở Redis `notifications:{userId}` cho người offline `[phát sinh kỹ thuật]` (ADR-041) |

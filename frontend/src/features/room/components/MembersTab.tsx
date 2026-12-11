@@ -48,7 +48,11 @@ export function MembersTab({
               className="member-avatar"
               style={{ background: member.color }}
             >
-              {member.initials}
+              {member.avatarUrl ? (
+                <img src={member.avatarUrl} alt={member.name} />
+              ) : (
+                member.initials
+              )}
               <i className={member.online ? "online" : ""} />
             </div>
             <div className="member-info">

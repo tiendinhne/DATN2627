@@ -27,6 +27,7 @@ interface RoomOverviewTabProps {
     participantCount?: number;
   } | null;
   recentMeetings?: Meeting[];
+  latestMessageAt?: string | null;
   onJoinMeeting: (meetingId?: string) => void;
   onReviewMeeting: (meetingId: string) => void;
   onEndMeeting: () => void;
@@ -38,6 +39,7 @@ export function RoomOverviewTab({
   roomInfo,
   activeMeeting,
   recentMeetings,
+  latestMessageAt,
   onJoinMeeting,
   onReviewMeeting,
   onEndMeeting,
@@ -48,6 +50,31 @@ export function RoomOverviewTab({
   const joinCode = roomInfo?.joinCode || "—";
   // Backend trả meetings mới nhất trước; tổng quan chỉ hiện tối đa 4 meeting.
   const displayMeetings = (recentMeetings ?? []).slice(0, 4);
+  const latestMeetingAt = recentMeetings?.[0]?.startedAt ?? null;
+  const latestBoardAt =
+    recentMeetings
+      ?.map((meeting) => meeting.whiteboardLastPersistedAt)
+      .filter((timestamp): timestamp is string => Boolean(timestamp))
+      .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] ?? null;
+  const formatActivityTime = (timestamp: string | null | undefined) => {
+    if (!timestamp) return "Chưa có hoạt động";
+    const time = new Date(timestamp).getTime();
+    if (!Number.isFinite(time)) return "Chưa có hoạt động";
+    const elapsedMinutes = Math.floor((Date.now() - time) / 60_000);
+    if (elapsedMinutes < 1) return "Vừa xong";
+    if (elapsedMinutes < 60) return `${elapsedMinutes} phút trước`;
+    const elapsedHours = Math.floor(elapsedMinutes / 60);
+    if (elapsedHours < 24) return `${elapsedHours} giờ trước`;
+    const elapsedDays = Math.floor(elapsedHours / 24);
+    if (elapsedDays < 7) return `${elapsedDays} ngày trước`;
+    return new Date(time).toLocaleString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
 
   const handleCopyCode = () => {
     navigator.clipboard?.writeText(joinCode);
@@ -214,8 +241,8 @@ export function RoomOverviewTab({
               <MessageSquare size={16} />
             </span>
             <p>
-              <strong>Hệ thống</strong> Phòng học đã sẵn sàng
-              <small>Vừa xong</small>
+              <strong>Tin nhắn mới nhất</strong> trong phòng
+              <small>{formatActivityTime(latestMessageAt)}</small>
             </p>
           </div>
           <div className="activity">
@@ -223,8 +250,8 @@ export function RoomOverviewTab({
               <FileText size={16} />
             </span>
             <p>
-              Bảng vẽ sẵn sàng hoạt động
-              <small>Hôm nay</small>
+              Bảng vẽ được cập nhật gần nhất
+              <small>{formatActivityTime(latestBoardAt)}</small>
             </p>
           </div>
           <div className="activity">
@@ -232,8 +259,8 @@ export function RoomOverviewTab({
               <CalendarDays size={16} />
             </span>
             <p>
-              Cuộc họp mới có thể bắt đầu bất cứ lúc nào
-              <small>Hôm nay</small>
+              Cuộc họp gần nhất bắt đầu
+              <small>{formatActivityTime(latestMeetingAt)}</small>
             </p>
           </div>
         </section>
