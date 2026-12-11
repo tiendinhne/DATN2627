@@ -41,6 +41,9 @@ export function MeetingChat({
     token,
     currentUserId,
   });
+  const galleryImages = messages.flatMap((message) =>
+    message.file?.mimeType.startsWith("image/") ? [message.file] : [],
+  );
 
   useEffect(() => {
     const messageList = messageListRef.current;
@@ -143,6 +146,7 @@ export function MeetingChat({
                           token={token}
                           roomId={roomId}
                           file={message.file}
+                          galleryImages={galleryImages}
                         />
                       )}
                       <time className="chat-message-time">{message.time}</time>

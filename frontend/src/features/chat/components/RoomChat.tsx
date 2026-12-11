@@ -60,6 +60,9 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
       ? message.meetingId !== null
       : message.meetingId === null;
   });
+  const galleryImages = visibleMessages.flatMap((message) =>
+    message.file?.mimeType.startsWith("image/") ? [message.file] : [],
+  );
 
   useEffect(
     () => () => {
@@ -416,6 +419,7 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
                           token={token}
                           roomId={roomId}
                           file={message.file}
+                          galleryImages={galleryImages}
                         />
                       )}
                       <time className="chat-message-time">{message.time}</time>

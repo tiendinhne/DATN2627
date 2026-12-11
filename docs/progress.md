@@ -1,5 +1,11 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-11 — Xem trước ảnh trong chat
+- **Đã làm:** nhấn ảnh đính kèm trước khi gửi hoặc ảnh trong tin nhắn đã gửi để mở ảnh lớn toàn màn hình; ảnh được căn giữa, giữ nguyên tỉ lệ và không bị cắt trên lớp blur phía sau. Nút đóng nằm ở góc phải trên cùng; dialog có nút/phím chuyển ảnh trước-sau trong danh sách tin nhắn đang tải và ẩn khỏi layout chat khi chưa mở. Đóng bằng nút, nhấn nền hoặc phím Escape. Áp dụng cho Room Chat và Meeting Chat.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — tài liệu hiện tại không quy định thao tác xem ảnh lớn; bổ sung UX cho chức năng gửi ảnh đã có.
+- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có các cảnh báo lint sẵn có ở file khác.
+- **Commit:** chưa commit.
+
 ## 2026-12-11 — Thêm thay đổi ảnh đại diện
 - **Đã xong:** thêm presigned upload avatar trên Amazon S3 private (`POST /auth/avatar/upload`, `POST /auth/avatar/:fileId/complete`), lưu metadata `FilePurpose.AVATAR`, lưu `avatarObjectKey` nội bộ và trả presigned `avatarUrl` sau xác nhận. Frontend trang hồ sơ có nút camera, hidden file input, preview `<img>` và cập nhật `AuthContext`.
 - **Quyết định:** chỉ nhận JPEG/PNG/WebP tối đa 5 MiB; bucket giữ private theo ADR-025/ADR-026, không thêm dependency.
