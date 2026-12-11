@@ -18,6 +18,7 @@ import { Namespace, Socket } from 'socket.io';
 import { Types } from 'mongoose';
 import { ChatService } from '../../chat/chat.service.js';
 import { ChatSendDto } from '../../chat/dto/chat-send.dto.js';
+import { ChatTypingDto } from '../../chat/dto/chat-typing.dto.js';
 import { RoomAccessService } from '../../room-members/room-access.service.js';
 import { UsersService } from '../../users/users.service.js';
 import { RealtimePublisher } from '../realtime-publisher.service.js';
@@ -243,6 +244,25 @@ export class MeetingGateway
         roomId: dto.roomId,
         meetingId: dto.meetingId ?? null,
         message: result.message,
+      });
+    } catch (error) {
+      this.sendExpectedError(socket, error);
+    }
+  }
+
+  @SubscribeMessage('chat:typing')
+  async handleChatTyping(socket: Socket, data: unknown) {
+    try {
+      const dto = await this.validatePayload(ChatTypingDto, data);
+      if (!socket.rooms.has(`room:${dto.roomId}`)) {
+        throw new ForbiddenException('Bạn chưa đăng ký nhận chat của phòng');
+      }
+      await this.roomAccess.assertRoomAccess(socket.data.userId, dto.roomId);
+      this.publisher.publishChatTyping(socket.id, {
+        actorId: socket.data.userId,
+        displayName: socket.data.displayName,
+        roomId: dto.roomId,
+        isTyping: dto.isTyping,
       });
     } catch (error) {
       this.sendExpectedError(socket, error);

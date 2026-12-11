@@ -65,15 +65,88 @@ function build(doc: unknown = tokenDoc(), claimed: unknown = { _id: 'x' }) {
     findOneAndUpdate: vi.fn().mockResolvedValue({ _id: 'reset-1' }),
   };
   const passwordResetMail = { sendResetLink: vi.fn().mockResolvedValue(undefined) };
+  const fileModel = {
+    create: vi.fn().mockResolvedValue({ _id: new Types.ObjectId(), storageKey: 'chat/avatars/test' }),
+    findOne: q(null),
+  };
+  const storage = {
+    createUploadUrl: vi.fn().mockResolvedValue('https://storage.test/upload'),
+    createDownloadUrl: vi.fn().mockResolvedValue('https://storage.test/avatar'),
+    headObject: vi.fn().mockResolvedValue({ sizeBytes: 100, mimeType: 'image/png' }),
+  };
   const service = new AuthService(
     usersService as any,
     jwtService as any,
     refreshTokenModel as any,
     passwordResetModel as any,
     passwordResetMail as any,
+    fileModel as any,
+    storage as any,
   );
-  return { service, usersService, jwtService, refreshTokenModel, passwordResetModel, passwordResetMail };
+  return { service, usersService, jwtService, refreshTokenModel, passwordResetModel, passwordResetMail, fileModel, storage };
 }
+
+describe('AuthService.avatar', () => {
+  it('tạo presigned upload cho ảnh hợp lệ', async () => {
+    const { service, fileModel, storage } = build();
+
+    await expect(service.createAvatarUpload(userId.toString(), {
+      originalName: 'avatar.png',
+      mimeType: 'image/png',
+      sizeBytes: 100,
+    })).resolves.toMatchObject({
+      upload: {
+        method: 'PUT',
+        url: 'https://storage.test/upload',
+        headers: { 'Content-Type': 'image/png' },
+      },
+    });
+    expect(fileModel.create).toHaveBeenCalledWith(expect.objectContaining({
+      originalName: 'avatar.png',
+      mimeType: 'image/png',
+      sizeBytes: 100,
+      purpose: 'AVATAR',
+      status: 'PENDING',
+    }));
+    expect(storage.createUploadUrl).toHaveBeenCalled();
+  });
+
+  it('từ chối ảnh vượt 5 MiB hoặc MIME không hợp lệ', async () => {
+    const { service, storage } = build();
+
+    await expect(service.createAvatarUpload(userId.toString(), {
+      originalName: 'avatar.png',
+      mimeType: 'image/png',
+      sizeBytes: 5 * 1024 * 1024 + 1,
+    })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.createAvatarUpload(userId.toString(), {
+      originalName: 'avatar.gif',
+      mimeType: 'image/gif',
+      sizeBytes: 100,
+    } as any)).rejects.toBeInstanceOf(BadRequestException);
+    expect(storage.createUploadUrl).not.toHaveBeenCalled();
+  });
+
+  it('từ chối hoàn tất khi object không khớp metadata', async () => {
+    const fileId = new Types.ObjectId();
+    const { service, fileModel, storage } = build();
+    fileModel.findOne = vi.fn().mockReturnValue({
+      exec: vi.fn().mockResolvedValue({
+        _id: fileId,
+        storageKey: 'chat/avatars/test',
+        originalName: 'avatar.png',
+        mimeType: 'image/png',
+        sizeBytes: 101,
+        status: 'PENDING',
+        save: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+    storage.headObject.mockResolvedValue({ sizeBytes: 100, mimeType: 'image/png' });
+
+    await expect(service.completeAvatarUpload(userId.toString(), fileId.toString()))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+});
 
 describe('AuthService.updateProfile', () => {
   it('updates the authenticated user displayName and returns public user fields', async () => {

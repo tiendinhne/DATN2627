@@ -23,6 +23,7 @@ export function mapBackendMember(m: BackendRoomMember, index = 0): RoomMember {
     role: m.role === "HOST" ? "Chủ phòng" : "Thành viên",
     color: MEMBER_COLORS[index % MEMBER_COLORS.length],
     joinedDate: m.joinedAt ? new Date(m.joinedAt).toLocaleDateString("vi-VN") : undefined,
+    avatarUrl: m.avatarUrl,
   };
 }
 

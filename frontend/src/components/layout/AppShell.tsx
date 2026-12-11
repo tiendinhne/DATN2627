@@ -258,9 +258,15 @@ export function AppShell({
             </button>
             <div className="user-divider" />
             <button className="user-menu" onClick={() => router.push("/profile")}>
-              <span className="avatar">{(user?.displayName || user?.username || "U")
-                .slice(0, 2)
-                .toUpperCase()}</span>
+              <span className="avatar">
+                {user?.avatarUrl ? (
+                  <img src={user.avatarUrl} alt="Ảnh đại diện" />
+                ) : (
+                  (user?.displayName || user?.username || "U")
+                    .slice(0, 2)
+                    .toUpperCase()
+                )}
+              </span>
               <span className="hidden text-left sm:block">
                 <strong>{user?.displayName || user?.username || "Chưa cập nhật"}</strong>
                 <small>Sinh viên</small>

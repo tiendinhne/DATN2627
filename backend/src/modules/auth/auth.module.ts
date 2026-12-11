@@ -20,12 +20,14 @@ import {
   PASSWORD_RESET_MAIL,
   type PasswordResetMailPort,
 } from './ports/password-reset-mail.port.js';
+import { File, FileSchema } from '../rooms/schemas/file.schema.js';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: RefreshToken.name, schema: RefreshTokenSchema },
       { name: PasswordResetToken.name, schema: PasswordResetTokenSchema },
+      { name: File.name, schema: FileSchema },
     ]),
     UsersModule,
     PassportModule.register({

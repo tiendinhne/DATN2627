@@ -89,6 +89,29 @@ Header `Authorization: Bearer <accessToken>`. Body: `{ displayName }` — trim k
 - `200`: `{ id, email, username, displayName, avatarUrl }` đã cập nhật.
 - `400`: tên hiển thị rỗng, quá dài hoặc sai kiểu. `401`: token sai / hết hạn. `404`: tài khoản không còn tồn tại.
 
+### POST /auth/avatar/upload
+Tạo presigned URL để tải ảnh đại diện trực tiếp lên Amazon S3.
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| originalName | string | 1–255 ký tự |
+| mimeType | string | `image/jpeg`, `image/png`, `image/webp` |
+| sizeBytes | number | số nguyên 1–5 MiB |
+
+- `200`: `{ fileId, upload: { method: "PUT", url, headers: { "Content-Type": mimeType }, expiresInSeconds: 300 } }`.
+- `400`: định dạng hoặc dung lượng không hợp lệ.
+- `401`: thiếu/sai access token.
+
+### POST /auth/avatar/:fileId/complete
+Xác minh object đã upload bằng `HeadObject`, lưu metadata trong `files`, rồi cập nhật `avatarUrl`/`avatarObjectKey` của user.
+
+- `200`: `{ id, email, username, displayName, avatarUrl }`.
+- `400`: `fileId` sai hoặc object chưa upload/metadata không khớp.
+- `401`: thiếu/sai access token.
+- `404`: file hoặc tài khoản không tồn tại.
+
+Frontend dùng `PUT` đúng URL/MIME/size; bucket private, URL tải ảnh là presigned URL có hạn.
+
 ### GET /auth/google, GET /auth/google/callback
 Chỉ hoạt động khi có `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. Callback đặt cookie `refresh_token` rồi chuyển về `<FRONTEND_URL>/auth/callback` **không kèm token trên query** (PROJECT_CONTEXT §16); frontend lấy access token bằng `POST /auth/refresh`.
 
@@ -345,6 +368,9 @@ Sau khi lưu thành công, server phát đúng một `chat:new` vào `room:{room
 
 `meetingId` được Backend kiểm tra rồi mới lưu; tin nhắn vẫn thuộc luồng Room. Client lọc theo `meetingId` để hiển thị khung chat Meeting. Sự kiện chỉ mang nội dung tin nhắn và metadata, không mang bytes hay URL tải file. Lỗi quyền/validate phát qua event `error` `{ statusCode, error, message }`.
 
+#### `chat:typing` `[phát sinh kỹ thuật]`
+Chỉ dành cho Room Chat. Client gửi `{ roomId, isTyping }` khi bắt đầu/dừng nhập. Backend validate payload, quyền thành viên và socket đã subscribe `room:{roomId}`; sau đó phát envelope `seq: null`, `data: { displayName, isTyping }` ở chế độ volatile đến các socket khác trong room. Không lưu Mongo/Redis. Client tự hết hạn trạng thái sau 5 giây nếu mất event dừng.
+
 Khi thành viên rời/bị kick hoặc Room giải tán, server phát `room:access_revoked` (envelope chuẩn, `data.reason` là `LEFT`, `KICKED` hoặc `DISSOLVED`) rồi buộc các socket trên mọi Backend instance rời `room:{roomId}` qua Redis Adapter.
 
 #### Room-page presence `[phát sinh kỹ thuật]`
@@ -399,7 +425,7 @@ Envelope `seq: null`. Sơ đồ tới thành viên khác qua `wb:ops` sau khi tr
 Tạo bucket Amazon S3 riêng và đặt `AWS_REGION` cùng `S3_BUCKET` trong `backend/.env` (giá trị thật phụ thuộc AWS account; không dùng các placeholder trong `.env.example`). Bucket phải private. Adapter dùng AWS SDK for JavaScript v3 với credential provider chain mặc định; không cấu hình endpoint hay key/secret trong source.
 
 - **Development:** khi chạy bằng Compose, đặt `AWS_ACCESS_KEY_ID` và `AWS_SECRET_ACCESS_KEY` (cùng `AWS_SESSION_TOKEN` nếu là credentials tạm thời) trong file `.env` ở root repo; Compose chỉ chuyển chúng vào container Backend, không chuyển sang LiveKit. File `.env` bị gitignore, không commit. Chỉ dùng credentials giới hạn quyền trong bucket test.
-- **Production trên AWS:** ưu tiên IAM Role/Task Role gắn với workload, không truyền access key tĩnh. Cấp tối thiểu `s3:PutObject` và `s3:GetObject` trên `arn:aws:s3:::<bucket>/chat/*`; không cấp quyền public hoặc `ListBucket` nếu không cần.
+- **Production trên AWS:** ưu tiên IAM Role/Task Role gắn với workload, không truyền access key tĩnh. Cấp tối thiểu `s3:PutObject` và `s3:GetObject` trên `arn:aws:s3:::<bucket>/chat/*`; avatar lưu dưới prefix `chat/avatars/*`, cùng bucket policy này. Không cấp quyền public hoặc `ListBucket` nếu không cần.
 - Cấu hình CORS của bucket cho đúng Frontend origin, methods `PUT` và `GET`, allowed header `Content-Type`. Ví dụ development dùng `http://localhost:3000`; production thay bằng origin HTTPS thực tế. Không bật public access.
 
 Docker Compose không khởi chạy dịch vụ lưu trữ local; Backend gọi Amazon S3 trực tiếp. File đã upload vào MinIO trước đây không tự được sao chép sang S3, và dữ liệu/bucket cũ không bị xóa bởi thay đổi này. Nếu có file cần giữ, phải lập kế hoạch copy sang bucket S3 và cập nhật metadata trước khi ngừng nguồn cũ.

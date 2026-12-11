@@ -7,7 +7,6 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
 import bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { UsersService } from '../users/users.service.js';
@@ -22,6 +21,17 @@ import {
 } from './ports/password-reset-mail.port.js';
 import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import type { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { Model, Types } from 'mongoose';
+import { File, FileStatus } from '../rooms/schemas/file.schema.js';
+import type { FileDocument } from '../rooms/schemas/file.schema.js';
+import { FilePurpose } from '../../shared/enums.js';
+import { OBJECT_STORAGE_PORT } from '../chat/ports/object-storage.port.js';
+import type { ObjectStoragePort } from '../chat/ports/object-storage.port.js';
+import {
+  AVATAR_MIME_TYPES,
+  MAX_AVATAR_SIZE_BYTES,
+  type CreateAvatarUploadDto,
+} from './dto/create-avatar-upload.dto.js';
 
 // Refresh token sống 7 ngày; controller dùng cùng giá trị cho maxAge của cookie
 export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -41,6 +51,8 @@ export class AuthService {
     @InjectModel(PasswordResetToken.name)
     private passwordResetTokenModel: Model<PasswordResetToken>,
     @Inject(PASSWORD_RESET_MAIL) private passwordResetMail: PasswordResetMailPort,
+    @InjectModel(File.name) private fileModel: Model<FileDocument>,
+    @Inject(OBJECT_STORAGE_PORT) private storage: ObjectStoragePort,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -95,6 +107,112 @@ export class AuthService {
       username: user.username,
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
+    };
+  }
+
+  async createAvatarUpload(userId: string, dto: CreateAvatarUploadDto) {
+    const user = await this.usersService.findById(userId);
+    if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
+
+    if (
+      dto.sizeBytes < 1 ||
+      dto.sizeBytes > MAX_AVATAR_SIZE_BYTES ||
+      !Number.isInteger(dto.sizeBytes)
+    ) {
+      throw new BadRequestException('Ảnh đại diện tối đa 5 MiB');
+    }
+    if (!(AVATAR_MIME_TYPES as readonly string[]).includes(dto.mimeType)) {
+      throw new BadRequestException('Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP');
+    }
+
+    const fileName = dto.originalName.trim().split(/[\\/]/).pop() ?? '';
+    const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
+    const allowedExtensions: Record<string, string[]> = {
+      'image/jpeg': ['.jpg', '.jpeg'],
+      'image/png': ['.png'],
+      'image/webp': ['.webp'],
+    };
+    if (!allowedExtensions[dto.mimeType]?.includes(extension)) {
+      throw new BadRequestException('Đuôi file không khớp với định dạng ảnh');
+    }
+
+    // Dùng prefix chat/* để khớp IAM least-privilege hiện tại (PutObject/GetObject).
+    const storageKey = `chat/avatars/${userId}/${crypto.randomUUID()}`;
+    const uploadUrl = await this.storage.createUploadUrl({
+      key: storageKey,
+      mimeType: dto.mimeType,
+      sizeBytes: dto.sizeBytes,
+    });
+    const file = await this.fileModel.create({
+      storageKey,
+      originalName: fileName,
+      mimeType: dto.mimeType,
+      sizeBytes: dto.sizeBytes,
+      purpose: FilePurpose.AVATAR,
+      uploaderId: new Types.ObjectId(userId),
+      status: FileStatus.PENDING,
+    });
+
+    return {
+      fileId: String(file._id),
+      upload: {
+        method: 'PUT',
+        url: uploadUrl,
+        headers: { 'Content-Type': dto.mimeType },
+        expiresInSeconds: 300,
+      },
+    };
+  }
+
+  async completeAvatarUpload(userId: string, fileId: string) {
+    if (!Types.ObjectId.isValid(fileId)) {
+      throw new BadRequestException('fileId không hợp lệ');
+    }
+
+    const file = await this.fileModel
+      .findOne({
+        _id: fileId,
+        uploaderId: userId,
+        purpose: FilePurpose.AVATAR,
+        deletedAt: null,
+      })
+      .exec();
+    if (!file) throw new NotFoundException('Ảnh đại diện không tồn tại');
+
+    const stored = await this.storage.headObject(file.storageKey);
+    if (!stored) {
+      throw new BadRequestException('Ảnh chưa được tải lên Object Storage');
+    }
+    if (
+      stored.sizeBytes !== file.sizeBytes ||
+      stored.mimeType !== file.mimeType
+    ) {
+      throw new BadRequestException(
+        'Dung lượng hoặc MIME type của ảnh không khớp',
+      );
+    }
+
+    file.status = FileStatus.READY;
+    await file.save();
+
+    const avatarUrl = await this.storage.createDownloadUrl({
+      key: file.storageKey,
+      mimeType: file.mimeType,
+      fileName: file.originalName,
+    });
+    const user = await this.usersService.updateAvatar(
+      userId,
+      avatarUrl,
+      file.storageKey,
+    );
+    if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
+
+    return {
+      id: this.getUserId(user),
+      email: user.email,
+      username: user.username,
+      displayName: user.displayName,
+      avatarUrl,
     };
   }
 

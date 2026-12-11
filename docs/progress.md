@@ -1,5 +1,19 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-11 — Thêm thay đổi ảnh đại diện
+- **Đã xong:** thêm presigned upload avatar trên Amazon S3 private (`POST /auth/avatar/upload`, `POST /auth/avatar/:fileId/complete`), lưu metadata `FilePurpose.AVATAR`, lưu `avatarObjectKey` nội bộ và trả presigned `avatarUrl` sau xác nhận. Frontend trang hồ sơ có nút camera, hidden file input, preview `<img>` và cập nhật `AuthContext`.
+- **Quyết định:** chỉ nhận JPEG/PNG/WebP tối đa 5 MiB; bucket giữ private theo ADR-025/ADR-026, không thêm dependency.
+- **Sửa lỗi 2026-12-11:** xác nhận bằng presigned PUT thật rằng lỗi `403` là IAM thiếu `s3:PutObject` cho prefix `avatars/*`. Đổi key sang `chat/avatars/*` để khớp quyền bucket `chat/*` đã cấu hình; CORS S3 của `http://localhost:3000` cho `PUT`, `GET`, `HEAD` và `Content-Type` đã pass `OPTIONS`. Frontend bắt riêng `TypeError Failed to fetch` và báo lỗi CORS/S3 thay vì thông báo chung.
+- **Sửa hiển thị 2026-12-11:** binding ảnh đại diện vào `.avatar` của header, `.member-avatar` trong danh sách thành viên và kết quả tìm kiếm mời thành viên; không có `avatarUrl` thì giữ initials và màu nền cũ.
+- **Tài liệu:** thêm 2 endpoint vào `docs/api/endpoint.md`.
+- **Commit:** chưa commit.
+
+## 2026-12-11 — Trạng thái đang nhập trong Room Chat
+- **Đã làm:** thêm `chat:typing { roomId, isTyping }`; gateway validate payload, kiểm thành viên + room subscription; publisher phát volatile envelope `seq: null` tới thành viên khác. Room Chat gửi start/stop, lặp tối đa 2 giây khi đang gõ và tự dừng sau 2 giây idle/gửi/rời ô; trạng thái nhận tự hết hạn sau 5 giây. Meeting Chat không đổi.
+- **Tài liệu:** spec/plan tại `docs/task/chat/typing-indicator-spec-plan.md`; cập nhật realtime contract §9, API docs và ADR-041. Đánh dấu `[phát sinh kỹ thuật]` vì đề cương §6.3 không quy định typing event; PROJECT_CONTEXT §6 xác định typing là ephemeral.
+- **Kiểm tra:** backend gateway + publisher 47 tests pass; backend build pass; frontend `tsc --noEmit` pass; `git diff --check` pass.
+- **Commit:** chưa commit.
+
 
 Code hiện có
 Phần	Trạng thái
@@ -1408,15 +1422,8 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Cấu hình:** thêm `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` trong `backend/.env`.
 - **Tài liệu:** cập nhật `docs/api/endpoint.md` và thêm ADR-040.
 - **Kiểm tra:** auth service 23/23 test pass; backend build pass; frontend build pass.
-- **Sửa 2026-12-09:** email không tồn tại trả `404 Email chưa được đăng ký`; không tạo token hay gửi mail.
 - **Chạy thật 2026-12-09:** rebuild/restart backend + frontend; `POST http://localhost:3001/auth/forgot-password` email không tồn tại trả `404` body `{ message: "Email chưa được đăng ký" }`; `/forgot-password` trả `200`.
-- **Sửa giao diện 2026-12-09:** trang quên/reset mật khẩu dùng alert red giống RegisterForm (`role="alert"` + `AlertCircle`) cho lỗi email/mật khẩu; email sai định dạng được chặn trước khi gọi API.
-- **Email reset 2026-12-09:** tên người gửi hiển thị `RusSra Services`; nội dung HTML gọn, có nút đặt lại và thời hạn rõ ràng, kèm text fallback. Backend build pass.
-- **Giao diện reset 2026-12-09:** thiết kế lại trang đặt mật khẩu với trạng thái đang xác minh, thành công, lỗi kết nối và link hết hạn/đã dùng. Thêm `POST /auth/validate-reset-password` để tự hiện link hết hạn ngay khi mở trang; frontend cũng tự chuyển sang trạng thái hết hạn nếu link hết hạn khi trang còn mở.
-- **Đồng bộ giao diện:** bỏ card reset, dùng bố cục trái như trang gửi liên kết.
 - **Kiểm tra:** auth service 24/24 pass; backend build pass; frontend build pass.
-- **Chưa kiểm qua SMTP thật:** cần điền credential SMTP trong `backend/.env` rồi restart backend/container.
-- **Commit:** chưa.
 
 ## 2026-11-19 — Presence realtime trên trang phòng
 

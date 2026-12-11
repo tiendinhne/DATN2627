@@ -35,6 +35,7 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingJumpIdRef = useRef<string | null>(null);
   const searchRequestIdRef = useRef(0);
   const {
@@ -42,6 +43,8 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
     error,
     connectionState,
     isUploading,
+    typingUsers,
+    setTyping,
     sendMessage,
     sendFile,
     loadMessagesAround,
@@ -49,6 +52,7 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
     roomId,
     token,
     currentUserId,
+    typingEnabled: true,
   });
   const visibleMessages = messages.filter((message) => {
     if (messageFilter === "all") return true;
@@ -56,6 +60,13 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
       ? message.meetingId !== null
       : message.meetingId === null;
   });
+
+  useEffect(
+    () => () => {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const messageList = messageListRef.current;
@@ -139,6 +150,8 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
 
   const handleSendMessage = async (event: FormEvent) => {
     event.preventDefault();
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    setTyping(false);
     const text = inputText.trim();
     if (selectedFile) {
       if (await sendFile(selectedFile, text)) {
@@ -149,6 +162,23 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
       return;
     }
     if (text && sendMessage(text)) setInputText("");
+  };
+
+  const handleInputChange = (value: string) => {
+    setInputText(value);
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+
+    if (!value.trim()) {
+      setTyping(false);
+      typingTimeoutRef.current = null;
+      return;
+    }
+
+    setTyping(true);
+    typingTimeoutRef.current = setTimeout(() => {
+      setTyping(false);
+      typingTimeoutRef.current = null;
+    }, 2000);
   };
 
   const handleLoadMoreSearchResults = async () => {
@@ -397,6 +427,11 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
           })
         )}
       </div>
+      {typingUsers.length > 0 && (
+        <p className="mx-6 -mt-2 mb-2 text-[9px] text-slate-400" aria-live="polite">
+          {typingUsers.map((user) => user.displayName).join(", ")} đang nhập...
+        </p>
+      )}
       {showError && (error || fileError) && (
         <div
           role="alert"
@@ -455,7 +490,12 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
             placeholder="Nhập tin nhắn cho phòng..."
             aria-label="Tin nhắn"
             value={inputText}
-            onChange={(event) => setInputText(event.target.value)}
+            onChange={(event) => handleInputChange(event.target.value)}
+            onBlur={() => {
+              if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+              typingTimeoutRef.current = null;
+              setTyping(false);
+            }}
             disabled={connectionState !== "connected"}
             maxLength={2000}
           />

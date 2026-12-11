@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { AuthService, REFRESH_TOKEN_TTL_MS } from './auth.service.js';
@@ -13,6 +13,7 @@ import { GoogleAuthGuard } from './guards/google-auth.guard.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { ValidateResetPasswordDto } from './dto/validate-reset-password.dto.js';
+import { CreateAvatarUploadDto } from './dto/create-avatar-upload.dto.js';
 
 // Refresh token nằm trong cookie httpOnly (PROJECT_CONTEXT §5) — JS của trang không đọc được.
 // path /auth: trình duyệt chỉ gửi cookie kèm request tới /auth/* (refresh, logout).
@@ -138,6 +139,24 @@ export class AuthController {
   @Patch('me')
   async updateProfile(@Req() req: any, @Body() dto: UpdateProfileDto) {
     return this.authService.updateProfile(req.user.id, dto.displayName);
+  }
+
+  // POST /auth/avatar/upload — nhận presigned PUT để tải ảnh trực tiếp lên S3.
+  @UseGuards(JwtAuthGuard)
+  @Post('avatar/upload')
+  async createAvatarUpload(@Req() req: any, @Body() dto: CreateAvatarUploadDto) {
+    return this.authService.createAvatarUpload(req.user.id, dto);
+  }
+
+  // POST /auth/avatar/:fileId/complete — xác minh object rồi cập nhật avatarUrl.
+  @UseGuards(JwtAuthGuard)
+  @Post('avatar/:fileId/complete')
+  @HttpCode(200)
+  async completeAvatarUpload(
+    @Req() req: any,
+    @Param('fileId') fileId: string,
+  ) {
+    return this.authService.completeAvatarUpload(req.user.id, fileId);
   }
 
   // sameSite lax: frontend và backend cùng site (localhost:3000/3001 khi dev, app./api.<domain> khi deploy)

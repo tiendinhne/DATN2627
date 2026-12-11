@@ -3306,6 +3306,15 @@ button.brand {
   background: #49b989
 }
 
+.avatar img,
+.member-avatar img,
+.invite-result>span img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit
+}
+
 .member-info strong,
 .member-info span {
   display: block
@@ -3935,6 +3944,23 @@ button.brand {
   border-radius: 9px;
   background: #29334a;
   color: white
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 14px
+}
+
+.profile-avatar .avatar-file-input {
+  display: none
+}
+
+.avatar-error {
+  margin: 8px 20px 0;
+  color: #d5535e;
+  font-size: 9px
 }
 
 .profile-identity h2,

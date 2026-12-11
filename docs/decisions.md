@@ -269,3 +269,11 @@ Phần này không nằm trong scope hiện tại
 **Alternatives:** OTP email; trả reset-link trực tiếp trong API; localStorage giữ phiên đăng nhập cũ.
 **Rejected because:** OTP không có ở yêu cầu UI hiện tại (dự án đã có copy “liên kết”), trả token trong API làm rò rỉ qua log/history, và giữ phiên cũ sau đổi mật khẩu làm tài khoản bị truy cập tiếp.
 **Status:** CONFIRMED — implement bằng Nodemailer + biến `SMTP_*`; API ở `docs/api/endpoint.md` mục Auth.
+
+## ADR-041 — Trạng thái đang nhập chỉ ở Room Chat `[phát sinh kỹ thuật]`
+**Decision:** Room Chat gửi `chat:typing { roomId, isTyping }`; Backend kiểm tra quyền Room + socket đã subscribe rồi phát envelope volatile tới các socket khác trong `room:{roomId}`. Event không có `seq`, không lưu Mongo/Redis. Frontend gửi trạng thái bắt đầu tối đa mỗi 2 giây, phát dừng sau 2 giây không nhập/gửi tin/rời ô; trạng thái nhận tự hết hạn sau 5 giây. Meeting Chat không dùng event này.
+**Reason:** PROJECT_CONTEXT §6 đã xác định typing là ephemeral. Không lưu state giúp không phát sinh đồng bộ giữa backend instances; Socket.IO Redis adapter chuyển tiếp event volatile giữa instances.
+**Truy vết:** đề cương §6.3 nêu WebSocket đồng bộ tin nhắn và trạng thái thành viên nhưng không mô tả typing. Cụ thể hóa typing ở Room Chat là `[phát sinh kỹ thuật]`, dựa trên PROJECT_CONTEXT §6 và yêu cầu hiển thị trạng thái nhập.
+**Alternatives:** lưu typing trong Redis với TTL; hiển thị cả trong Meeting Chat.
+**Rejected because:** Redis không cần cho trạng thái UI ngắn hạn khi event được fan-out qua adapter; người dùng chốt chỉ Room Chat.
+**Status:** CONFIRMED — scope Room Chat; spec/plan: `docs/task/chat/typing-indicator-spec-plan.md`.

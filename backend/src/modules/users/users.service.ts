@@ -65,6 +65,16 @@ export class UsersService {
       .exec();
   }
 
+  async updateAvatar(id: string, avatarUrl: string, avatarObjectKey: string) {
+    return this.userModel
+      .findByIdAndUpdate(
+        id,
+        { $set: { avatarUrl, avatarObjectKey } },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+  }
+
   // Lưu hash mật khẩu mới; thêm provider local để tài khoản Google đặt mật khẩu lần đầu đăng nhập được bằng mật khẩu
   async setPassword(userId: string, passwordHash: string) {
     await this.userModel

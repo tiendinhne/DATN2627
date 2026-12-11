@@ -260,6 +260,70 @@ describe('MeetingGateway chat events', () => {
       expect.objectContaining({ statusCode: 400 }),
     );
   });
+
+  it('publishes typing only for an authorized room subscription', async () => {
+    const { gateway, roomAccess, socket, to, except, emit } = build();
+    socket.rooms.add(`room:${roomId}`);
+
+    await gateway.handleChatTyping(socket as any, { roomId, isTyping: true });
+
+    expect(roomAccess.assertRoomAccess).toHaveBeenCalledWith(userId, roomId);
+    expect(to).toHaveBeenCalledWith(`room:${roomId}`);
+    expect(except).toHaveBeenCalledWith(socket.id);
+    expect(emit).toHaveBeenCalledWith(
+      'chat:typing',
+      expect.objectContaining({
+        seq: null,
+        actorId: userId,
+        roomId,
+        meetingId: null,
+        data: { displayName: 'Student', isTyping: true },
+      }),
+    );
+  });
+
+  it('rejects typing from a socket that did not subscribe to the room', async () => {
+    const { gateway, roomAccess, socket, emit } = build();
+
+    await gateway.handleChatTyping(socket as any, { roomId, isTyping: true });
+
+    expect(roomAccess.assertRoomAccess).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalledWith('chat:typing', expect.anything());
+    expect(socket.emit).toHaveBeenCalledWith(
+      'error',
+      expect.objectContaining({ statusCode: 403 }),
+    );
+  });
+
+  it('does not publish typing when room permission is denied', async () => {
+    const { gateway, roomAccess, socket, emit } = build();
+    socket.rooms.add(`room:${roomId}`);
+    roomAccess.assertRoomAccess.mockRejectedValue(new ForbiddenException());
+
+    await gateway.handleChatTyping(socket as any, { roomId, isTyping: true });
+
+    expect(emit).not.toHaveBeenCalledWith('chat:typing', expect.anything());
+    expect(socket.emit).toHaveBeenCalledWith(
+      'error',
+      expect.objectContaining({ statusCode: 403 }),
+    );
+  });
+
+  it('rejects invalid typing payloads', async () => {
+    const { gateway, socket, emit } = build();
+    socket.rooms.add(`room:${roomId}`);
+
+    await gateway.handleChatTyping(socket as any, {
+      roomId,
+      isTyping: 'yes',
+    });
+
+    expect(emit).not.toHaveBeenCalledWith('chat:typing', expect.anything());
+    expect(socket.emit).toHaveBeenCalledWith(
+      'error',
+      expect.objectContaining({ statusCode: 400 }),
+    );
+  });
 });
 
 // Element hợp lệ tối thiểu
