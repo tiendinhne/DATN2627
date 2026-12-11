@@ -103,14 +103,14 @@ Tạo presigned URL để tải ảnh đại diện trực tiếp lên Amazon S3
 - `401`: thiếu/sai access token.
 
 ### POST /auth/avatar/:fileId/complete
-Xác minh object đã upload bằng `HeadObject`, lưu metadata trong `files`, rồi cập nhật `avatarUrl`/`avatarObjectKey` của user.
+Xác minh object đã upload bằng `HeadObject`, lưu metadata trong `files`, rồi cập nhật `avatarObjectKey` của user. `avatarUrl` trong response là presigned URL mới; không lưu URL hết hạn vào user document.
 
 - `200`: `{ id, email, username, displayName, avatarUrl }`.
 - `400`: `fileId` sai hoặc object chưa upload/metadata không khớp.
 - `401`: thiếu/sai access token.
 - `404`: file hoặc tài khoản không tồn tại.
 
-Frontend dùng `PUT` đúng URL/MIME/size; bucket private, URL tải ảnh là presigned URL có hạn.
+Frontend dùng `PUT` đúng URL/MIME/size; bucket private, URL tải ảnh là presigned URL có hạn 15 phút. Mỗi API response có `avatarUrl` sẽ ký URL mới từ `avatarObjectKey` và metadata file; không dùng lại URL đã hết hạn. Avatar Google vẫn dùng URL gốc.
 
 ### GET /auth/google, GET /auth/google/callback
 Chỉ hoạt động khi có `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. Callback đặt cookie `refresh_token` rồi chuyển về `<FRONTEND_URL>/auth/callback` **không kèm token trên query** (PROJECT_CONTEXT §16); frontend lấy access token bằng `POST /auth/refresh`.
@@ -179,7 +179,7 @@ Phải có ít nhất 1 field (không thì `400`). `403` nếu không phải HOS
 
 ### GET /rooms/:roomId/members
 Danh sách thành viên, HOST đứng đầu rồi theo thời gian vào phòng. Quyền: thành viên.
-Response `200`: `[{ userId, email, displayName, avatarUrl, role, joinedAt }]`.
+Response `200`: `[{ userId, email, displayName, avatarUrl, role, joinedAt }]`. Với avatar S3, `avatarUrl` được ký mới trong response và sống 15 phút.
 
 ### GET /rooms/:roomId/members/search?q=...
 Tìm user theo tiền tố email hoặc username để HOST chọn thêm vào phòng. Chỉ trả tối đa 10 kết quả và loại user đã là thành viên.
@@ -188,7 +188,7 @@ Tìm user theo tiền tố email hoặc username để HOST chọn thêm vào ph
 |---|---|---|
 | q | string | trim, 2–100 ký tự |
 
-- Response `200`: `[{ id, email, username, displayName, avatarUrl }]`.
+- Response `200`: `[{ id, email, username, displayName, avatarUrl }]`. Với avatar S3, `avatarUrl` được ký mới trong response và sống 15 phút.
 - `400`: query không hợp lệ. `403`: không phải HOST.
 
 ### POST /rooms/:roomId/members
@@ -247,7 +247,7 @@ Lịch sử buổi học, mới nhất trước (buổi đang diễn ra đứng 
 | page | number | 1 | 1–1000 |
 | limit | number | 20 | 1–50 |
 
-Response `200`: `{ items: (MeetingResponse & { hasWhiteboard: boolean })[], page, limit, hasMore }`. `hasWhiteboard` chỉ true khi snapshot có ít nhất một element hiển thị (`elementCount > 0`).
+Response `200`: `{ items: (MeetingResponse & { hasWhiteboard: boolean; whiteboardLastPersistedAt: string | null })[], page, limit, hasMore }`. `hasWhiteboard` chỉ true khi snapshot có ít nhất một element hiển thị (`elementCount > 0`); `whiteboardLastPersistedAt` là thời điểm snapshot được lưu gần nhất, hoặc `null` nếu chưa có.
 
 ### GET /meetings/me/stats
 [phát sinh kỹ thuật] Thống kê các cuộc họp user đã tham gia trong tuần lịch hiện tại (Thứ Hai–Chủ Nhật, giờ Việt Nam). Chỉ tính meeting đã kết thúc; tổng thời gian là thời lượng tham gia của user đó.

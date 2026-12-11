@@ -99,7 +99,7 @@ export class AuthController {
   @Get('me')
   async getProfile(@Req() req: any) {
     // Trả profile đã map (id, không _id / __v), kèm createdAt + hasPassword
-    return this.usersService.toProfile(req.user);
+    return await this.usersService.toProfile(req.user);
   }
 
   // POST /auth/password  { currentPassword?, newPassword } — ADR-027.

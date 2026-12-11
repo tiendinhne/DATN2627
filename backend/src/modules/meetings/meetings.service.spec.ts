@@ -100,7 +100,7 @@ function build() {
   // Whiteboard + publisher giả: lưu bản cuối / đóng kênh khi kết thúc, rời kênh khi kick (spec whiteboard §3.3, §5)
   const whiteboard = {
     finalizeBoard: vi.fn().mockResolvedValue(undefined),
-    listMeetingIdsWithElements: vi.fn().mockResolvedValue([]),
+    listMeetingActivity: vi.fn().mockResolvedValue(new Map()),
   };
   const realtime = {
     closeMeetingChannel: vi.fn().mockResolvedValue(undefined),
@@ -240,21 +240,30 @@ describe('listMeetings', () => {
     expect(res).toMatchObject({ page: 2, limit: 2, hasMore: true });
   });
 
-  it('marks only meetings with saved elements as having a whiteboard', async () => {
+  it('returns saved whiteboard state and latest persistence time for each meeting', async () => {
     const { service, meetingModel, whiteboard } = build();
     const rows = [fakeMeeting(), fakeMeeting({ _id: new Types.ObjectId() })];
+    const lastPersistedAt = new Date('2026-12-11T07:00:00Z');
     meetingModel.find.mockReturnValue(query(rows));
-    whiteboard.listMeetingIdsWithElements.mockResolvedValue([meetingId]);
+    whiteboard.listMeetingActivity.mockResolvedValue(
+      new Map([
+        [meetingId, { hasWhiteboard: true, lastPersistedAt }],
+      ]),
+    );
 
     const result = await service.listMeetings(userId, roomId, 1, 20);
 
-    expect(whiteboard.listMeetingIdsWithElements).toHaveBeenCalledWith(
+    expect(whiteboard.listMeetingActivity).toHaveBeenCalledWith(
       rows.map((meeting) => String(meeting._id)),
     );
-    expect(result.items.map((meeting) => meeting.hasWhiteboard)).toEqual([
-      true,
-      false,
-    ]);
+    expect(result.items[0]).toMatchObject({
+      hasWhiteboard: true,
+      whiteboardLastPersistedAt: lastPersistedAt,
+    });
+    expect(result.items[1]).toMatchObject({
+      hasWhiteboard: false,
+      whiteboardLastPersistedAt: null,
+    });
   });
 });
 

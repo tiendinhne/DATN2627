@@ -7,6 +7,7 @@ import { RoomMember, RoomMemberSchema } from '../room-members/schemas/room-membe
 import { RoomMembersModule } from '../room-members/room-members.module.js';
 import { MeetingsModule } from '../meetings/meetings.module.js';
 import { User, UserSchema } from '../users/schemas/user.schema.js';
+import { UsersModule } from '../users/users.module.js';
 import { RoomsController } from './rooms.controller.js';
 import { RoomsService } from './rooms.service.js';
 import { RealtimeModule } from '../realtime/realtime.module.js';
@@ -20,6 +21,7 @@ import { RealtimeModule } from '../realtime/realtime.module.js';
       // Tìm user theo email khi HOST thêm thành viên
       { name: User.name, schema: UserSchema },
     ]),
+    UsersModule,
     // Lấy RoomAccessService để kiểm quyền
     RoomMembersModule,
     // MeetingsService: kick / rời / giải tán ảnh hưởng meeting đang diễn ra

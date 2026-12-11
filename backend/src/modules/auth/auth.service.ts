@@ -106,7 +106,7 @@ export class AuthService {
       email: user.email,
       username: user.username,
       displayName: user.displayName,
-      avatarUrl: user.avatarUrl,
+      avatarUrl: await this.usersService.resolveAvatarUrl(user),
     };
   }
 
@@ -200,11 +200,7 @@ export class AuthService {
       mimeType: file.mimeType,
       fileName: file.originalName,
     });
-    const user = await this.usersService.updateAvatar(
-      userId,
-      avatarUrl,
-      file.storageKey,
-    );
+    const user = await this.usersService.updateAvatar(userId, file.storageKey);
     if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
 
     return {
@@ -284,7 +280,7 @@ export class AuthService {
 
     // Ân hạn: tab khác vừa xoay vòng → cookie trình duyệt đã là token mới, chỉ cấp access token
     if (doc.revokedAt) {
-      return { ...this.issueAccessToken(user), refreshToken: null };
+      return { ...(await this.issueAccessToken(user)), refreshToken: null };
     }
 
     // Xoay vòng: thu hồi có điều kiện revokedAt: null → 2 request cùng lúc chỉ 1 cái thắng
@@ -298,7 +294,7 @@ export class AuthService {
       .exec();
     if (!claimed) {
       // Thua cuộc đua: request kia đã xoay vòng và đặt cookie mới → coi như ân hạn
-      return { ...this.issueAccessToken(user), refreshToken: null };
+      return { ...(await this.issueAccessToken(user)), refreshToken: null };
     }
 
     await this.refreshTokenModel.create({
@@ -306,7 +302,7 @@ export class AuthService {
       tokenHash: next.tokenHash,
       expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
     });
-    return { ...this.issueAccessToken(user), refreshToken: next.token };
+    return { ...(await this.issueAccessToken(user)), refreshToken: next.token };
   }
 
   // POST /auth/logout — thu hồi refresh token đang dùng. Không có / sai định dạng → bỏ qua (idempotent)
@@ -405,12 +401,13 @@ export class AuthService {
 
   private async buildAuthResponse(user: UserDocument) {
     const refreshToken = await this.generateRefreshToken(this.getUserId(user));
-    return { ...this.issueAccessToken(user), refreshToken };
+    return { ...(await this.issueAccessToken(user)), refreshToken };
   }
 
   // Access token (JWT 15 phút) + thông tin user trả cho frontend
-  private issueAccessToken(user: UserDocument) {
+  private async issueAccessToken(user: UserDocument) {
     const userId = this.getUserId(user);
+    const avatarUrl = await this.usersService.resolveAvatarUrl(user);
     const payload = {
       sub: userId,
       email: user.email,
@@ -424,7 +421,7 @@ export class AuthService {
         email: user.email,
         username: user.username,
         displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
+        avatarUrl,
         provider: user.providers,
       },
     };

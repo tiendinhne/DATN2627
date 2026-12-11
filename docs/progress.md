@@ -1,5 +1,19 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-11 — Hiển thị thời gian hoạt động gần đây
+- **Đã làm:** thẻ tổng quan phòng hiển thị thời gian tương đối của tin nhắn mới nhất, lần lưu bảng vẽ gần nhất và cuộc họp gần nhất; chưa có dữ liệu thì hiện “Chưa có hoạt động”.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — đề cương §5.6 và §6 mô tả chat, bảng vẽ, cuộc họp nhưng chưa quy định thẻ tổng quan hoặc thời gian hoạt động.
+- **Tài liệu:** endpoint danh sách cuộc họp trả thêm `whiteboardLastPersistedAt`.
+- **Kiểm tra:** 85 test meetings/whiteboard pass; backend build, frontend build và `git diff --check` pass. Frontend build có các cảnh báo lint sẵn có ở file khác.
+- **Commit:** chưa commit.
+
+## 2026-12-11 — Sửa avatar S3 hết hạn
+- **Nguyên nhân:** `avatarUrl` lưu trong user là presigned URL chỉ sống 15 phút; URL người dùng gửi đã quá hạn.
+- **Đã làm:** chỉ lưu `avatarObjectKey` cho avatar S3; ký URL mới khi trả auth profile/login/refresh và API danh sách/tìm kiếm/thêm thành viên. Avatar Google không đổi.
+- **Tài liệu:** cập nhật quy tắc `avatarUrl` trong `docs/api/endpoint.md`; response contract không đổi.
+- **Kiểm tra:** 88 test auth/users/rooms pass; backend build pass.
+- **Commit:** chưa commit.
+
 ## 2026-12-11 — Xem trước ảnh trong chat
 - **Đã làm:** nhấn ảnh đính kèm trước khi gửi hoặc ảnh trong tin nhắn đã gửi để mở ảnh lớn toàn màn hình; ảnh được căn giữa, giữ nguyên tỉ lệ và không bị cắt trên lớp blur phía sau. Nút đóng nằm ở góc phải trên cùng; dialog có nút/phím chuyển ảnh trước-sau trong danh sách tin nhắn đang tải và ẩn khỏi layout chat khi chưa mở. Đóng bằng nút, nhấn nền hoặc phím Escape. Áp dụng cho Room Chat và Meeting Chat.
 - **Nguồn gốc:** `[phát sinh kỹ thuật]` — tài liệu hiện tại không quy định thao tác xem ảnh lớn; bổ sung UX cho chức năng gửi ảnh đã có.

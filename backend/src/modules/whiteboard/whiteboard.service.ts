@@ -95,14 +95,22 @@ export class WhiteboardService {
     };
   }
 
-  async listMeetingIdsWithElements(meetingIds: string[]): Promise<string[]> {
-    if (meetingIds.length === 0) return [];
+  async listMeetingActivity(meetingIds: string[]) {
+    if (meetingIds.length === 0) return new Map();
     const boards = await this.whiteboardModel
-      .find({ meetingId: { $in: meetingIds }, elementCount: { $gt: 0 } })
-      .select('meetingId')
+      .find({ meetingId: { $in: meetingIds } })
+      .select('meetingId elementCount lastPersistedAt')
       .lean()
       .exec();
-    return boards.map((board) => String(board.meetingId));
+    return new Map(
+      boards.map((board) => [
+        String(board.meetingId),
+        {
+          hasWhiteboard: (board.elementCount ?? 0) > 0,
+          lastPersistedAt: board.lastPersistedAt ?? null,
+        },
+      ]),
+    );
   }
 
   // Snapshot gửi người vừa join / reconnect: toàn bộ Hash, GỒM tombstone (để người reconnect xoá được element đã bị xoá)

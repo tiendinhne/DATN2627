@@ -48,6 +48,7 @@ function build(doc: unknown = tokenDoc(), claimed: unknown = { _id: 'x' }) {
     findByIdWithPassword: vi.fn().mockResolvedValue(user),
     setPassword: vi.fn().mockResolvedValue(undefined),
     updateDisplayName: vi.fn().mockResolvedValue({ ...user, displayName: 'Tên mới' }),
+    resolveAvatarUrl: vi.fn().mockImplementation(async (account) => account.avatarUrl ?? null),
   };
   const jwtService = { sign: vi.fn(() => 'access.jwt') };
   const refreshTokenModel = {

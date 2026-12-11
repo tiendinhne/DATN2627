@@ -53,20 +53,36 @@ function build(hash: Record<string, string> = {}, seq: string | null = null) {
   return { service, whiteboardModel, meetingModel, access, client };
 }
 
-describe('listMeetingIdsWithElements', () => {
-  it('returns only meetings whose saved board has visible elements', async () => {
+describe('listMeetingActivity', () => {
+  it('returns whether each saved board has elements and its latest persistence time', async () => {
     const { service, whiteboardModel } = build();
+    const lastPersistedAt = new Date('2026-12-11T07:00:00Z');
     whiteboardModel.find.mockReturnValue(
-      query([{ meetingId: new Types.ObjectId(meetingId) }]),
+      query([
+        {
+          meetingId: new Types.ObjectId(meetingId),
+          elementCount: 2,
+          lastPersistedAt,
+        },
+      ]),
     );
 
-    await expect(
-      service.listMeetingIdsWithElements([meetingId]),
-    ).resolves.toEqual([meetingId]);
+    const activity = await service.listMeetingActivity([meetingId]);
+
+    expect(activity.get(meetingId)).toEqual({
+      hasWhiteboard: true,
+      lastPersistedAt,
+    });
     expect(whiteboardModel.find).toHaveBeenCalledWith({
       meetingId: { $in: [meetingId] },
-      elementCount: { $gt: 0 },
     });
+  });
+
+  it('skips the database query when there are no meetings', async () => {
+    const { service, whiteboardModel } = build();
+
+    await expect(service.listMeetingActivity([])).resolves.toEqual(new Map());
+    expect(whiteboardModel.find).not.toHaveBeenCalled();
   });
 });
 
