@@ -31,6 +31,29 @@ export class RealtimePublisher {
       });
   }
 
+  publishChatTyping(
+    senderSocketId: string,
+    input: {
+      actorId: string;
+      displayName: string;
+      roomId: string;
+      isTyping: boolean;
+    },
+  ) {
+    this.requireNamespace()
+      .volatile.to(`room:${input.roomId}`)
+      .except(senderSocketId)
+      .emit('chat:typing', {
+        v: 1,
+        seq: null,
+        ts: new Date().toISOString(),
+        actorId: input.actorId,
+        roomId: input.roomId,
+        meetingId: null,
+        data: { displayName: input.displayName, isTyping: input.isTyping },
+      });
+  }
+
   sendRoomPresenceSnapshot(
     socket: Socket,
     input: { actorId: string; roomId: string; onlineUserIds: string[] },

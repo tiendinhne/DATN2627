@@ -7,6 +7,7 @@ import { io } from "socket.io-client";
 import type { LocalUserChoices } from "@livekit/components-react";
 import { useAuth } from "@/context/auth.context";
 import { RoomChat } from "@/features/chat";
+import { chatService } from "@/features/chat/services/chat.service";
 import { API_BASE_URL } from "@/services/api";
 import {
   approveRequest,
@@ -63,6 +64,7 @@ export function RoomView({
   const [members, setMembers] = useState<RoomMember[]>([]);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string> | null>(null);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [latestMessageAt, setLatestMessageAt] = useState<string | null>(null);
   const [activeBackendMeeting, setActiveBackendMeeting] = useState<BackendMeeting | null>(null);
 
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -149,6 +151,24 @@ export function RoomView({
         console.warn("Không tải được cuộc họp từ backend:", err.message);
       });
   }, [token, roomId, reloadKey]);
+
+  useEffect(() => {
+    if (!token || !roomId || tab !== "Tổng quan") return;
+
+    let active = true;
+    chatService
+      .getLatestRoomMessageAt(token, roomId)
+      .then((createdAt) => {
+        if (active) setLatestMessageAt(createdAt);
+      })
+      .catch((err) => {
+        console.warn("Không tải được thời gian tin nhắn mới nhất:", err.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, roomId, tab, reloadKey]);
 
   useEffect(() => {
     if (!token || !roomId) {
@@ -471,6 +491,7 @@ export function RoomView({
               : null
           }
           recentMeetings={meetings}
+          latestMessageAt={latestMessageAt}
           onJoinMeeting={handleJoinExistingMeeting}
           onReviewMeeting={(meetingId) =>
             router.push(`/meetings/${meetingId}/board?roomId=${encodeURIComponent(roomId)}`)

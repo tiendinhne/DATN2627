@@ -12,6 +12,12 @@ interface ChatEnvelope {
   data: { message: BackendChatMessage };
 }
 
+interface ChatTypingEnvelope {
+  actorId: string;
+  roomId: string;
+  data: { displayName: string; isTyping: boolean };
+}
+
 function isChatFileMetadata(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   const file = value as Partial<NonNullable<BackendChatMessage["file"]>>;
@@ -65,25 +71,36 @@ export function useRoomChat({
   roomId,
   currentUserId,
   meetingId,
+  typingEnabled = false,
 }: {
   token: string | null;
   roomId?: string;
   currentUserId?: string;
   meetingId?: string;
+  typingEnabled?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState("");
   const [connectionState, setConnectionState] =
     useState<ConnectionState>("unavailable");
   const [isUploading, setIsUploading] = useState(false);
+  const [typingUsers, setTypingUsers] = useState<
+    Array<{ userId: string; displayName: string }>
+  >([]);
   const socketRef = useRef<Socket | null>(null);
   const uploadInProgressRef = useRef(false);
+  const typingTimersRef = useRef(
+    new Map<string, ReturnType<typeof setTimeout>>(),
+  );
+  const isTypingRef = useRef(false);
+  const lastTypingSentAtRef = useRef(0);
 
   useEffect(() => {
     if (!token || !roomId || !/^[a-f\d]{24}$/i.test(roomId)) {
       setMessages([]);
       setError("");
       setConnectionState("unavailable");
+      setTypingUsers([]);
       return;
     }
 
@@ -113,7 +130,10 @@ export function useRoomChat({
       setConnectionState("connected");
       loadHistory();
     });
-    socket.on("disconnect", () => setConnectionState("disconnected"));
+    socket.on("disconnect", () => {
+      setConnectionState("disconnected");
+      isTypingRef.current = false;
+    });
     socket.on("connect_error", (connectError: unknown) => {
       setConnectionState("disconnected");
       setError(getErrorMessage(connectError));
@@ -141,15 +161,91 @@ export function useRoomChat({
       );
     });
 
+    const clearTypingUsers = () => {
+      for (const timer of typingTimersRef.current.values()) clearTimeout(timer);
+      typingTimersRef.current.clear();
+      setTypingUsers([]);
+    };
+
+    socket.on("disconnect", clearTypingUsers);
+    if (typingEnabled) {
+      socket.on("chat:typing", (event: unknown) => {
+        if (!event || typeof event !== "object") return;
+        const envelope = event as Partial<ChatTypingEnvelope>;
+        const data = envelope.data;
+        if (
+          envelope.roomId !== roomId ||
+          typeof envelope.actorId !== "string" ||
+          envelope.actorId === currentUserId ||
+          !data ||
+          typeof data.displayName !== "string" ||
+          typeof data.isTyping !== "boolean"
+        ) {
+          return;
+        }
+
+        const userId = envelope.actorId;
+        const previousTimer = typingTimersRef.current.get(userId);
+        if (previousTimer) clearTimeout(previousTimer);
+
+        if (data.isTyping) {
+          setTypingUsers((current) => [
+            ...current.filter((user) => user.userId !== userId),
+            { userId, displayName: data.displayName },
+          ]);
+          typingTimersRef.current.set(
+            userId,
+            setTimeout(() => {
+              typingTimersRef.current.delete(userId);
+              setTypingUsers((current) =>
+                current.filter((user) => user.userId !== userId),
+              );
+            }, 5000),
+          );
+        } else {
+          typingTimersRef.current.delete(userId);
+          setTypingUsers((current) =>
+            current.filter((user) => user.userId !== userId),
+          );
+        }
+      });
+    }
+
     loadHistory();
 
     return () => {
       cancelled = true;
+      if (typingTimersRef.current.size) clearTypingUsers();
+      if (socket.connected && isTypingRef.current && roomId && typingEnabled) {
+        socket.emit("chat:typing", { roomId, isTyping: false });
+      }
+      isTypingRef.current = false;
       if (socket.connected) socket.emit("room:unsubscribe", { roomId });
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
-  }, [token, roomId, currentUserId, meetingId]);
+  }, [token, roomId, currentUserId, meetingId, typingEnabled]);
+
+  const setTyping = useCallback(
+    (isTyping: boolean) => {
+      const socket = socketRef.current;
+      if (!typingEnabled || !socket?.connected || !roomId) return;
+
+      const now = Date.now();
+      if (isTyping) {
+        if (isTypingRef.current && now - lastTypingSentAtRef.current < 2000) {
+          return;
+        }
+        isTypingRef.current = true;
+        lastTypingSentAtRef.current = now;
+      } else {
+        if (!isTypingRef.current) return;
+        isTypingRef.current = false;
+      }
+      socket.emit("chat:typing", { roomId, isTyping });
+    },
+    [roomId, typingEnabled],
+  );
 
   const sendMessage = useCallback(
     (content: string) => {
@@ -235,6 +331,8 @@ export function useRoomChat({
     error,
     connectionState,
     isUploading,
+    typingUsers,
+    setTyping,
     sendMessage,
     sendFile,
     loadMessagesAround,

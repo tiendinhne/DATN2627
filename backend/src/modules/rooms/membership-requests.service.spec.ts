@@ -23,6 +23,7 @@ const duplicateKeyError = () => Object.assign(new Error('E11000 duplicate key'),
 const hostId = new Types.ObjectId().toString();
 const roomId = new Types.ObjectId().toString();
 const targetId = new Types.ObjectId().toString();
+const otherId = new Types.ObjectId().toString();
 
 function build() {
   const requestModel = {
@@ -46,6 +47,12 @@ function build() {
     roomChangedTo: vi.fn(),
     send: vi.fn().mockResolvedValue(undefined),
   };
+  // Avatar upload: có avatarObjectKey → URL ký; không có → avatarUrl cũ (giống UsersService.resolveAvatarUrls)
+  const usersService = {
+    resolveAvatarUrls: vi.fn(async (users: Array<{ avatarUrl?: string | null; avatarObjectKey?: string | null }>) =>
+      users.map((u) => (u.avatarObjectKey ? `signed:${u.avatarObjectKey}` : (u.avatarUrl ?? null))),
+    ),
+  };
   const service = new MembershipRequestsService(
     requestModel as any,
     roomModel as any,
@@ -54,8 +61,9 @@ function build() {
     connection as any,
     access as any,
     notifier as any,
+    usersService as any,
   );
-  return { service, requestModel, roomModel, memberModel, userModel, session, connection, access, notifier };
+  return { service, requestModel, roomModel, memberModel, userModel, session, connection, access, notifier, usersService };
 }
 
 // Lời gọi notifier.send thứ i; text là hàm (tên phòng, tên người làm) → gọi thử để kiểm câu
@@ -497,6 +505,11 @@ describe('listRoomRequests / listMyInvitations', () => {
         type: RoomRequestType.REQUEST,
         createdAt,
       },
+      {
+        userId: { _id: new Types.ObjectId(otherId), email: 'minh@x.dev', displayName: 'Minh', avatarUrl: null, avatarObjectKey: 'avatars/minh.png' },
+        type: RoomRequestType.INVITE,
+        createdAt,
+      },
       { userId: null, type: RoomRequestType.INVITE, createdAt },
     ]);
     requestModel.find.mockReturnValue(rows);
@@ -506,10 +519,11 @@ describe('listRoomRequests / listMyInvitations', () => {
     expect(requestModel.find).toHaveBeenCalledWith({ roomId, createdAt: { $gt: expect.any(Date) } });
     expect(rows.sort).toHaveBeenCalledWith({ createdAt: -1 });
     expect(rows.limit).toHaveBeenCalledWith(100);
-    expect(rows.populate).toHaveBeenCalledWith('userId', 'email displayName avatarUrl');
+    expect(rows.populate).toHaveBeenCalledWith('userId', 'email displayName avatarUrl +avatarObjectKey');
     expect(res).toEqual({
       items: [
         { userId: targetId, type: RoomRequestType.REQUEST, displayName: 'Lan', email: 'lan@x.dev', avatarUrl: null, createdAt },
+        { userId: otherId, type: RoomRequestType.INVITE, displayName: 'Minh', email: 'minh@x.dev', avatarUrl: 'signed:avatars/minh.png', createdAt },
       ],
     });
   });

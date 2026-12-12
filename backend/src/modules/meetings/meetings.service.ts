@@ -150,14 +150,15 @@ export class MeetingsService {
       .lean()
       .exec();
     const items = rows.slice(0, limit);
-    const meetingsWithBoards = await this.whiteboard.listMeetingIdsWithElements(
+    const boardActivity = await this.whiteboard.listMeetingActivity(
       items.map((meeting) => String(meeting._id)),
     );
-    const meetingsWithBoardsSet = new Set(meetingsWithBoards);
     return {
       items: items.map((meeting) => ({
         ...toMeetingResponse(meeting),
-        hasWhiteboard: meetingsWithBoardsSet.has(String(meeting._id)),
+        hasWhiteboard: boardActivity.get(String(meeting._id))?.hasWhiteboard ?? false,
+        whiteboardLastPersistedAt:
+          boardActivity.get(String(meeting._id))?.lastPersistedAt ?? null,
       })),
       page,
       limit,

@@ -37,6 +37,15 @@ export function validateChatFile(file: File): void {
 }
 
 export const chatService = {
+  async getLatestRoomMessageAt(token: string, roomId: string): Promise<string | null> {
+    const response = await request<{
+      items: Array<Pick<BackendChatMessage, "createdAt">>;
+      nextCursor: string | null;
+    }>(token, `/rooms/${encodeURIComponent(roomId)}/messages?limit=1`);
+
+    return response.items[0]?.createdAt ?? null;
+  },
+
   async getRoomMessages(
     token: string,
     roomId: string,

@@ -13,6 +13,7 @@ import { User } from '../users/schemas/user.schema.js';
 import type { UserDocument } from '../users/schemas/user.schema.js';
 import { RoomAccessService } from '../room-members/room-access.service.js';
 import { RoomNotifier } from './room-notifier.service.js';
+import { UsersService } from '../users/users.service.js';
 import { NotificationType, RoomRequestType, RoomRole, RoomStatus } from '../../shared/enums.js';
 import { RoomAction } from '../../shared/permissions.js';
 
@@ -27,7 +28,13 @@ const ALREADY_INVITED_MESSAGE = 'Đã mời người này, đang chờ chấp nh
 
 // room_requests sau populate — userId / roomId = null nếu user / phòng đã bị xoá
 type PopulatedRequest = {
-  userId: { _id: unknown; email?: string; displayName?: string; avatarUrl?: string | null } | null;
+  userId: {
+    _id: unknown;
+    email?: string;
+    displayName?: string;
+    avatarUrl?: string | null;
+    avatarObjectKey?: string | null;
+  } | null;
   type: RoomRequestType;
   createdAt: Date;
 };
@@ -70,6 +77,8 @@ export class MembershipRequestsService {
     @InjectConnection() private connection: Connection,
     private access: RoomAccessService,
     private notifier: RoomNotifier,
+    // Ký URL avatar đã upload (avatarObjectKey), giống listMembers
+    private usersService: UsersService,
   ) {}
 
   // Gọi từ RoomsService.joinRoom khi người nhập mã CHƯA là thành viên (spec §3.1)
@@ -155,20 +164,20 @@ export class MembershipRequestsService {
       .find({ roomId, createdAt: { $gt: cutoff() } })
       .sort({ createdAt: -1 })
       .limit(MAX_PENDING_REQUESTS + MAX_PENDING_INVITES)
-      .populate('userId', 'email displayName avatarUrl')
+      .populate('userId', 'email displayName avatarUrl +avatarObjectKey')
       .lean()
       .exec();
+    const items = (rows as unknown as PopulatedRequest[]).filter((row) => row.userId !== null);
+    const avatarUrls = await this.usersService.resolveAvatarUrls(items.map((row) => row.userId!));
     return {
-      items: (rows as unknown as PopulatedRequest[])
-        .filter((row) => row.userId !== null)
-        .map((row) => ({
-          userId: String(row.userId!._id),
-          type: row.type,
-          displayName: row.userId!.displayName ?? '',
-          email: row.userId!.email ?? '',
-          avatarUrl: row.userId!.avatarUrl ?? null,
-          createdAt: row.createdAt,
-        })),
+      items: items.map((row, index) => ({
+        userId: String(row.userId!._id),
+        type: row.type,
+        displayName: row.userId!.displayName ?? '',
+        email: row.userId!.email ?? '',
+        avatarUrl: avatarUrls[index],
+        createdAt: row.createdAt,
+      })),
     };
   }
 

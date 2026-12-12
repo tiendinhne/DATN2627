@@ -5,8 +5,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
 import bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { UsersService } from '../users/users.service.js';
@@ -14,6 +14,24 @@ import { RefreshToken } from './schemas/refresh-token.schema.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { UserDocument } from '../users/schemas/user.schema.js';
+import { PasswordResetToken } from './schemas/password-reset-token.schema.js';
+import {
+  PASSWORD_RESET_MAIL,
+  type PasswordResetMailPort,
+} from './ports/password-reset-mail.port.js';
+import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import type { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { Model, Types } from 'mongoose';
+import { File, FileStatus } from '../rooms/schemas/file.schema.js';
+import type { FileDocument } from '../rooms/schemas/file.schema.js';
+import { FilePurpose } from '../../shared/enums.js';
+import { OBJECT_STORAGE_PORT } from '../chat/ports/object-storage.port.js';
+import type { ObjectStoragePort } from '../chat/ports/object-storage.port.js';
+import {
+  AVATAR_MIME_TYPES,
+  MAX_AVATAR_SIZE_BYTES,
+  type CreateAvatarUploadDto,
+} from './dto/create-avatar-upload.dto.js';
 
 // Refresh token sống 7 ngày; controller dùng cùng giá trị cho maxAge của cookie
 export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -22,6 +40,7 @@ export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const ROTATION_GRACE_MS = 10_000;
 // Refresh token = 32 byte ngẫu nhiên dạng hex → kiểm định dạng trước khi đụng DB (ràng buộc 3)
 const REFRESH_TOKEN_FORMAT = /^[a-f0-9]{64}$/;
+const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -29,6 +48,11 @@ export class AuthService {
     private usersService: UsersService,
     private jwtService: JwtService,
     @InjectModel(RefreshToken.name) private refreshTokenModel: Model<RefreshToken>,
+    @InjectModel(PasswordResetToken.name)
+    private passwordResetTokenModel: Model<PasswordResetToken>,
+    @Inject(PASSWORD_RESET_MAIL) private passwordResetMail: PasswordResetMailPort,
+    @InjectModel(File.name) private fileModel: Model<FileDocument>,
+    @Inject(OBJECT_STORAGE_PORT) private storage: ObjectStoragePort,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -82,7 +106,109 @@ export class AuthService {
       email: user.email,
       username: user.username,
       displayName: user.displayName,
-      avatarUrl: user.avatarUrl,
+      avatarUrl: await this.usersService.resolveAvatarUrl(user),
+    };
+  }
+
+  async createAvatarUpload(userId: string, dto: CreateAvatarUploadDto) {
+    const user = await this.usersService.findById(userId);
+    if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
+
+    if (
+      dto.sizeBytes < 1 ||
+      dto.sizeBytes > MAX_AVATAR_SIZE_BYTES ||
+      !Number.isInteger(dto.sizeBytes)
+    ) {
+      throw new BadRequestException('Ảnh đại diện tối đa 5 MiB');
+    }
+    if (!(AVATAR_MIME_TYPES as readonly string[]).includes(dto.mimeType)) {
+      throw new BadRequestException('Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP');
+    }
+
+    const fileName = dto.originalName.trim().split(/[\\/]/).pop() ?? '';
+    const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
+    const allowedExtensions: Record<string, string[]> = {
+      'image/jpeg': ['.jpg', '.jpeg'],
+      'image/png': ['.png'],
+      'image/webp': ['.webp'],
+    };
+    if (!allowedExtensions[dto.mimeType]?.includes(extension)) {
+      throw new BadRequestException('Đuôi file không khớp với định dạng ảnh');
+    }
+
+    // Dùng prefix chat/* để khớp IAM least-privilege hiện tại (PutObject/GetObject).
+    const storageKey = `chat/avatars/${userId}/${crypto.randomUUID()}`;
+    const uploadUrl = await this.storage.createUploadUrl({
+      key: storageKey,
+      mimeType: dto.mimeType,
+      sizeBytes: dto.sizeBytes,
+    });
+    const file = await this.fileModel.create({
+      storageKey,
+      originalName: fileName,
+      mimeType: dto.mimeType,
+      sizeBytes: dto.sizeBytes,
+      purpose: FilePurpose.AVATAR,
+      uploaderId: new Types.ObjectId(userId),
+      status: FileStatus.PENDING,
+    });
+
+    return {
+      fileId: String(file._id),
+      upload: {
+        method: 'PUT',
+        url: uploadUrl,
+        headers: { 'Content-Type': dto.mimeType },
+        expiresInSeconds: 300,
+      },
+    };
+  }
+
+  async completeAvatarUpload(userId: string, fileId: string) {
+    if (!Types.ObjectId.isValid(fileId)) {
+      throw new BadRequestException('fileId không hợp lệ');
+    }
+
+    const file = await this.fileModel
+      .findOne({
+        _id: fileId,
+        uploaderId: userId,
+        purpose: FilePurpose.AVATAR,
+        deletedAt: null,
+      })
+      .exec();
+    if (!file) throw new NotFoundException('Ảnh đại diện không tồn tại');
+
+    const stored = await this.storage.headObject(file.storageKey);
+    if (!stored) {
+      throw new BadRequestException('Ảnh chưa được tải lên Object Storage');
+    }
+    if (
+      stored.sizeBytes !== file.sizeBytes ||
+      stored.mimeType !== file.mimeType
+    ) {
+      throw new BadRequestException(
+        'Dung lượng hoặc MIME type của ảnh không khớp',
+      );
+    }
+
+    file.status = FileStatus.READY;
+    await file.save();
+
+    const avatarUrl = await this.storage.createDownloadUrl({
+      key: file.storageKey,
+      mimeType: file.mimeType,
+      fileName: file.originalName,
+    });
+    const user = await this.usersService.updateAvatar(userId, file.storageKey);
+    if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
+
+    return {
+      id: this.getUserId(user),
+      email: user.email,
+      username: user.username,
+      displayName: user.displayName,
+      avatarUrl,
     };
   }
 
@@ -154,7 +280,7 @@ export class AuthService {
 
     // Ân hạn: tab khác vừa xoay vòng → cookie trình duyệt đã là token mới, chỉ cấp access token
     if (doc.revokedAt) {
-      return { ...this.issueAccessToken(user), refreshToken: null };
+      return { ...(await this.issueAccessToken(user)), refreshToken: null };
     }
 
     // Xoay vòng: thu hồi có điều kiện revokedAt: null → 2 request cùng lúc chỉ 1 cái thắng
@@ -168,7 +294,7 @@ export class AuthService {
       .exec();
     if (!claimed) {
       // Thua cuộc đua: request kia đã xoay vòng và đặt cookie mới → coi như ân hạn
-      return { ...this.issueAccessToken(user), refreshToken: null };
+      return { ...(await this.issueAccessToken(user)), refreshToken: null };
     }
 
     await this.refreshTokenModel.create({
@@ -176,7 +302,7 @@ export class AuthService {
       tokenHash: next.tokenHash,
       expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
     });
-    return { ...this.issueAccessToken(user), refreshToken: next.token };
+    return { ...(await this.issueAccessToken(user)), refreshToken: next.token };
   }
 
   // POST /auth/logout — thu hồi refresh token đang dùng. Không có / sai định dạng → bỏ qua (idempotent)
@@ -216,14 +342,72 @@ export class AuthService {
       .exec();
   }
 
+  async requestPasswordReset(dto: ForgotPasswordDto) {
+    const user = await this.usersService.findByEmail(dto.email);
+    if (!user) {
+      throw new NotFoundException('Email chưa được đăng ký');
+    }
+
+    const { token, tokenHash } = this.newRefreshToken();
+    await this.passwordResetTokenModel.create({
+      userId: this.getUserId(user),
+      tokenHash,
+      expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+      usedAt: null,
+    });
+    await this.passwordResetMail.sendResetLink(user.email, token);
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    if (!REFRESH_TOKEN_FORMAT.test(dto.token)) {
+      throw new BadRequestException('Liên kết khôi phục không hợp lệ hoặc đã hết hạn');
+    }
+
+    const claimed = await this.passwordResetTokenModel.findOneAndUpdate(
+      {
+        tokenHash: this.hashToken(dto.token),
+        usedAt: null,
+        expiresAt: { $gt: new Date() },
+      },
+      { $set: { usedAt: new Date() } },
+      { new: true },
+    );
+    if (!claimed) {
+      throw new BadRequestException('Liên kết khôi phục không hợp lệ hoặc đã hết hạn');
+    }
+
+    const userId = claimed.userId.toString();
+    await this.usersService.setPassword(userId, await bcrypt.hash(dto.newPassword, 10));
+    await this.passwordResetTokenModel
+      .updateMany({ userId, usedAt: null }, { $set: { usedAt: new Date() } });
+    await this.refreshTokenModel
+      .updateMany({ userId, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  }
+
+  async getPasswordResetTokenExpiry(token: string): Promise<Date | null> {
+    if (!REFRESH_TOKEN_FORMAT.test(token)) return null;
+
+    const resetToken = await this.passwordResetTokenModel
+      .findOne({
+        tokenHash: this.hashToken(token),
+        usedAt: null,
+        expiresAt: { $gt: new Date() },
+      })
+      .lean()
+      .exec();
+
+    return resetToken?.expiresAt ?? null;
+  }
+
   private async buildAuthResponse(user: UserDocument) {
     const refreshToken = await this.generateRefreshToken(this.getUserId(user));
-    return { ...this.issueAccessToken(user), refreshToken };
+    return { ...(await this.issueAccessToken(user)), refreshToken };
   }
 
   // Access token (JWT 15 phút) + thông tin user trả cho frontend
-  private issueAccessToken(user: UserDocument) {
+  private async issueAccessToken(user: UserDocument) {
     const userId = this.getUserId(user);
+    const avatarUrl = await this.usersService.resolveAvatarUrl(user);
     const payload = {
       sub: userId,
       email: user.email,
@@ -237,7 +421,7 @@ export class AuthService {
         email: user.email,
         username: user.username,
         displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
+        avatarUrl,
         provider: user.providers,
       },
     };

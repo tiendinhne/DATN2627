@@ -59,5 +59,6 @@ export function mapBackendMeeting(m: BackendMeeting): Meeting {
     endedAt: m.endedAt,
     durationSeconds: m.durationSeconds,
     hasWhiteboard: m.hasWhiteboard ?? false,
+    whiteboardLastPersistedAt: m.whiteboardLastPersistedAt ?? null,
   };
 }

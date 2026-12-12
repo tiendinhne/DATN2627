@@ -8,19 +8,29 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { chatService } from "../services/chat.service";
+import type { ChatFileMetadata } from "../types";
+import { ChatImageViewer } from "./ChatImageViewer";
 
 export function ChatFileAttachment({
   token,
   roomId,
   file,
+  galleryImages,
 }: {
   token: string | null;
   roomId: string;
-  file: { id: string; originalName: string; mimeType: string; sizeBytes: number };
+  file: ChatFileMetadata;
+  galleryImages: ChatFileMetadata[];
 }) {
   const isImage = file.mimeType.startsWith("image/");
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
+  const [previewFile, setPreviewFile] = useState<ChatFileMetadata | null>(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewError, setPreviewError] = useState("");
+  const previewIndex = previewFile
+    ? galleryImages.findIndex((image) => image.id === previewFile.id)
+    : -1;
 
   useEffect(() => {
     if (!isImage) return;
@@ -51,35 +61,37 @@ export function ChatFileAttachment({
     };
   }, [token, roomId, file.id, isImage]);
 
-  const openFile = async () => {
+  useEffect(() => {
+    if (!previewFile) return;
+
+    let cancelled = false;
+    setPreviewUrl("");
+    setPreviewError("");
+
     if (!token) {
-      setError("Phiên đăng nhập không hợp lệ.");
+      setPreviewError("Phiên đăng nhập không hợp lệ.");
       return;
     }
 
-    const newWindow = window.open("about:blank", "_blank");
-    if (!newWindow) {
-      setError("Cho phép cửa sổ bật lên để mở hoặc tải file.");
-      return;
-    }
+    chatService
+      .getDownloadUrl(token, roomId, previewFile.id)
+      .then((downloadUrl) => {
+        if (!cancelled) setPreviewUrl(downloadUrl);
+      })
+      .catch((downloadError: unknown) => {
+        if (!cancelled) {
+          setPreviewError(
+            downloadError instanceof Error
+              ? downloadError.message
+              : "Không thể tải ảnh.",
+          );
+        }
+      });
 
-    try {
-      const downloadUrl = await chatService.getDownloadUrl(
-        token,
-        roomId,
-        file.id
-      );
-      newWindow.location.href = downloadUrl;
-      setError("");
-    } catch (downloadError: unknown) {
-      newWindow.close();
-      setError(
-        downloadError instanceof Error
-          ? downloadError.message
-          : "Không thể tải file."
-      );
-    }
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [previewFile, roomId, token]);
 
   const downloadFile = async () => {
     if (!token) {
@@ -110,6 +122,23 @@ export function ChatFileAttachment({
     }
   };
 
+  const navigatePreview = (direction: -1 | 1) => {
+    const nextImage = galleryImages[previewIndex + direction];
+    if (nextImage) setPreviewFile(nextImage);
+  };
+
+  const navigation =
+    previewIndex >= 0
+      ? {
+          current: previewIndex + 1,
+          total: galleryImages.length,
+          canPrevious: previewIndex > 0,
+          canNext: previewIndex < galleryImages.length - 1,
+          onPrevious: () => navigatePreview(-1),
+          onNext: () => navigatePreview(1),
+        }
+      : undefined;
+
   return (
     <section className="chat-file-attachment">
       {isImage ? (
@@ -117,8 +146,8 @@ export function ChatFileAttachment({
           <button
             className="chat-image-preview"
             type="button"
-            onClick={openFile}
-            aria-label={`Mở ảnh ${file.originalName}`}
+            onClick={() => setPreviewFile(file)}
+            aria-label={`Xem ảnh ${file.originalName}`}
           >
             {url ? (
               <Image
@@ -153,6 +182,18 @@ export function ChatFileAttachment({
               <Download size={17} />
             </button>
           </div>
+          <ChatImageViewer
+            src={previewUrl}
+            alt={previewFile?.originalName ?? file.originalName}
+            open={previewFile !== null}
+            onClose={() => setPreviewFile(null)}
+            navigation={navigation}
+            error={previewError}
+            onImageError={() => {
+              setPreviewUrl("");
+              setPreviewError("Không tải được ảnh.");
+            }}
+          />
         </div>
       ) : (
         <div className="chat-file-card">

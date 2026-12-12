@@ -28,6 +28,35 @@ describe('RealtimePublisher', () => {
     );
   });
 
+  it('publishes ephemeral typing through volatile room channel, excluding sender', () => {
+    const emit = vi.fn();
+    const except = vi.fn().mockReturnValue({ emit });
+    const to = vi.fn().mockReturnValue({ except });
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace({ volatile: { to } } as any);
+
+    publisher.publishChatTyping('socket-1', {
+      actorId: 'user-id',
+      displayName: 'Student',
+      roomId: 'room-id',
+      isTyping: true,
+    });
+
+    expect(to).toHaveBeenCalledWith('room:room-id');
+    expect(except).toHaveBeenCalledWith('socket-1');
+    expect(emit).toHaveBeenCalledWith(
+      'chat:typing',
+      expect.objectContaining({
+        v: 1,
+        seq: null,
+        actorId: 'user-id',
+        roomId: 'room-id',
+        meetingId: null,
+        data: { displayName: 'Student', isTyping: true },
+      }),
+    );
+  });
+
   it('notifies a removed user and removes their sockets from the room across instances', async () => {
     const emit = vi.fn();
     const socketsLeave = vi.fn().mockResolvedValue(undefined);
@@ -107,10 +136,10 @@ describe('RealtimePublisher whiteboard', () => {
   it('sendSnapshot gửi riêng socket vừa join, envelope chuẩn', () => {
     const publisher = new RealtimePublisher();
     const socket = { emit: vi.fn() };
-    publisher.sendSnapshot(socket as any, { ...input, seq: 7, elements: [{ id: 'a' }] });
+    publisher.sendSnapshot(socket as any, { ...input, seq: 7, elements: [{ id: 'a' }], raisedHands: ['u1'] });
     expect(socket.emit).toHaveBeenCalledWith(
       'meeting:snapshot',
-      expect.objectContaining({ v: 1, seq: 7, ...input, data: { elements: [{ id: 'a' }] } }),
+      expect.objectContaining({ v: 1, seq: 7, ...input, data: { elements: [{ id: 'a' }], raisedHands: ['u1'] } }),
     );
   });
 

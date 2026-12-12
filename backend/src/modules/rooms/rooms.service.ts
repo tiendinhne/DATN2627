@@ -20,6 +20,7 @@ import { RoomMember } from '../room-members/schemas/room-member.schema.js';
 import type { RoomMemberDocument } from '../room-members/schemas/room-member.schema.js';
 import { User } from '../users/schemas/user.schema.js';
 import type { UserDocument } from '../users/schemas/user.schema.js';
+import { UsersService } from '../users/users.service.js';
 import { RoomAccessService } from '../room-members/room-access.service.js';
 import { MeetingsService } from '../meetings/meetings.service.js';
 import { RedisService } from '../../common/services/redis.service.js';
@@ -64,7 +65,13 @@ export type RoomResponse = ReturnType<typeof toRoomResponse>;
 
 // room_members sau khi populate('userId', ...) — userId = null nếu user đã bị xoá
 type PopulatedMember = {
-  userId: { _id: unknown; email?: string; displayName?: string; avatarUrl?: string | null } | null;
+  userId: {
+    _id: unknown;
+    email?: string;
+    displayName?: string;
+    avatarUrl?: string | null;
+    avatarObjectKey?: string | null;
+  } | null;
   role: RoomRole;
   joinedAt: Date;
 };
@@ -97,6 +104,7 @@ export class RoomsService {
     // Kick / rời / giải tán ảnh hưởng meeting đang diễn ra (spec meeting §8)
     private meetings: MeetingsService,
     private realtime: RealtimePublisher,
+    private usersService: UsersService,
     // room:changed + chuông, dùng chung với MembershipRequestsService
     private notifier: RoomNotifier,
     // Transaction cho mọi thay đổi membership (spec membership §3.5) — Mongo replica set
@@ -287,17 +295,22 @@ export class RoomsService {
   // GET /rooms/:roomId/members — chỉ thành viên, không phân trang (phòng học nhóm nhỏ)
   async listMembers(userId: string, roomId: string) {
     await this.access.assertRoomAccess(userId, roomId);
-    const members = await this.findMembersWithUser(roomId, 'email displayName avatarUrl');
-    return members
-      .filter((m) => m.userId !== null)
-      .map((m) => ({
-        userId: String(m.userId!._id),
-        email: m.userId!.email ?? '',
-        displayName: m.userId!.displayName ?? '',
-        avatarUrl: m.userId!.avatarUrl ?? null,
-        role: m.role,
-        joinedAt: m.joinedAt,
-      }));
+    const members = (await this.findMembersWithUser(
+      roomId,
+      'email displayName avatarUrl +avatarObjectKey',
+    )).filter((member) => member.userId !== null);
+    const avatarUrls = await this.usersService.resolveAvatarUrls(
+      members.map((member) => member.userId!),
+    );
+
+    return members.map((m, index) => ({
+      userId: String(m.userId!._id),
+      email: m.userId!.email ?? '',
+      displayName: m.userId!.displayName ?? '',
+      avatarUrl: avatarUrls[index],
+      role: m.role,
+      joinedAt: m.joinedAt,
+    }));
   }
 
   // GET /rooms/:roomId/members/search — tìm trong email/username, bỏ user đã ở trong phòng
@@ -322,18 +335,19 @@ export class RoomsService {
           { _id: { $nin: existingMembers.map((member) => member.userId) } },
         ],
       })
-      .select('email username displayName avatarUrl')
+      .select('email username displayName avatarUrl +avatarObjectKey')
       .sort({ username: 1 })
       .limit(10)
       .lean()
       .exec();
 
-    return users.map((user) => ({
+    const avatarUrls = await this.usersService.resolveAvatarUrls(users);
+    return users.map((user, index) => ({
       id: String(user._id),
       email: user.email,
       username: user.username,
       displayName: user.displayName,
-      avatarUrl: user.avatarUrl ?? null,
+      avatarUrl: avatarUrls[index],
     }));
   }
 

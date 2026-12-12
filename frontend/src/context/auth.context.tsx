@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { completeAvatarUpload, createAvatarUpload } from '@/services/user.service';
 
 export interface User {
   id: string;
@@ -15,6 +16,7 @@ export interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   updateDisplayName: (displayName: string) => Promise<void>;
+  updateAvatar: (file: File) => Promise<void>;
   login: (identifier: string, password: string) => Promise<void>;
   register: (email: string, username: string, displayName: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -85,6 +87,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const updatedUser: User = await response.json();
+    setUser(updatedUser);
+  };
+
+  const updateAvatar = async (file: File) => {
+    if (!token) throw new Error('Phiên đăng nhập không hợp lệ');
+
+    const created = await createAvatarUpload(token, {
+      originalName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+    });
+    let uploadResponse: Response;
+    try {
+      uploadResponse = await fetch(created.upload.url, {
+        method: created.upload.method,
+        headers: created.upload.headers,
+        body: file,
+      });
+    } catch {
+      throw new Error(
+        'Không kết nối được máy chủ lưu ảnh. Kiểm tra CORS S3 cho origin hiện tại và cho phép PUT.',
+      );
+    }
+    if (!uploadResponse.ok) {
+      throw new Error(`Không tải được ảnh lên máy chủ (S3 ${uploadResponse.status})`);
+    }
+
+    const updatedUser = await completeAvatarUpload(token, created.fileId);
     setUser(updatedUser);
   };
 
@@ -161,7 +191,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, token, isLoading, updateDisplayName, login, register, logout, loginWithGoogle }}
+      value={{ user, token, isLoading, updateDisplayName, updateAvatar, login, register, logout, loginWithGoogle }}
     >
       {children}
     </AuthContext.Provider>

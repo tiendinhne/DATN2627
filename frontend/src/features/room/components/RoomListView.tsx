@@ -122,36 +122,37 @@ export function RoomListView() {
 
   return (
     <div className="content-wrap">
-        <div className="room-heading">
-          <div>
-            <p className="eyebrow">PHÒNG HỌC CỦA TÔI</p>
-            <p>Tất cả phòng học bạn đã tham gia</p>
-          </div>
-          {!isLoading && rooms.length > 0 && (
-            <div className="quick-actions">
-              <button
-                className="button secondary"
-                onClick={() => {
-                  setModalError("");
-                  setModal("join");
-                }}
-                type="button"
-              >
-                <Users size={18} /> Tham gia phòng
-              </button>
-              <button
-                className="button primary"
-                onClick={() => {
-                  setModalError("");
-                  setModal("create");
-                }}
-                type="button"
-              >
-                <Plus size={18} /> Tạo phòng mới
-              </button>
-            </div>
-          )}
+      <section className="welcome-row">
+        <div>
+          <p className="eyebrow">KHÔNG GIAN HỌC TẬP</p>
+          <h1>Phòng học của tôi</h1>
+          <p>Tất cả phòng học bạn đã tham gia</p>
         </div>
+        {!isLoading && rooms.length > 0 && (
+          <div className="quick-actions">
+            <button
+              className="button secondary"
+              onClick={() => {
+                setModalError("");
+                setModal("join");
+              }}
+              type="button"
+            >
+              <Users size={18} /> Tham gia phòng
+            </button>
+            <button
+              className="button primary"
+              onClick={() => {
+                setModalError("");
+                setModal("create");
+              }}
+              type="button"
+            >
+              <Plus size={18} /> Tạo phòng mới
+            </button>
+          </div>
+        )}
+      </section>
 
         {notice && (
           <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
