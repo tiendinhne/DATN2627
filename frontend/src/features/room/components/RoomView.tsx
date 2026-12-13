@@ -290,6 +290,8 @@ export function RoomView({
     const meetingTitle = titleInput || `Họp tiến độ ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`;
 
     if (token && roomId && backendRoom) {
+      // Mở tab trống NGAY lúc bấm (trước await) — mở sau khi gọi API thì trình duyệt hay chặn popup
+      const meetingTab = window.open("", "_blank");
       try {
         const newMeeting = await startMeeting(token, roomId, meetingTitle);
         // Host đã xem trước trong hộp thoại → truyền lựa chọn qua URL để trang meeting vào thẳng, không hiện PreJoin lần 2
@@ -300,9 +302,17 @@ export function RoomView({
           micId: choices.audioDeviceId,
           camId: choices.videoDeviceId,
         });
-        router.push(`/meetings/${newMeeting.id}?${query.toString()}`);
+        const url = `/meetings/${newMeeting.id}?${query.toString()}`;
+        if (meetingTab) {
+          // Đặt tên tab theo meetingId → bấm "Tham gia" sau này quay về đúng tab này
+          meetingTab.name = `meeting-${newMeeting.id}`;
+          meetingTab.location.href = url;
+        } else {
+          router.push(url); // trình duyệt vẫn chặn tab mới → mở ngay tab này như cũ
+        }
         return;
       } catch (err) {
+        meetingTab?.close();
         notify(
           err instanceof Error ? err.message : "Không thể bắt đầu cuộc họp",
           "error",
@@ -316,12 +326,26 @@ export function RoomView({
     notify("Phòng chưa tải xong, thử lại sau giây lát", "error");
   };
 
+  // Mở buổi học ở tab mới, tên tab theo meetingId: bấm lại thì quay về tab đang mở,
+  // không mở tab thứ 2 (LiveKit sẽ đá 1 tab vì trùng user) và không tải lại tab đang họp
+  const openMeetingTab = (meetingId: string) => {
+    const url = `/meetings/${meetingId}?roomId=${encodeURIComponent(roomId)}`;
+    const tab = window.open("", `meeting-${meetingId}`);
+    if (!tab) {
+      router.push(url); // trình duyệt chặn tab mới → mở ngay tab này như cũ
+      return;
+    }
+    // Tab mới tạo còn trống → mới điều hướng; tab đã có buổi học thì chỉ đưa lên trước
+    if (tab.location.href === "about:blank") tab.location.href = url;
+    tab.focus();
+  };
+
   // Tham gia cuộc họp đã có
   const handleJoinExistingMeeting = (meetingId?: string) => {
     if (meetingId) {
-      router.push(`/meetings/${meetingId}?roomId=${encodeURIComponent(roomId)}`);
+      openMeetingTab(meetingId);
     } else if (activeBackendMeeting) {
-      router.push(`/meetings/${activeBackendMeeting.id}?roomId=${encodeURIComponent(roomId)}`);
+      openMeetingTab(activeBackendMeeting.id);
     } else {
       setDialog("start");
     }
@@ -452,6 +476,8 @@ export function RoomView({
         onToggleActions={() => setActionsOpen(!actionsOpen)}
         onInvite={() => setDialog("invite")}
         onStartMeeting={() => setDialog("start")}
+        hasActiveMeeting={activeBackendMeeting !== null}
+        onJoinMeeting={() => handleJoinExistingMeeting()}
         onEdit={() => setDialog("edit")}
         onSettings={() => setDialog("settings")}
         onDelete={() => setDialog("delete")}

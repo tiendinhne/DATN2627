@@ -1592,3 +1592,35 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Kiểm tra:** backend `vitest` **475/475 PASS**, `build` + `lint` exit 0, `tsc` (gồm spec) chỉ còn 2 lỗi có sẵn từ trước (`whiteboard.lua.spec.ts`, `test/app.e2e-spec.ts`); frontend `tsc` exit 0, `next lint` chỉ cảnh báo trong code của `dev`. Không chạy `next build` (cổng 3000 đang có dev server).
 - **Còn tồn (không do nhánh này):** `decisions.md` trên `dev` có ADR-040 / ADR-041 trùng số (Quên mật khẩu, Đang nhập trùng với `room:changed`, Chuông thông báo) → nên đổi thành ADR-043 / ADR-044.
 - **Commit:** chưa — merge đang ở trạng thái `--no-commit`, user tự commit.
+
+## 2026-12-13 — Mở buổi học sang tab mới
+
+- **Vì sao:** user muốn vào buổi học mà vẫn giữ trang đang xem; trước đây `router.push` chuyển hẳn sang trang meeting.
+- **Đã làm (chỉ frontend):**
+  - `RoomView` — "Tham gia": `window.open("", "meeting-<meetingId>")`; tab mới còn `about:blank` thì mới điều hướng, tab đã có buổi học thì chỉ `focus()` (không mở tab thứ 2 — LiveKit đá 1 tab vì trùng identity; không tải lại tab đang họp).
+  - `RoomView` — host "Bắt đầu ngay": mở tab trống **trước** `await startMeeting` (mở sau khi gọi API thì trình duyệt hay chặn popup), xong thì đặt `name = meeting-<id>` + điều hướng; API lỗi → đóng tab trống, báo lỗi ở tab phòng.
+  - Trình duyệt vẫn chặn tab mới (`window.open` trả `null`) → `router.push` trong tab hiện tại như cũ.
+  - `MeetingWorkspace.handleBack`: tab có `window.opener` (do trang phòng mở) → `window.close()`; dán link trực tiếp thì vẫn về trang phòng.
+  - Giữ nguyên trong cùng tab: xem lại bảng của buổi đã kết thúc (`/meetings/:id/board`).
+- **Đã kiểm khi thiết kế:** tab mới tự `/auth/refresh` bằng cookie (ADR-023); 2 tab refresh cùng lúc có ân hạn xoay vòng 10 s (`ROTATION_GRACE_MS`) nên không bị đăng xuất. Lựa chọn mic / camera của host vẫn đi qua URL.
+- **Kiểm tra:** `npx tsc --noEmit` exit 0, `next lint` 2 file sạch. Chưa thử trên trình duyệt.
+- **Sửa sau khi user thử (2026-12-14):** bấm "Rời cuộc họp" mà tab vẫn chạy buổi học. Gốc: `handleBack` gọi `window.close()` rồi dừng, coi như luôn đóng được; trình duyệt từ chối (chỉ tab script-closable mới đóng được — MDN) thì không có đường dự phòng, `LiveKitRoom` không bị tháo. Sửa: sau `window.close()` kiểm `window.closed` (chuẩn HTML: `true` ngay khi đóng được), còn `false` → điều hướng về trang phòng như cũ. Vì sao trình duyệt của user từ chối: chưa xác định (cần cảnh báo trong console). `tsc` exit 0, `next lint` sạch.
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-14 — Fix nút "Bắt đầu cuộc họp" khi phòng đang có buổi học
+
+- **Lỗi:** nút "Bắt đầu cuộc họp" ở `RoomHero` và đầu `MeetingsTab` luôn mở hộp thoại xem trước + gọi `POST /rooms/:id/meetings`, kể cả khi phòng đang có buổi học; thành viên thường cũng thấy nút. Host quay lại bấm nút này → 409, hoặc **tạo buổi mới** nếu buổi cũ là "buổi ma" (room LiveKit đã mất mà Mongo còn ACTIVE).
+- **Sửa (chỉ frontend):** đang có buổi học → nút thành "Tham gia cuộc họp", mở đúng buổi đó (`openMeetingTab`); chưa có → chỉ HOST thấy "Bắt đầu cuộc họp". `RoomHero` thêm prop `hasActiveMeeting`, `onJoinMeeting`.
+- **Đã test kịch bản trên backend Docker thật** (webhook LiveKit ký thật, script đồ bỏ ngoài repo): host rời → bấm bắt đầu lại → 409, chỉ 1 buổi ACTIVE; mọi người rời → `room_finished` → `AUTO_EMPTY`, `endedAt` = lúc người cuối rời, thời lượng từng người đúng. Backend đúng spec.
+- **Nguồn "phòng ma" ngày 12/12:** container LiveKit bị tạo lại (16:47:54Z) → mất room trong RAM, không có `room_finished` → Mongo kẹt ACTIVE tới khi host bấm bắt đầu → tự hồi phục chốt `endedAt = now` (dư thời lượng). Đây là giới hạn đã ghi ở spec meeting §14 mục 3, 7 — **giữ nguyên** theo quyết định của user.
+- **Kiểm tra:** frontend `npx tsc --noEmit` exit 0, `next lint` 3 file sạch. Không có test tự động (frontend chưa có framework test). Chưa thử trên trình duyệt.
+- **Dữ liệu test:** đã xoá khỏi Mongo dev (2 user, 1 phòng, 4 buổi học + participant, refresh token) và Redis (thông báo, `wb:closed` của 4 buổi test).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-14 — Sự cố môi trường dev: trình duyệt và backend dùng 2 LiveKit khác nhau
+
+- **Triệu chứng (user báo):** HOST bấm "Kết thúc" ở tab phòng, tab buổi học vẫn "Đã kết nối" video; chỉ bảng vẽ báo "Bạn chưa vào buổi học này".
+- **Gốc:** `backend/.env` (đổi 2026-12-09) trỏ `LIVEKIT_URL` / `LIVEKIT_PUBLIC_URL` sang LiveKit Cloud, trong khi `docker-compose.yml` ghi đè `LIVEKIT_URL=http://livekit:7880` cho container backend → backend tạo / xoá room / kick trên **LiveKit local**, còn trình duyệt nhận `livekitUrl` = **Cloud** và họp ở đó. Bằng chứng: log LiveKit local 40 phút không có người tham gia nào; room bị xoá (`API_DELETE`) vẫn trống. Hệ quả kèm theo: kick không đẩy được khỏi video; room local trống → `IDLE_TIMEOUT` sau 3 phút → webhook `room_finished` → backend tự kết thúc buổi học dù mọi người vẫn họp trên Cloud.
+- **Sửa (user chọn dùng LiveKit local):** `backend/.env` đổi `LIVEKIT_URL=http://localhost:7880`, `LIVEKIT_PUBLIC_URL=ws://localhost:7880` (giữ key / secret — LiveKit local nhận qua `LIVEKIT_KEYS`); `docker compose up -d backend` để nạp lại.
+- **Kiểm tra (script đồ bỏ ở scratchpad):** 4/4 PASS — join trả `livekitUrl = ws://localhost:7880`; LiveKit local chấp nhận token (`/rtc/validate` 200); kết thúc buổi học → LiveKit local `closing room … API_DELETE`.
+- **Ghi chú:** sau khi backend đổi `package.json` (vd `nodemailer` từ `dev`) phải `docker compose up -d --build backend` — image cài sẵn `node_modules`, chỉ mount `src`.
