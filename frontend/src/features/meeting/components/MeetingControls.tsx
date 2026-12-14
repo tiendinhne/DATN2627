@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import {
+  Hand,
   MessageSquare,
   Mic,
   MicOff,
@@ -12,6 +14,8 @@ import {
   VideoOff,
 } from "lucide-react";
 import { useLocalParticipant } from "@livekit/components-react";
+import { MEETING_REACTIONS } from "@shared/reactions";
+import type { MeetingLive } from "@/features/whiteboard";
 
 interface MeetingControlsProps {
   muted: boolean;
@@ -79,16 +83,22 @@ export function MeetingControls({
 }
 
 export function LiveMeetingControls({
+  live,
   onOpenChat,
   onOpenPeople,
   onHangup,
 }: {
+  // Giơ tay + cảm xúc; null khi bảng vẽ chưa nối socket → nút bị khoá
+  live: MeetingLive | null;
   onOpenChat: () => void;
   onOpenPeople: () => void;
   onHangup: () => void;
 }) {
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } =
     useLocalParticipant();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // Identity LiveKit = userId → biết mình đang giơ tay hay không (server là nguồn sự thật)
+  const handRaised = Boolean(live?.raisedHands.includes(localParticipant.identity));
 
   const toggleMic = async () => {
     try {
@@ -144,6 +154,39 @@ export function LiveMeetingControls({
           <MonitorUp size={20} />
           <span>Chia sẻ</span>
         </button>
+        <button
+          className={handRaised ? "active" : ""}
+          disabled={!live}
+          onClick={() => live?.setHand(!handRaised)}
+          type="button"
+          title={handRaised ? "Hạ tay" : "Giơ tay"}
+          aria-pressed={handRaised}
+        >
+          <Hand size={20} />
+          <span>{handRaised ? "Hạ tay" : "Giơ tay"}</span>
+        </button>
+        <div className="reaction-picker-wrap">
+          <button
+            className={pickerOpen ? "active" : ""}
+            disabled={!live}
+            onClick={() => setPickerOpen((open) => !open)}
+            type="button"
+            title="Thả cảm xúc"
+            aria-expanded={pickerOpen}
+          >
+            <span className="reaction-icon">😊</span>
+            <span>Cảm xúc</span>
+          </button>
+          {pickerOpen && live && (
+            <div className="reaction-picker">
+              {MEETING_REACTIONS.map((emoji) => (
+                <button key={emoji} onClick={() => live.sendReaction(emoji)} type="button" aria-label={`Thả ${emoji}`}>
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       <div className="control-group">
         <button onClick={onOpenChat} type="button">

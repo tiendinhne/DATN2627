@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -15,7 +15,10 @@ import { useRouter } from "next/navigation";
 import {
   isTrackReference,
   LiveKitRoom,
+  PreJoin,
   RoomAudioRenderer,
+  usePersistentUserChoices,
+  type LocalUserChoices,
   useTracks,
   VideoTrack,
 } from "@livekit/components-react";
@@ -33,7 +36,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { MeetingChat } from "@/features/chat";
 import { getAvatarColor, getInitials } from "@/features/meeting/services/meeting.service";
 import { AIPanel, WhiteboardCanvas } from "@/features/whiteboard";
-import type { WhiteboardAi } from "@/features/whiteboard";
+import type { MeetingLive, WhiteboardAi } from "@/features/whiteboard";
 import { endMeeting, joinMeeting } from "@/services/meeting.service";
 import { getRoom } from "@/services/room.service";
 import type { JoinMeetingResponse } from "@/types/backend";
@@ -68,6 +71,8 @@ interface MeetingWorkspaceProps {
   dark?: boolean;
   meetingId: string;
   initialRoomId?: string;
+  // Lựa chọn mic/camera host đã chọn ở hộp thoại "Bắt đầu cuộc họp" → bỏ qua PreJoin
+  startChoices?: Omit<LocalUserChoices, "username">;
   onBack?: () => void;
 }
 
@@ -108,6 +113,8 @@ function LiveMeetingContent({
   const [sideTab, setSideTab] = useState<"chat" | "people" | "ai">("chat");
   // Trạng thái AI của bảng (WhiteboardCanvas báo lên) → AIPanel ở panel bên
   const [wbAi, setWbAi] = useState<WhiteboardAi | null>(null);
+  // Giơ tay + cảm xúc (spec reaction §4) — WhiteboardCanvas báo lên, giống AI
+  const [live, setLive] = useState<MeetingLive | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [endConfirm, setEndConfirm] = useState(false);
   const tracks = useTracks(
@@ -175,6 +182,7 @@ function LiveMeetingContent({
         <LiveVideoRail
           tracks={tracks}
           pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
+          raisedHands={live?.raisedHands}
           onPinTrack={(key, label) => {
             onPinContent(
               pinnedContent?.type === "track" && pinnedContent.key === key
@@ -265,7 +273,19 @@ function LiveMeetingContent({
             token={accessToken}
             meetingId={meetingData.meeting.id}
             onAiChange={setWbAi}
+            onLiveChange={setLive}
           />
+          {/* Cảm xúc bay lên ở góc dưới khu vực chính, tự biến mất sau ~3 s */}
+          {live && live.reactions.length > 0 && (
+            <div className="reaction-float" aria-live="polite">
+              {live.reactions.map((reaction) => (
+                <span key={reaction.id}>
+                  {reaction.emoji}
+                  <small>{reaction.displayName}</small>
+                </span>
+              ))}
+            </div>
+          )}
         </main>
 
         {panelOpen && (
@@ -321,6 +341,7 @@ function LiveMeetingContent({
       </div>
 
       <LiveMeetingControls
+        live={live}
         onOpenChat={() => {
           setPanelOpen(true);
           setSideTab("chat");
@@ -350,6 +371,7 @@ export function MeetingWorkspace({
   dark: propDark,
   meetingId,
   initialRoomId,
+  startChoices,
   onBack,
 }: MeetingWorkspaceProps) {
   const router = useRouter();
@@ -366,6 +388,32 @@ export function MeetingWorkspace({
   const [roomName, setRoomName] = useState("Phòng học nhóm");
   const [attempt, setAttempt] = useState(0);
   const [pinnedContent, setPinnedContent] = useState<MeetingPin>(null);
+  // Lựa chọn ở màn trước khi vào (bật/tắt + thiết bị mic/camera). null = chưa bấm "Vào buổi học".
+  // "Vào lại" sau khi mất kết nối giữ nguyên lựa chọn, không hỏi lại.
+  // Host vừa bắt đầu buổi học thì đã chọn ở hộp thoại → vào thẳng
+  const [userChoices, setUserChoices] = useState<LocalUserChoices | null>(
+    startChoices ? { ...startChoices, username: "" } : null
+  );
+  // Đã đọc lựa chọn → xoá mic/cam khỏi URL, F5 lại thì hiện PreJoin như thành viên khác
+  useEffect(() => {
+    if (!startChoices) return;
+    const query = initialRoomId ? `?roomId=${encodeURIComponent(initialRoomId)}` : "";
+    window.history.replaceState(null, "", `/meetings/${meetingId}${query}`);
+    // Chỉ chạy một lần khi vào trang
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Mặc định bật/tắt mic, camera lấy từ trang Cài đặt — chỉ đọc, không ghi (preview không đổi Cài đặt)
+  const { userChoices: settingsChoices } = usePersistentUserChoices({ preventSave: true });
+
+  // Thiết bị đã chọn ở PreJoin → mặc định khi LiveKit bật mic/camera (giữ độ phân giải 360p)
+  const roomOptions = useMemo<RoomOptions>(
+    () => ({
+      ...ROOM_OPTIONS,
+      videoCaptureDefaults: { ...ROOM_OPTIONS.videoCaptureDefaults, deviceId: userChoices?.videoDeviceId },
+      audioCaptureDefaults: { deviceId: userChoices?.audioDeviceId },
+    }),
+    [userChoices]
+  );
 
   const connectedRef = useRef(false);
   const tokenRef = useRef(token);
@@ -546,17 +594,48 @@ export function MeetingWorkspace({
     );
   }
 
+  // Màn trước khi vào: xem trước camera, chọn thiết bị, bật/tắt mic/camera.
+  // Mỗi lần bắt đầu từ mặc định ở Cài đặt; persistUserChoices={false} → không đọc/ghi lựa chọn của lần trước.
+  // Tên lấy từ tài khoản nên ẩn ô username (CSS).
+  if (hasValidMeetingId && join && join.token && join.livekitUrl && !userChoices) {
+    return (
+      <div
+        className={`meeting-workspace meeting-prejoin flex flex-col items-center justify-center p-6 ${isDark ? "dark" : ""}`}
+        data-lk-theme="default"
+      >
+        <h2 className="mb-1 text-xl font-bold text-white">{join.meeting.title}</h2>
+        <p className="mb-2 text-sm text-slate-400">Kiểm tra micro và camera trước khi vào buổi học</p>
+        <PreJoin
+          defaults={{
+            username: user?.displayName ?? "",
+            audioEnabled: settingsChoices.audioEnabled,
+            videoEnabled: settingsChoices.videoEnabled,
+          }}
+          persistUserChoices={false}
+          onValidate={() => true}
+          onSubmit={setUserChoices}
+          joinLabel="Vào buổi học"
+          micLabel="Micro"
+          camLabel="Camera"
+        />
+        <button className="button secondary mt-2" onClick={handleBack} type="button">
+          ← Về phòng
+        </button>
+      </div>
+    );
+  }
+
   // LiveKit real connection
-  if (hasValidMeetingId && join && join.token && join.livekitUrl) {
+  if (hasValidMeetingId && join && join.token && join.livekitUrl && userChoices) {
     return (
       <LiveKitRoom
         data-lk-theme="default"
         serverUrl={join.livekitUrl}
         token={join.token}
         connect
-        audio
-        video
-        options={ROOM_OPTIONS}
+        audio={userChoices.audioEnabled}
+        video={userChoices.videoEnabled}
+        options={roomOptions}
         onConnected={onConnected}
         onDisconnected={onDisconnected}
         onError={onError}

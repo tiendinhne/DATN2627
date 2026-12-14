@@ -18,6 +18,7 @@
 | 8 | `whiteboards` | Snapshot bảng vẽ (1–1 meeting) | trung bình, doc lớn |
 | 9 | `files` | Metadata file trên object storage | nhỏ |
 | 10 | `ai_requests` | Log gọi AI để đo (đề cương §5.9) | nhỏ–trung bình |
+| 11 | `room_requests` | Yêu cầu vào phòng / lời mời đang chờ (ADR-042) | nhỏ, tự hết hạn |
 
 ## B.2 Quan hệ
 
@@ -67,6 +68,7 @@ export enum MessageType   { TEXT = 'TEXT', FILE = 'FILE', SYSTEM = 'SYSTEM' }
 export enum FilePurpose   { CHAT_ATTACHMENT = 'CHAT_ATTACHMENT', AVATAR = 'AVATAR', WHITEBOARD_IMAGE = 'WHITEBOARD_IMAGE' }
 export enum AiRequestKind   { DIAGRAM = 'DIAGRAM', MINDMAP = 'MINDMAP', FLOWCHART = 'FLOWCHART' }   // đề cương §4.2
 export enum AiRequestStatus { SUCCESS = 'SUCCESS', PROVIDER_ERROR = 'PROVIDER_ERROR', INVALID_OUTPUT = 'INVALID_OUTPUT', TIMEOUT = 'TIMEOUT', RATE_LIMITED = 'RATE_LIMITED' }
+export enum RoomRequestType { REQUEST = 'REQUEST', INVITE = 'INVITE' }   // room_requests (ADR-042)
 ```
 hiện tại enums.ts đang ở backend, chưa di chuyển sang thư mục dùng chung
 ---
@@ -497,6 +499,28 @@ export class AiRequest {
 
 ---
 
+## C.11 `room_requests`
+
+Việc đang chờ của một người với một phòng: người đó nhập mã / mở link xin vào (`REQUEST`), hoặc HOST mời (`INVITE`). ADR-042, spec `docs/task/membership/membership_request_spec.md`.
+
+| Field | Kiểu | Ghi chú |
+|---|---|---|
+| `roomId` | ObjectId → `rooms` | bắt buộc |
+| `userId` | ObjectId → `users` | người xin vào / người được mời |
+| `type` | `RoomRequestType` | `REQUEST` \| `INVITE` |
+| `invitedBy` | ObjectId → `users` \| null | chỉ có với `INVITE` (HOST đã mời) |
+| `createdAt` | Date | mốc hết hạn; nhập mã lại khi đang chờ **không** đặt lại |
+
+**Index:** `{ roomId: 1, userId: 1 }` **unique** (mỗi người tối đa 1 việc chờ / phòng — cũng chặn race "nhập mã đúng lúc HOST mời") · `{ roomId: 1, type: 1 }` (danh sách chờ của HOST, đếm giới hạn 50) · `{ userId: 1, type: 1 }` (lời mời của tôi) · `{ createdAt: 1 }` **TTL 259200 s** (3 ngày).
+
+**Ghi chú:**
+- Xử lý xong (duyệt / từ chối / hủy / chấp nhận) = **xoá** bản ghi, không giữ lịch sử.
+- TTL monitor của Mongo chạy khoảng 60 s một lần → mọi truy vấn lọc thêm `createdAt > now − 3 ngày`, bản ghi hết hạn chưa bị xoá coi như không tồn tại; tạo lại khi gặp bản hết hạn thì ghi đè.
+- Duyệt / chấp nhận chạy trong Mongo transaction cùng `room_members` + `rooms.memberCount` (giới hạn 50 thành viên / phòng).
+- Đổi thời hạn TTL sau này phải dùng `collMod`.
+
+---
+
 # PHẦN D — BẢNG INDEX TỔNG HỢP
 
 | Collection | Index | Loại | Mục đích |
@@ -523,8 +547,12 @@ export class AiRequest {
 | ai_requests | `{ meetingId: 1, createdAt: -1 }` | — | AI request theo meeting |
 | ai_requests | `{ status: 1, createdAt: -1 }` | — | phân bố lỗi |
 | ai_requests | `{ userId: 1, requestId: 1 }` | **unique** | chống ghi trùng |
+| room_requests | `{ roomId: 1, userId: 1 }` | **unique** | 1 việc chờ / người / phòng (ADR-042) |
+| room_requests | `{ roomId: 1, type: 1 }` | — | danh sách chờ của HOST |
+| room_requests | `{ userId: 1, type: 1 }` | — | lời mời của tôi |
+| room_requests | `{ createdAt: 1 }` | **TTL** 3 ngày | tự xoá yêu cầu / lời mời hết hạn |
 
-> 5 unique index in đậm là **ràng buộc nghiệp vụ ở tầng DB**, không chỉ để tăng tốc. Chúng thay thế hàng chục dòng application logic và vẫn đúng khi chạy nhiều instance.
+> 6 unique index in đậm là **ràng buộc nghiệp vụ ở tầng DB**, không chỉ để tăng tốc. Chúng thay thế hàng chục dòng application logic và vẫn đúng khi chạy nhiều instance.
 
 ---
 

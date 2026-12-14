@@ -136,10 +136,10 @@ describe('RealtimePublisher whiteboard', () => {
   it('sendSnapshot gửi riêng socket vừa join, envelope chuẩn', () => {
     const publisher = new RealtimePublisher();
     const socket = { emit: vi.fn() };
-    publisher.sendSnapshot(socket as any, { ...input, seq: 7, elements: [{ id: 'a' }] });
+    publisher.sendSnapshot(socket as any, { ...input, seq: 7, elements: [{ id: 'a' }], raisedHands: ['u1'] });
     expect(socket.emit).toHaveBeenCalledWith(
       'meeting:snapshot',
-      expect.objectContaining({ v: 1, seq: 7, ...input, data: { elements: [{ id: 'a' }] } }),
+      expect.objectContaining({ v: 1, seq: 7, ...input, data: { elements: [{ id: 'a' }], raisedHands: ['u1'] } }),
     );
   });
 
