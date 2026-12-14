@@ -6,6 +6,20 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 - **Bug 3 — user mới mở link mời `/join/:code` đăng ký xong không vào phòng.** Nguyên nhân: nút chuyển login → register bỏ `returnUrl`, `RegisterForm` đăng ký xong luôn về `/dashboard`. Sửa: `LoginForm`, `RegisterForm`, `AuthLayout` (nút “Quay lại đăng nhập”) giữ `returnUrl` khi chuyển trang; `RegisterForm` đăng ký xong đi tới `safeReturnUrl(returnUrl)` (dùng lại hàm có sẵn).
 - **Bug 4 — mỗi lần refresh access token (~14 phút) socket chat và bảng vẽ đóng / mở lại** (chat mất tin cũ đã tải, bảng vẽ gửi `meeting:leave` → hạ tay, huỷ AI đang chờ). Nguyên nhân: `token` nằm trong deps của effect tạo socket trong `useRoomChat` và `useWhiteboardSync`. Sửa: giữ token trong `tokenRef`, deps dùng `hasToken`; socket dùng `auth` dạng hàm (socket.io-client 4.8.4 gọi lại mỗi lần (re)connect) để luôn gửi token mới nhất; `loadHistory` lấy token từ ref. Socket bị server từ chối vì token cũ hết hạn thì không tự thử lại → effect theo `token` gọi `socket.connect()` khi có token mới. Logout (token → null) vẫn đóng socket. Không đụng LiveKit.
 - **Kiểm tra:** backend `npx vitest run src/modules/auth src/modules/realtime src/modules/chat` 124 test pass (có 2 test mới thứ tự `chat:send` + 4 test `RegisterDto`; test thứ tự fail `['m2','m1']` trước khi sửa); `npm run build` pass. Rebuild container backend, chạy script gọi API thật qua nginx: register `displayName` khoảng trắng → 400; gửi m1..m8 liên tiếp 3 lần → nhận và DB đều đúng m1..m8 (seq 1..8). Frontend `npx tsc --noEmit` pass, `npm run lint` không lỗi (chỉ cảnh báo có sẵn); `git diff --check` pass. Bug 3, 4 chưa thử bằng trình duyệt.
+- **Commit:** `ace0a4f`. Merge `origin/dev` (2026-12-14): xung đột `useRoomChat.ts` — giữ `readOnly` của dev, deps dùng `hasToken`, nhánh `readOnly` lấy token từ `tokenRef`.
+
+## 2026-12-14 — Menu cuộc họp: xem bảng vẽ và tin nhắn
+- **Đã làm:** nút `…` ở cuộc họp gần đây mở menu xem bảng vẽ (khi có bản vẽ) hoặc xem tin nhắn; tin nhắn được lọc theo meeting và chỉ đọc, tải bằng REST không mở thêm Socket.IO connection. Cuộc họp không có bảng vẽ vẫn cho xem tin nhắn.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện tra cứu nội dung cuộc họp, tái sử dụng API chat hiện có; không thêm endpoint.
+- **Kiểm tra:** VS Code Problems không có lỗi ở các file đã sửa; `git diff --check` pass. Build/typecheck không chạy theo lựa chọn của người dùng.
+- **Commit:** chưa commit.
+
+## 2026-12-14 — Chế độ Lưới/Tự động trong meeting
+- **Đã làm:** menu Công cụ có Lưới và Tự động. Tự động giữ bố cục hiện tại; Lưới ẩn rail/topbar và chia `board-area` thành tối đa 4 cột (4×3 trên màn rộng, giảm cột theo chiều hẹp), gồm camera, màn hình chia sẻ và bảng vẽ. Nội dung ghim được giữ lại để khôi phục khi quay về Tự động; hàng dư cuộn dọc.
+- **Sửa lỗi hiển thị:** cho wrapper nội dung ghim thành flex column để video spotlight lấp đầy `board-area`.
+- **Responsive meeting:** ở ≤1020px, panel đóng mặc định; Chat/Thành viên/AI và bật/tắt chia sẻ màn hình nằm trong nút Thêm (…); desktop giữ nút riêng.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — yêu cầu UX bổ sung, không thay đổi API, schema hoặc realtime contract.
+- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có cảnh báo lint sẵn có ở file khác.
 - **Commit:** chưa commit.
 
 ## 2026-12-11 — Hiển thị thời gian hoạt động gần đây

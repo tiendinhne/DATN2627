@@ -6,6 +6,7 @@ import {
   FileText,
   MessageSquare,
   MoreHorizontal,
+  PanelsTopLeft,
   Radio,
   Video,
 } from "lucide-react";
@@ -30,6 +31,7 @@ interface RoomOverviewTabProps {
   latestMessageAt?: string | null;
   onJoinMeeting: (meetingId?: string) => void;
   onReviewMeeting: (meetingId: string) => void;
+  onReviewMeetingChat: (meetingId: string, meetingTitle: string) => void;
   onEndMeeting: () => void;
   onShowAllMeetings: () => void;
 }
@@ -42,10 +44,12 @@ export function RoomOverviewTab({
   latestMessageAt,
   onJoinMeeting,
   onReviewMeeting,
+  onReviewMeetingChat,
   onEndMeeting,
   onShowAllMeetings,
 }: RoomOverviewTabProps) {
   const [copied, setCopied] = useState(false);
+  const [openMeetingMenuId, setOpenMeetingMenuId] = useState<string | null>(null);
 
   const joinCode = roomInfo?.joinCode || "—";
   // Backend trả meetings mới nhất trước; tổng quan chỉ hiện tối đa 4 meeting.
@@ -162,39 +166,87 @@ export function RoomOverviewTab({
             </button>
           </div>
            {displayMeetings.length === 0 ? (
-            <div className="p-4 text-center text-sm text-slate-400">
-              Chưa có cuộc họp nào gần đây.
-            </div>
+         <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+            <CalendarDays size={20} />
+          </div>
+          <p className="text-sm text-slate-400">
+            Chưa có cuộc họp nào gần đây.
+          </p>
+          </div>
           ) : (
             displayMeetings.map((meeting) => (
-            <button
-              className="history-row"
-              key={meeting.id}
-              onClick={() =>
-                meeting.status === "Completed"
-                  ? onReviewMeeting(meeting.id)
-                  : onJoinMeeting(meeting.id)
-              }
-              type="button"
-            >
-              <span className="history-icon">
-                <Video size={18} />
-              </span>
-              <span className="flex-1 text-left">
-                <strong>{meeting.title}</strong>
-                <small>
-                  {meeting.date} · {meeting.duration}
-                </small>
-              </span>
-              <span
-                className={`board-badge${meeting.hasWhiteboard ? "" : " empty"}`}
-              >
-                {meeting.hasWhiteboard && <FileText size={14} />}
-                {meeting.hasWhiteboard ? "Có bảng vẽ" : "Không có bảng vẽ"}
-              </span>
-              <MoreHorizontal size={19} />
-            </button>
-           ))
+              <div className="history-row" key={meeting.id}>
+                <button
+                  className="history-row-main"
+                  onClick={() =>
+                    meeting.status === "Completed"
+                      ? onReviewMeeting(meeting.id)
+                      : onJoinMeeting(meeting.id)
+                  }
+                  disabled={meeting.status === "Completed" && !meeting.hasWhiteboard}
+                  type="button"
+                >
+                  <span className="history-icon">
+                    <Video size={18} />
+                  </span>
+                  <span className="flex-1 text-left">
+                    <strong>{meeting.title}</strong>
+                    <small>
+                      {meeting.date} · {meeting.duration}
+                    </small>
+                  </span>
+                  <span
+                    className={`board-badge${meeting.hasWhiteboard ? "" : " empty"}`}
+                  >
+                    {meeting.hasWhiteboard && <FileText size={14} />}
+                    {meeting.hasWhiteboard ? "Có bảng vẽ" : "Không có bảng vẽ"}
+                  </span>
+                </button>
+                <div className="actions-menu-wrap">
+                  <button
+                    className="icon-button"
+                    aria-label={`Thao tác cuộc họp ${meeting.title}`}
+                    aria-expanded={openMeetingMenuId === meeting.id}
+                    onClick={() =>
+                      setOpenMeetingMenuId((current) =>
+                        current === meeting.id ? null : meeting.id,
+                      )
+                    }
+                    type="button"
+                  >
+                    <MoreHorizontal size={19} />
+                  </button>
+                  {openMeetingMenuId === meeting.id && (
+                    <div className="room-actions-menu meeting-history-menu">
+                      <p>CUỘC HỌP</p>
+                      {meeting.status === "Completed" && meeting.hasWhiteboard && (
+                        <button
+                          onClick={() => {
+                            setOpenMeetingMenuId(null);
+                            onReviewMeeting(meeting.id);
+                          }}
+                          type="button"
+                        >
+                          <PanelsTopLeft size={16} />
+                          <span>Xem bảng vẽ</span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setOpenMeetingMenuId(null);
+                          onReviewMeetingChat(meeting.id, meeting.title);
+                        }}
+                        type="button"
+                      >
+                        <MessageSquare size={16} />
+                        <span>Xem tin nhắn</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))
           )}
         </section>
       </div>

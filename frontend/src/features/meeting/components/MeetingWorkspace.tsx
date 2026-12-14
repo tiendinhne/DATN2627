@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bot,
-  ChevronRight,
   MessageSquare,
   Pin,
   Sparkles,
   Users,
   Video,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -115,8 +115,17 @@ function LiveMeetingContent({
   const [wbAi, setWbAi] = useState<WhiteboardAi | null>(null);
   // Giơ tay + cảm xúc (spec reaction §4) — WhiteboardCanvas báo lên, giống AI
   const [live, setLive] = useState<MeetingLive | null>(null);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [endConfirm, setEndConfirm] = useState(false);
+  const [viewMode, setViewMode] = useState<"auto" | "grid">("auto");
+  useEffect(() => {
+    const compactLayout = window.matchMedia("(max-width: 1020px)");
+    const updatePanelForLayout = () => setPanelOpen(!compactLayout.matches);
+    updatePanelForLayout();
+    compactLayout.addEventListener("change", updatePanelForLayout);
+    return () => compactLayout.removeEventListener("change", updatePanelForLayout);
+  }, []);
+
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
@@ -178,21 +187,24 @@ function LiveMeetingContent({
         </div>
       )}
 
-      <div className="meeting-body">
-        <LiveVideoRail
-          tracks={tracks}
-          pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
-          raisedHands={live?.raisedHands}
-          onPinTrack={(key, label) => {
-            onPinContent(
-              pinnedContent?.type === "track" && pinnedContent.key === key
-                ? null
-                : { type: "track", key, label }
-            );
-          }}
-        />
+      <div className="meeting-body" data-view={viewMode}>
+        {viewMode === "auto" && (
+          <LiveVideoRail
+            tracks={tracks}
+            viewMode="auto"
+            pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
+            raisedHands={live?.raisedHands}
+            onPinTrack={(key, label) => {
+              onPinContent(
+                pinnedContent?.type === "track" && pinnedContent.key === key
+                  ? null
+                  : { type: "track", key, label }
+              );
+            }}
+          />
+        )}
 
-        <main className="board-area">
+        <main className="board-area" data-view={viewMode}>
           <div className="board-topbar">
             <div className="board-title">
               <strong>
@@ -201,12 +213,6 @@ function LiveMeetingContent({
               <span>
                 {pinnedContent?.type === "track" ? "Đã ghim chỉ với bạn" : "Đã lưu phiên học"}
               </span>
-            </div>
-            <div className="collaborators">
-              <span style={{ background: "#5667e9" }}>AN</span>
-              <span style={{ background: "#dd7a55" }}>MA</span>
-              <span style={{ background: "#349a79" }}>QH</span>
-              <small>+2</small>
             </div>
             <button
               className={`ai-button ${pinnedContent?.type === "whiteboard" ? "active" : ""}`}
@@ -221,7 +227,7 @@ function LiveMeetingContent({
               <Pin size={15} /> {pinnedContent?.type === "whiteboard" ? "Đã ghim" : "Ghim bảng vẽ"}
             </button>
             <button
-              className="ai-button"
+              className="ai-button meeting-ai-button"
               onClick={() => {
                 setPanelOpen(true);
                 setSideTab("ai");
@@ -232,55 +238,84 @@ function LiveMeetingContent({
             </button>
           </div>
 
-          {pinnedContent?.type === "track" && pinnedTrack ? (
-            <div className="pinned-stage">
-              {isPinnedVideoActive ? (
-                <VideoTrack
-                  trackRef={pinnedTrack}
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit:
-                      pinnedTrack.source === Track.Source.ScreenShare ? "contain" : "cover",
+          <div
+            className="meeting-stage"
+            data-view={viewMode}
+            role={viewMode === "grid" ? "region" : undefined}
+            aria-label={viewMode === "grid" ? "Lưới video và bảng vẽ" : undefined}
+          >
+            <div className="meeting-grid-videos" hidden={viewMode !== "grid"}>
+              {viewMode === "grid" && (
+                <LiveVideoRail
+                  tracks={tracks}
+                  viewMode="grid"
+                  pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
+                  raisedHands={live?.raisedHands}
+                  onPinTrack={(key, label) => {
+                    onPinContent(
+                      pinnedContent?.type === "track" && pinnedContent.key === key
+                        ? null
+                        : { type: "track", key, label }
+                    );
                   }}
                 />
-              ) : (
-                <div
-                  className="participant-avatar pinned-avatar"
-                  style={{
-                    background: getAvatarColor(
-                      pinnedTrack.participant.name || pinnedTrack.participant.identity
-                    ),
-                  }}
-                >
-                  {getInitials(
-                    pinnedTrack.participant.name || pinnedTrack.participant.identity
-                  )}
-                </div>
               )}
-              <span className="pinned-stage-label">
-                <Pin size={13} /> {pinnedContent.label} · chỉ hiển thị với bạn
-              </span>
             </div>
-          ) : pinnedContent?.type === "track" ? (
-            <div className="pinned-stage">
-              <span className="pinned-stage-label">
-                Màn hình hoặc camera này không còn được chia sẻ.
-                <button className="pinned-unpin" onClick={() => onPinContent(null)} type="button">
-                  Bỏ ghim
-                </button>
-              </span>
+            <div
+              className="meeting-pinned-slot"
+              hidden={viewMode === "grid" || pinnedContent?.type !== "track"}
+            >
+              {pinnedContent?.type === "track" && pinnedTrack ? (
+                <div className="pinned-stage">
+                  {isPinnedVideoActive ? (
+                    <VideoTrack
+                      trackRef={pinnedTrack}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit:
+                          pinnedTrack.source === Track.Source.ScreenShare ? "contain" : "cover",
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className="participant-avatar pinned-avatar"
+                      style={{
+                        background: getAvatarColor(
+                          pinnedTrack.participant.name || pinnedTrack.participant.identity
+                        ),
+                      }}
+                    >
+                      {getInitials(
+                        pinnedTrack.participant.name || pinnedTrack.participant.identity
+                      )}
+                    </div>
+                  )}
+                  <span className="pinned-stage-label">
+                    <Pin size={13} /> {pinnedContent.label} · chỉ hiển thị với bạn
+                  </span>
+                </div>
+              ) : pinnedContent?.type === "track" ? (
+                <div className="pinned-stage">
+                  <span className="pinned-stage-label">
+                    Màn hình hoặc camera này không còn được chia sẻ.
+                    <button className="pinned-unpin" onClick={() => onPinContent(null)} type="button">
+                      Bỏ ghim
+                    </button>
+                  </span>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-          {/* Luôn render, chỉ ẩn khi ghim camera / màn hình — để không mất nét vẽ */}
-          <WhiteboardCanvas
-            dark={isDark}
-            hidden={pinnedContent?.type === "track"}
-            token={accessToken}
-            meetingId={meetingData.meeting.id}
-            onAiChange={setWbAi}
-            onLiveChange={setLive}
-          />
+            {/* Giữ bảng vẽ luôn mounted; ở chế độ lưới đây là một ô ngang hàng. */}
+            <WhiteboardCanvas
+              dark={isDark}
+              hidden={viewMode === "auto" && pinnedContent?.type === "track"}
+              token={accessToken}
+              meetingId={meetingData.meeting.id}
+              onAiChange={setWbAi}
+              onLiveChange={setLive}
+            />
+          </div>
           {/* Cảm xúc bay lên ở góc dưới khu vực chính, tự biến mất sau ~3 s */}
           {live && live.reactions.length > 0 && (
             <div className="reaction-float" aria-live="polite">
@@ -300,9 +335,10 @@ function LiveMeetingContent({
               <button
                 className={sideTab === "chat" ? "active" : ""}
                 onClick={() => setSideTab("chat")}
+                aria-label="Trò chuyện"
                 type="button"
               >
-                <MessageSquare size={16} /> Trò chuyện
+                <MessageSquare size={16} />
               </button>
               <button
                 className={sideTab === "people" ? "active" : ""}
@@ -324,9 +360,10 @@ function LiveMeetingContent({
                 className="collapse"
                 onClick={() => setPanelOpen(false)}
                 type="button"
-                aria-label="Thu gọn"
+                aria-label="Ẩn panel"
+                title="Ẩn panel"
               >
-                <ChevronRight size={17} />
+                <X size={17} />
               </button>
             </div>
 
@@ -348,6 +385,8 @@ function LiveMeetingContent({
 
       <LiveMeetingControls
         live={live}
+        viewMode={viewMode}
+        onChangeViewMode={setViewMode}
         onOpenChat={() => {
           setPanelOpen(true);
           setSideTab("chat");
@@ -355,6 +394,10 @@ function LiveMeetingContent({
         onOpenPeople={() => {
           setPanelOpen(true);
           setSideTab("people");
+        }}
+        onOpenAi={() => {
+          setPanelOpen(true);
+          setSideTab("ai");
         }}
         onHangup={onBack}
       />

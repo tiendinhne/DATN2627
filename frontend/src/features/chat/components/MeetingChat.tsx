@@ -15,6 +15,7 @@ interface MeetingChatProps {
   meetingId?: string;
   token: string | null;
   currentUserId?: string;
+  readOnly?: boolean;
 }
 
 export function MeetingChat({
@@ -22,6 +23,7 @@ export function MeetingChat({
   meetingId,
   token,
   currentUserId,
+  readOnly = false,
 }: MeetingChatProps) {
   const [input, setInput] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -31,6 +33,7 @@ export function MeetingChat({
   const {
     messages,
     error,
+    isLoadingHistory,
     connectionState,
     isUploading,
     sendMessage,
@@ -40,6 +43,7 @@ export function MeetingChat({
     meetingId,
     token,
     currentUserId,
+    readOnly,
   });
   const galleryImages = messages.flatMap((message) =>
     message.file?.mimeType.startsWith("image/") ? [message.file] : [],
@@ -69,16 +73,24 @@ export function MeetingChat({
       <div className="chat-context">
         <MessageSquare size={16} />
         <p>
-          Tin nhắn này cũng sẽ xuất hiện trong <strong>Room Chat</strong>.
+          {readOnly
+            ? "Lịch sử tin nhắn trong cuộc họp, chỉ xem."
+            : (
+                <>
+                  Tin nhắn này cũng sẽ xuất hiện trong <strong>Room Chat</strong>.
+                </>
+              )}
         </p>
       </div>
-      <p className="px-3 text-xs text-slate-400" role="status">
-        {connectionState === "connected"
-          ? "Đã kết nối"
-          : connectionState === "connecting"
-            ? "Đang kết nối..."
-            : "Chưa kết nối chat"}
-      </p>
+      {!readOnly && (
+        <p className="px-3 text-xs text-slate-400" role="status">
+          {connectionState === "connected"
+            ? ""
+            : connectionState === "connecting"
+              ? "Đang kết nối..."
+              : "Chưa kết nối chat"}
+        </p>
+      )}
       {(error || fileError) && (
         <p className="px-3 text-xs text-red-400" role="alert">
           {fileError || error}
@@ -87,7 +99,9 @@ export function MeetingChat({
       <div className="chat-messages" ref={messageListRef}>
         {messages.length === 0 ? (
           <p className="py-6 text-center text-xs text-slate-400">
-            Chưa có tin nhắn trong cuộc họp.
+            {isLoadingHistory
+              ? "Đang tải tin nhắn..."
+              : "Chưa có tin nhắn trong cuộc họp."}
           </p>
         ) : (
           messages.map((message, index) => {
@@ -158,69 +172,71 @@ export function MeetingChat({
           })
         )}
       </div>
-      <form className="chat-input" onSubmit={handleSend}>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={CHAT_FILE_ACCEPT}
-          hidden
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (!file) return;
-            try {
-              validateChatFile(file);
-              setSelectedFile(file);
-              setFileError("");
-            } catch (validationError) {
-              setFileError(
-                validationError instanceof Error
-                  ? validationError.message
-                  : "File không hợp lệ."
-              );
-            }
-          }}
-        />
-        <div>
-          <button
-            type="button"
-            className="chat-attach-button"
-            aria-label="Đính kèm file hoặc hình ảnh"
-            title="Đính kèm file hoặc hình ảnh (tối đa 20 MiB)"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={connectionState !== "connected" || isUploading}
-          >
-            <Paperclip size={17} />
-          </button>
+      {!readOnly && (
+        <form className="chat-input" onSubmit={handleSend}>
           <input
-            placeholder="Nhập tin nhắn..."
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            disabled={connectionState !== "connected"}
-            maxLength={2000}
+            ref={fileInputRef}
+            type="file"
+            accept={CHAT_FILE_ACCEPT}
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (!file) return;
+              try {
+                validateChatFile(file);
+                setSelectedFile(file);
+                setFileError("");
+              } catch (validationError) {
+                setFileError(
+                  validationError instanceof Error
+                    ? validationError.message
+                    : "File không hợp lệ."
+                );
+              }
+            }}
           />
-          {selectedFile && (
-            <ChatPendingAttachment
-              file={selectedFile}
-              disabled={isUploading}
-              onRemove={() => setSelectedFile(null)}
+          <div>
+            <button
+              type="button"
+              className="chat-attach-button"
+              aria-label="Đính kèm file hoặc hình ảnh"
+              title="Đính kèm file hoặc hình ảnh (tối đa 20 MiB)"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={connectionState !== "connected" || isUploading}
+            >
+              <Paperclip size={17} />
+            </button>
+            <input
+              placeholder="Nhập tin nhắn..."
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              disabled={connectionState !== "connected"}
+              maxLength={2000}
             />
-          )}
-        </div>
-        {isUploading && <span className="chat-upload-status">Đang tải file...</span>}
-        <button
-          className="send"
-          type="submit"
-          aria-label="Gửi"
-          disabled={
-            connectionState !== "connected" ||
-            isUploading ||
-            (!input.trim() && !selectedFile)
-          }
-        >
-          <Send size={17} />
-        </button>
-      </form>
+            {selectedFile && (
+              <ChatPendingAttachment
+                file={selectedFile}
+                disabled={isUploading}
+                onRemove={() => setSelectedFile(null)}
+              />
+            )}
+          </div>
+          {isUploading && <span className="chat-upload-status">Đang tải file...</span>}
+          <button
+            className="send"
+            type="submit"
+            aria-label="Gửi"
+            disabled={
+              connectionState !== "connected" ||
+              isUploading ||
+              (!input.trim() && !selectedFile)
+            }
+          >
+            <Send size={17} />
+          </button>
+        </form>
+      )}
     </div>
   );
 }
