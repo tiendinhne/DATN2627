@@ -82,9 +82,10 @@ export const chatService = {
     );
   },
 
-  connect(token: string): Socket {
+  // auth dạng hàm: socket.io-client gọi lại mỗi lần (re)connect → luôn gửi token mới nhất sau khi refresh
+  connect(getToken: () => string | null): Socket {
     return io(`${API_BASE_URL}/meeting`, {
-      auth: { token },
+      auth: (cb) => cb({ token: getToken() }),
       transports: ["websocket"],
     });
   },

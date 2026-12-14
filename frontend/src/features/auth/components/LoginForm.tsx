@@ -58,7 +58,9 @@ export function LoginForm({
     if (onNavigate) {
       onNavigate("register");
     } else {
-      router.push("/register");
+      // Giữ returnUrl (vd link mời /join/CODE) để đăng ký xong quay lại đúng chỗ
+      const returnUrl = new URLSearchParams(window.location.search).get('returnUrl');
+      router.push(returnUrl ? `/register?returnUrl=${encodeURIComponent(returnUrl)}` : "/register");
     }
   };
 

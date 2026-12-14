@@ -260,6 +260,38 @@ describe('MeetingGateway chat events', () => {
     );
   });
 
+  it('chat:send gửi liền nhau trên 1 kết nối → lưu + phát đúng thứ tự gửi (tin trước lưu chậm vẫn đứng trước)', async () => {
+    const { gateway, chat, emit, socket } = build();
+    const saved: string[] = [];
+    // Tin m1 lưu chậm 20 ms, m2 lưu ngay — không xếp hàng thì m2 sẽ được lưu / phát trước
+    chat.sendMessage.mockImplementation(async (_userId: string, _name: string, dto: { content: string }) => {
+      if (dto.content === 'm1') await new Promise((resolve) => setTimeout(resolve, 20));
+      saved.push(dto.content);
+      return { created: true, message: { id: dto.content, roomId, content: dto.content } };
+    });
+    const send = (content: string) =>
+      gateway.handleChatSend(socket as any, { roomId, clientMsgId: crypto.randomUUID(), content });
+
+    await Promise.all([send('m1'), send('m2')]);
+
+    expect(saved).toEqual(['m1', 'm2']);
+    const published = emit.mock.calls.filter(([event]) => event === 'chat:new').map(([, envelope]) => envelope.data.message.id);
+    expect(published).toEqual(['m1', 'm2']);
+  });
+
+  it('chat:send tin trước lỗi → tin sau vẫn được xử lý', async () => {
+    const { gateway, chat, socket } = build();
+    chat.sendMessage.mockRejectedValueOnce(new ForbiddenException());
+
+    await Promise.all([
+      gateway.handleChatSend(socket as any, { roomId, clientMsgId: crypto.randomUUID(), content: 'm1' }),
+      gateway.handleChatSend(socket as any, { roomId, clientMsgId: crypto.randomUUID(), content: 'm2' }),
+    ]);
+
+    expect(chat.sendMessage).toHaveBeenCalledTimes(2);
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 403 }));
+  });
+
   it('does not send invalid payloads to the chat service', async () => {
     const { gateway, chat, socket } = build();
 
