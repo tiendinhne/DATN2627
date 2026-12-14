@@ -194,12 +194,6 @@ function LiveMeetingContent({
                 {pinnedContent?.type === "track" ? "Đã ghim chỉ với bạn" : "Đã lưu phiên học"}
               </span>
             </div>
-            <div className="collaborators">
-              <span style={{ background: "#5667e9" }}>AN</span>
-              <span style={{ background: "#dd7a55" }}>MA</span>
-              <span style={{ background: "#349a79" }}>QH</span>
-              <small>+2</small>
-            </div>
             <button
               className={`ai-button ${pinnedContent?.type === "whiteboard" ? "active" : ""}`}
               onClick={() => {
