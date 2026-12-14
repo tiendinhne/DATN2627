@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, Paperclip, Search, Send, Video, X } from "lucide-react";
+import { AlertCircle, MessageCircle, Paperclip, Search, Send, Video, X } from "lucide-react";
 import { useRoomChat } from "../hooks/useRoomChat";
 import {
   chatService,
@@ -342,11 +342,14 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
       </div>
       <div className="room-chat-list" ref={messageListRef}>
         {visibleMessages.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-400">
+         <div className="flex h-full w-full flex-col items-center justify-center gap-2 py-6 text-center">
+          <MessageCircle size={22} className="text-slate-300" />
+          <p className="text-sm text-slate-400">
             {messages.length === 0
               ? "Chưa có tin nhắn trong phòng."
               : "Không có tin nhắn phù hợp với bộ lọc."}
           </p>
+        </div>
         ) : (
           visibleMessages.map((message, index) => {
             const previousMessage = visibleMessages[index - 1];

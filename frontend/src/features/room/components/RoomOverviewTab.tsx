@@ -161,9 +161,14 @@ export function RoomOverviewTab({
             </button>
           </div>
            {displayMeetings.length === 0 ? (
-            <div className="p-4 text-center text-sm text-slate-400">
-              Chưa có cuộc họp nào gần đây.
-            </div>
+         <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+            <CalendarDays size={20} />
+          </div>
+          <p className="text-sm text-slate-400">
+            Chưa có cuộc họp nào gần đây.
+          </p>
+          </div>
           ) : (
             displayMeetings.map((meeting) => (
               <div className="history-row" key={meeting.id}>

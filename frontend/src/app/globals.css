@@ -405,6 +405,7 @@ button.brand {
 }
 
 .button.secondary {
+  border: 1px solid #cccccd;
   background: #fff;
   color: #34405a;
 }

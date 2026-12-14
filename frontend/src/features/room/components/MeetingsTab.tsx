@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquare, MoreHorizontal, PanelsTopLeft, Users, Video } from "lucide-react";
+import { CalendarDays, MessageSquare, MoreHorizontal, PanelsTopLeft, Users, Video } from "lucide-react";
 import { useState } from "react";
 import type { Meeting } from "@/types";
 
@@ -52,45 +52,19 @@ export function MeetingsTab({
         </button>
       </div>
 
-      {activeMeeting && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4">
-          <div className="flex items-center gap-3">
-            <span className="relative flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span>
-            </span>
-            <div>
-              <p className="font-semibold text-white">{activeMeeting.title}</p>
-              <p className="text-xs text-slate-400">
-                Đang diễn ra · {activeMeeting.participants} người tham gia
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              className="button primary small"
-              onClick={() => onMeeting(activeMeeting.id)}
-              type="button"
-            >
-              Tham gia ngay
-            </button>
-            {isHost && onEndMeeting && (
-              <button
-                className="button destructive-button small"
-                onClick={() => onEndMeeting(activeMeeting.id)}
-                type="button"
-              >
-                Kết thúc
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
       {displayMeetings.length === 0 ? (
-        <div className="p-8 text-center text-slate-400">
-          Chưa có cuộc họp nào trong phòng này. Bạn có thể bấm <strong>Bắt đầu cuộc họp</strong> để tạo phiên học mới!
-        </div>
+          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center">
+            <CalendarDays size={28} className="mb-1 text-slate-300" />
+
+            <h3 className="text-base font-semibold text-slate-700">
+              Chưa có cuộc họp nào
+            </h3>
+
+            <p className="max-w-sm text-sm text-slate-400">
+              Bắt đầu cuộc họp mới để mọi người cùng tham gia nhé!
+            </p>
+          </div>
+
       ) : (
         <div className="meetings-table">
           <div className="meeting-table-head">
@@ -135,18 +109,6 @@ export function MeetingsTab({
                   : "Đã kết thúc"}
               </span>
               <div className="meeting-row-actions">
-                <button
-                  className="button secondary small"
-                  // Đang diễn ra → vào buổi học; chỉ xem lại khi cuộc họp có bảng vẽ.
-                  onClick={() =>
-                    meeting.status === "Live" || !onReview
-                      ? onMeeting(meeting.id)
-                      : onReview(meeting.id)
-                  }
-                  disabled={meeting.status !== "Live" && !meeting.hasWhiteboard}
-                  type="button"
-                >
-                </button>
                 <div className="actions-menu-wrap">
                   <button
                     className="icon-button"
