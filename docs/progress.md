@@ -1,5 +1,19 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-14 — Menu cuộc họp: xem bảng vẽ và tin nhắn
+- **Đã làm:** nút `…` ở cuộc họp gần đây mở menu xem bảng vẽ (khi có bản vẽ) hoặc xem tin nhắn; tin nhắn được lọc theo meeting và chỉ đọc, tải bằng REST không mở thêm Socket.IO connection. Cuộc họp không có bảng vẽ vẫn cho xem tin nhắn.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện tra cứu nội dung cuộc họp, tái sử dụng API chat hiện có; không thêm endpoint.
+- **Kiểm tra:** VS Code Problems không có lỗi ở các file đã sửa; `git diff --check` pass. Build/typecheck không chạy theo lựa chọn của người dùng.
+- **Commit:** chưa commit.
+
+## 2026-12-14 — Chế độ Lưới/Tự động trong meeting
+- **Đã làm:** menu Công cụ có Lưới và Tự động. Tự động giữ bố cục hiện tại; Lưới ẩn rail/topbar và chia `board-area` thành tối đa 4 cột (4×3 trên màn rộng, giảm cột theo chiều hẹp), gồm camera, màn hình chia sẻ và bảng vẽ. Nội dung ghim được giữ lại để khôi phục khi quay về Tự động; hàng dư cuộn dọc.
+- **Sửa lỗi hiển thị:** cho wrapper nội dung ghim thành flex column để video spotlight lấp đầy `board-area`.
+- **Responsive meeting:** ở ≤1020px, panel đóng mặc định; Chat/Thành viên/AI và bật/tắt chia sẻ màn hình nằm trong nút Thêm (…); desktop giữ nút riêng.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — yêu cầu UX bổ sung, không thay đổi API, schema hoặc realtime contract.
+- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có cảnh báo lint sẵn có ở file khác.
+- **Commit:** chưa commit.
+
 ## 2026-12-11 — Hiển thị thời gian hoạt động gần đây
 - **Đã làm:** thẻ tổng quan phòng hiển thị thời gian tương đối của tin nhắn mới nhất, lần lưu bảng vẽ gần nhất và cuộc họp gần nhất; chưa có dữ liệu thì hiện “Chưa có hoạt động”.
 - **Nguồn gốc:** `[phát sinh kỹ thuật]` — đề cương §5.6 và §6 mô tả chat, bảng vẽ, cuộc họp nhưng chưa quy định thẻ tổng quan hoặc thời gian hoạt động.

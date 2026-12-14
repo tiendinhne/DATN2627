@@ -72,15 +72,18 @@ export function useRoomChat({
   currentUserId,
   meetingId,
   typingEnabled = false,
+  readOnly = false,
 }: {
   token: string | null;
   roomId?: string;
   currentUserId?: string;
   meetingId?: string;
   typingEnabled?: boolean;
+  readOnly?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState("");
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [connectionState, setConnectionState] =
     useState<ConnectionState>("unavailable");
   const [isUploading, setIsUploading] = useState(false);
@@ -99,6 +102,7 @@ export function useRoomChat({
     if (!token || !roomId || !/^[a-f\d]{24}$/i.test(roomId)) {
       setMessages([]);
       setError("");
+      setIsLoadingHistory(false);
       setConnectionState("unavailable");
       setTypingUsers([]);
       return;
@@ -107,6 +111,26 @@ export function useRoomChat({
     let cancelled = false;
     setMessages([]);
     setError("");
+    setIsLoadingHistory(readOnly);
+
+    if (readOnly) {
+      chatService
+        .getRoomMessages(token, roomId, currentUserId ?? "", meetingId)
+        .then((history) => {
+          if (!cancelled) setMessages(history);
+        })
+        .catch((historyError: unknown) => {
+          if (!cancelled) setError(getErrorMessage(historyError));
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoadingHistory(false);
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
     setConnectionState("connecting");
 
     const socket = chatService.connect(token);
@@ -224,7 +248,7 @@ export function useRoomChat({
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
-  }, [token, roomId, currentUserId, meetingId, typingEnabled]);
+  }, [token, roomId, currentUserId, meetingId, typingEnabled, readOnly]);
 
   const setTyping = useCallback(
     (isTyping: boolean) => {
@@ -329,6 +353,7 @@ export function useRoomChat({
   return {
     messages,
     error,
+    isLoadingHistory,
     connectionState,
     isUploading,
     typingUsers,
