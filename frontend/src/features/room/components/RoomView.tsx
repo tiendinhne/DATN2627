@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
 import type { LocalUserChoices } from "@livekit/components-react";
 import { useAuth } from "@/context/auth.context";
-import { RoomChat } from "@/features/chat";
+import { Modal } from "@/components/common/Modal";
+import { MeetingChat, RoomChat } from "@/features/chat";
 import { chatService } from "@/features/chat/services/chat.service";
 import { API_BASE_URL } from "@/services/api";
 import {
@@ -69,6 +70,10 @@ export function RoomView({
 
   const [actionsOpen, setActionsOpen] = useState(false);
   const [dialog, setDialog] = useState<RoomDialogType>(null);
+  const [chatHistoryMeeting, setChatHistoryMeeting] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [removeTarget, setRemoveTarget] = useState<{ name: string; userId?: string }>({ name: "" });
   const [removedMembers, setRemovedMembers] = useState<string[]>([]);
   const [toast, setToast] = useState("");
@@ -496,6 +501,9 @@ export function RoomView({
           onReviewMeeting={(meetingId) =>
             router.push(`/meetings/${meetingId}/board?roomId=${encodeURIComponent(roomId)}`)
           }
+          onReviewMeetingChat={(meetingId, title) =>
+            setChatHistoryMeeting({ id: meetingId, title })
+          }
           onEndMeeting={() => setDialog("end")}
           onShowAllMeetings={() => setTab("Cuộc họp")}
         />
@@ -511,6 +519,9 @@ export function RoomView({
           onMeeting={handleJoinExistingMeeting}
           onReview={(meetingId) =>
             router.push(`/meetings/${meetingId}/board?roomId=${encodeURIComponent(roomId)}`)
+          }
+          onReviewChat={(meetingId, title) =>
+            setChatHistoryMeeting({ id: meetingId, title })
           }
           onStartMeeting={() => setDialog("start")}
           isHost={role === "owner"}
@@ -640,6 +651,24 @@ export function RoomView({
           onClose={() => setDialog(null)}
           onConfirm={handleLeaveRoom}
         />
+      )}
+
+      {chatHistoryMeeting && (
+        <Modal
+          title="Tin nhắn cuộc họp"
+          subtitle={chatHistoryMeeting.title}
+          onClose={() => setChatHistoryMeeting(null)}
+        >
+          <div className="meeting-chat-history">
+            <MeetingChat
+              roomId={roomId}
+              meetingId={chatHistoryMeeting.id}
+              token={token}
+              currentUserId={user?.id}
+              readOnly
+            />
+          </div>
+        </Modal>
       )}
 
       {toast && (

@@ -277,6 +277,16 @@ button.brand {
   white-space: normal;
 }
 
+@media (max-width: 760px) {
+  .global-search-results.notification-panel {
+    position: fixed;
+    top: 80px;
+    right: 12px;
+    left: auto;
+    max-height: calc(100vh - 92px);
+  }
+}
+
 .user-divider {
   height: 28px;
   width: 1px;
@@ -395,7 +405,6 @@ button.brand {
 }
 
 .button.secondary {
-  border: 1px solid #dfe3ec;
   background: #fff;
   color: #34405a;
 }
@@ -1084,6 +1093,35 @@ button.brand {
   font-size: 11px;
 }
 
+@media (max-width: 640px) {
+  .live-meeting-card {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .live-visual {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 auto;
+  }
+
+  .live-meeting-card > .flex-1 {
+    min-width: 0;
+  }
+
+  .live-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .live-actions .button {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+}
+
 .panel-card {
   margin-top: 0;
 }
@@ -1098,6 +1136,36 @@ button.brand {
   background: transparent;
   padding: 13px 2px;
   color: #8c93a3;
+}
+
+.history-row-main:disabled,
+.meeting-table-row .button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.history-row-main {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+}
+
+.meeting-chat-history {
+  height: min(55vh, 460px);
+  min-height: 160px;
+  margin-top: 16px;
+  overflow: hidden;
+}
+
+.meeting-chat-history .chat-panel {
+  height: 100%;
 }
 
 .history-icon {
@@ -3420,7 +3488,7 @@ button.brand {
 .meeting-table-head,
 .meeting-table-row {
   display: grid;
-  grid-template-columns: minmax(230px, 1.6fr) minmax(140px, 1fr) 100px 110px 85px;
+  grid-template-columns: minmax(230px, 1.6fr) minmax(140px, 1fr) 100px 110px minmax(120px, auto);
   align-items: center;
   gap: 12px;
   padding: 14px 24px;
@@ -3476,6 +3544,13 @@ button.brand {
   align-items: center;
   gap: 5px;
   color: #70798b
+}
+
+.meeting-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .status-pill {
@@ -5000,10 +5075,15 @@ button.brand {
     padding: 25px 18px 45px
   }
 
-  .welcome-row,
-  .room-hero {
+  .welcome-row {
     align-items: flex-start;
     flex-direction: column
+  }
+
+  .room-hero {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    align-items: center;
   }
 
   .quick-actions {
@@ -5079,9 +5159,14 @@ button.brand {
   }
 
   .room-owner-actions {
+    grid-column: 1 / -1;
     margin-left: 0;
     width: 100%;
     flex-wrap: wrap
+  }
+
+  .room-owner-actions > .button.secondary {
+    display: none
   }
 
   .account-layout {

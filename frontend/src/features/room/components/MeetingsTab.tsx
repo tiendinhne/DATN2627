@@ -1,6 +1,7 @@
 "use client";
 
-import { Users, Video } from "lucide-react";
+import { MessageSquare, MoreHorizontal, PanelsTopLeft, Users, Video } from "lucide-react";
+import { useState } from "react";
 import type { Meeting } from "@/types";
 
 interface MeetingsTabProps {
@@ -8,6 +9,7 @@ interface MeetingsTabProps {
   onMeeting: (meetingId?: string) => void;
   // Buổi đã kết thúc: mở bảng vẽ đã lưu ở chế độ chỉ xem
   onReview?: (meetingId: string) => void;
+  onReviewChat: (meetingId: string, meetingTitle: string) => void;
   onStartMeeting?: () => void;
   isHost?: boolean;
   onEndMeeting?: (meetingId: string) => void;
@@ -23,10 +25,12 @@ export function MeetingsTab({
   meetings: propMeetings,
   onMeeting,
   onReview,
+  onReviewChat,
   onStartMeeting,
   isHost,
   onEndMeeting,
 }: MeetingsTabProps) {
+  const [openMeetingMenuId, setOpenMeetingMenuId] = useState<string | null>(null);
   // Chỉ hiện meeting thật từ backend; chưa có thì danh sách rỗng
   const displayMeetings = propMeetings ?? [];
   const activeMeeting = displayMeetings.find((m) => m.status === "Live");
@@ -130,16 +134,62 @@ export function MeetingsTab({
                   ? "Sắp tới"
                   : "Đã kết thúc"}
               </span>
-              <button
-                className="button secondary small"
-                // Đang diễn ra → vào buổi học; đã kết thúc → xem lại bảng (trang meeting sẽ bị 409 nếu buổi đã kết thúc)
-                onClick={() =>
-                  meeting.status === "Live" || !onReview ? onMeeting(meeting.id) : onReview(meeting.id)
-                }
-                type="button"
-              >
-                {meeting.status === "Live" ? "Tham gia" : "Xem lại"}
-              </button>
+              <div className="meeting-row-actions">
+                <button
+                  className="button secondary small"
+                  // Đang diễn ra → vào buổi học; chỉ xem lại khi cuộc họp có bảng vẽ.
+                  onClick={() =>
+                    meeting.status === "Live" || !onReview
+                      ? onMeeting(meeting.id)
+                      : onReview(meeting.id)
+                  }
+                  disabled={meeting.status !== "Live" && !meeting.hasWhiteboard}
+                  type="button"
+                >
+                </button>
+                <div className="actions-menu-wrap">
+                  <button
+                    className="icon-button"
+                    aria-label={`Thao tác cuộc họp ${meeting.title}`}
+                    aria-expanded={openMeetingMenuId === meeting.id}
+                    onClick={() =>
+                      setOpenMeetingMenuId((current) =>
+                        current === meeting.id ? null : meeting.id,
+                      )
+                    }
+                    type="button"
+                  >
+                    <MoreHorizontal size={19} />
+                  </button>
+                  {openMeetingMenuId === meeting.id && (
+                    <div className="room-actions-menu meeting-history-menu">
+                      <p>CUỘC HỌP</p>
+                      {meeting.status === "Completed" && meeting.hasWhiteboard && (
+                        <button
+                          onClick={() => {
+                            setOpenMeetingMenuId(null);
+                            onReview?.(meeting.id);
+                          }}
+                          type="button"
+                        >
+                          <PanelsTopLeft size={16} />
+                          <span>Xem bảng vẽ</span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setOpenMeetingMenuId(null);
+                          onReviewChat(meeting.id, meeting.title);
+                        }}
+                        type="button"
+                      >
+                        <MessageSquare size={16} />
+                        <span>Xem tin nhắn</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           ))}
         </div>

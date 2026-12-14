@@ -1,27 +1,9 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
-## 2026-12-14 — Nút X ẩn panel meeting
-- **Đã làm:** đổi nút thu gọn panel thành nút X “Ẩn panel”, dùng được ở mọi kích thước màn hình; các nút Chat/Thành viên/AI tiếp tục mở panel.
-- **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện UX, không đổi API, schema hoặc realtime contract.
-- **Kiểm tra:** `npx tsc --noEmit` và `git diff --check` pass.
-- **Commit:** chưa commit.
-
-## 2026-12-14 — Vị trí menu meeting và nút đóng panel
-- **Đã làm:** ở ≤1020px, chuyển menu `…` vào cụm Mic/Camera, tạo nút có nền/viền để dễ nhận ra và ẩn cụm tiện ích rỗng. Panel hiển thị nhãn “Quay lại cuộc gọi” ở mọi kích thước hẹp; ẩn nhãn Chat để nút đóng luôn vừa hàng.
-- **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện UX responsive, không đổi API, schema hoặc realtime contract.
-- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có các cảnh báo lint sẵn có ở file khác.
-- **Commit:** chưa commit.
-
-## 2026-12-14 — Gom giơ tay, cảm xúc và công cụ vào menu meeting
-- **Đã làm:** ở bố cục ≤1020px, đưa Giơ tay, Cảm xúc và Công cụ (Lưới/Tự động) vào menu `…`; desktop giữ các nút riêng. Bộ chọn cảm xúc vẫn mở được ngay trong menu.
-- **Nguồn gốc:** `[phát sinh kỹ thuật]` — yêu cầu UX responsive, không đổi API, schema hoặc realtime contract.
-- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có các cảnh báo lint sẵn có ở file khác.
-- **Commit:** chưa commit.
-
-## 2026-12-14 — Nút quay lại màn hình cuộc gọi
-- **Đã làm:** đổi nút thu gọn panel meeting thành nút mũi tên trái “Quay lại cuộc gọi”; bấm nút đóng panel để trở về màn hình cuộc gọi. Trên màn hẹp hiện nhãn nút, đồng thời ẩn nhãn tab Chat để vừa chiều ngang.
-- **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện UX responsive, không đổi API, schema hoặc realtime contract.
-- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có các cảnh báo lint sẵn có ở file khác.
+## 2026-12-14 — Menu cuộc họp: xem bảng vẽ và tin nhắn
+- **Đã làm:** nút `…` ở cuộc họp gần đây mở menu xem bảng vẽ (khi có bản vẽ) hoặc xem tin nhắn; tin nhắn được lọc theo meeting và chỉ đọc, tải bằng REST không mở thêm Socket.IO connection. Cuộc họp không có bảng vẽ vẫn cho xem tin nhắn.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện tra cứu nội dung cuộc họp, tái sử dụng API chat hiện có; không thêm endpoint.
+- **Kiểm tra:** VS Code Problems không có lỗi ở các file đã sửa; `git diff --check` pass. Build/typecheck không chạy theo lựa chọn của người dùng.
 - **Commit:** chưa commit.
 
 ## 2026-12-14 — Chế độ Lưới/Tự động trong meeting
