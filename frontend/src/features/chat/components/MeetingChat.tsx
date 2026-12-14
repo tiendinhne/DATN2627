@@ -74,7 +74,7 @@ export function MeetingChat({
       </div>
       <p className="px-3 text-xs text-slate-400" role="status">
         {connectionState === "connected"
-          ? "Đã kết nối"
+          ? ""
           : connectionState === "connecting"
             ? "Đang kết nối..."
             : "Chưa kết nối chat"}

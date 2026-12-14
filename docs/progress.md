@@ -1,5 +1,37 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-14 — Nút X ẩn panel meeting
+- **Đã làm:** đổi nút thu gọn panel thành nút X “Ẩn panel”, dùng được ở mọi kích thước màn hình; các nút Chat/Thành viên/AI tiếp tục mở panel.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện UX, không đổi API, schema hoặc realtime contract.
+- **Kiểm tra:** `npx tsc --noEmit` và `git diff --check` pass.
+- **Commit:** chưa commit.
+
+## 2026-12-14 — Vị trí menu meeting và nút đóng panel
+- **Đã làm:** ở ≤1020px, chuyển menu `…` vào cụm Mic/Camera, tạo nút có nền/viền để dễ nhận ra và ẩn cụm tiện ích rỗng. Panel hiển thị nhãn “Quay lại cuộc gọi” ở mọi kích thước hẹp; ẩn nhãn Chat để nút đóng luôn vừa hàng.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện UX responsive, không đổi API, schema hoặc realtime contract.
+- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có các cảnh báo lint sẵn có ở file khác.
+- **Commit:** chưa commit.
+
+## 2026-12-14 — Gom giơ tay, cảm xúc và công cụ vào menu meeting
+- **Đã làm:** ở bố cục ≤1020px, đưa Giơ tay, Cảm xúc và Công cụ (Lưới/Tự động) vào menu `…`; desktop giữ các nút riêng. Bộ chọn cảm xúc vẫn mở được ngay trong menu.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — yêu cầu UX responsive, không đổi API, schema hoặc realtime contract.
+- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có các cảnh báo lint sẵn có ở file khác.
+- **Commit:** chưa commit.
+
+## 2026-12-14 — Nút quay lại màn hình cuộc gọi
+- **Đã làm:** đổi nút thu gọn panel meeting thành nút mũi tên trái “Quay lại cuộc gọi”; bấm nút đóng panel để trở về màn hình cuộc gọi. Trên màn hẹp hiện nhãn nút, đồng thời ẩn nhãn tab Chat để vừa chiều ngang.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện UX responsive, không đổi API, schema hoặc realtime contract.
+- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có các cảnh báo lint sẵn có ở file khác.
+- **Commit:** chưa commit.
+
+## 2026-12-14 — Chế độ Lưới/Tự động trong meeting
+- **Đã làm:** menu Công cụ có Lưới và Tự động. Tự động giữ bố cục hiện tại; Lưới ẩn rail/topbar và chia `board-area` thành tối đa 4 cột (4×3 trên màn rộng, giảm cột theo chiều hẹp), gồm camera, màn hình chia sẻ và bảng vẽ. Nội dung ghim được giữ lại để khôi phục khi quay về Tự động; hàng dư cuộn dọc.
+- **Sửa lỗi hiển thị:** cho wrapper nội dung ghim thành flex column để video spotlight lấp đầy `board-area`.
+- **Responsive meeting:** ở ≤1020px, panel đóng mặc định; Chat/Thành viên/AI và bật/tắt chia sẻ màn hình nằm trong nút Thêm (…); desktop giữ nút riêng.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — yêu cầu UX bổ sung, không thay đổi API, schema hoặc realtime contract.
+- **Kiểm tra:** `npx tsc --noEmit`, `npm run build` và `git diff --check` pass; build có cảnh báo lint sẵn có ở file khác.
+- **Commit:** chưa commit.
+
 ## 2026-12-11 — Hiển thị thời gian hoạt động gần đây
 - **Đã làm:** thẻ tổng quan phòng hiển thị thời gian tương đối của tin nhắn mới nhất, lần lưu bảng vẽ gần nhất và cuộc họp gần nhất; chưa có dữ liệu thì hiện “Chưa có hoạt động”.
 - **Nguồn gốc:** `[phát sinh kỹ thuật]` — đề cương §5.6 và §6 mô tả chat, bảng vẽ, cuộc họp nhưng chưa quy định thẻ tổng quan hoặc thời gian hoạt động.
