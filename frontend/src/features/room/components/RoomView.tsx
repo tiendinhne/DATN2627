@@ -512,7 +512,7 @@ export function RoomView({
               ? {
                   id: activeBackendMeeting.id,
                   title: activeBackendMeeting.title,
-                  participantCount: activeBackendMeeting.totalParticipants,
+                  participantCount: activeBackendMeeting.onlineParticipants ?? 0,
                 }
               : null
           }

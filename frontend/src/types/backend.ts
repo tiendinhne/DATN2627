@@ -85,6 +85,8 @@ export interface Meeting {
   durationSeconds: number;
   hasWhiteboard?: boolean;
   whiteboardLastPersistedAt?: string | null;
+  // Chỉ có trong GET /rooms/:roomId/meetings: số người đang ở trong buổi học ACTIVE (meeting đã kết thúc → 0)
+  onlineParticipants?: number;
 }
 
 export interface MeetingListResponse {

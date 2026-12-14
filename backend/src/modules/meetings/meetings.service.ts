@@ -153,12 +153,16 @@ export class MeetingsService {
     const boardActivity = await this.whiteboard.listMeetingActivity(
       items.map((meeting) => String(meeting._id)),
     );
+    // Số người đang ở trong buổi học: chỉ meeting ACTIVE (mỗi phòng tối đa 1), đọc set presence ở Redis
+    const active = items.find((meeting) => meeting.status === MeetingStatus.ACTIVE);
+    const onlineParticipants = active ? await this.redis.scard(`presence:${String(active._id)}`) : 0;
     return {
       items: items.map((meeting) => ({
         ...toMeetingResponse(meeting),
         hasWhiteboard: boardActivity.get(String(meeting._id))?.hasWhiteboard ?? false,
         whiteboardLastPersistedAt:
           boardActivity.get(String(meeting._id))?.lastPersistedAt ?? null,
+        onlineParticipants: meeting === active ? onlineParticipants : 0,
       })),
       page,
       limit,
@@ -280,7 +284,7 @@ export class MeetingsService {
     if (event.type === 'participant_joined') {
       await this.onParticipantJoined(meeting, event);
     } else {
-      await this.onParticipantLeft(event.roomName, event);
+      await this.onParticipantLeft(event.roomName, String(meeting.roomId), event);
     }
   }
 
@@ -489,14 +493,16 @@ export class MeetingsService {
 
     // Presence ở Redis; đỉnh số người ghi Mongo bằng $max — atomic, event trùng không làm sai (spec §10)
     const key = `presence:${meetingId}`;
-    await this.redis.sadd(key, e.userId);
+    const added = await this.redis.sadd(key, e.userId);
     await this.redis.expire(key, PRESENCE_TTL_SECONDS);
     const online = await this.redis.scard(key);
     await this.meetingModel.updateOne({ _id: meetingId }, { $max: { peakParticipants: online } }).exec();
+    // SADD trả 1 = người mới thật sự (không phải webhook gửi lại / tab thứ 2) → trang phòng cập nhật số người
+    if (added) await this.notifyRoomChanged(String(meeting.roomId), null);
   }
 
   // participant_left và participant_connection_aborted xử lý y hệt nhau (spec §6.3)
-  private async onParticipantLeft(meetingId: string, e: LeftEvent) {
+  private async onParticipantLeft(meetingId: string, roomId: string, e: LeftEvent) {
     // Đóng đúng session theo sid. Gửi lại / aborted chưa từng có session → không khớp → không làm gì
     await this.participantModel
       .updateOne(
@@ -511,7 +517,9 @@ export class MeetingsService {
       .exists({ meetingId, userId: e.userId, sessions: { $elemMatch: { leftAt: null } } })
       .exec();
     if (!stillIn) {
-      await this.redis.srem(`presence:${meetingId}`, e.userId);
+      const removed = await this.redis.srem(`presence:${meetingId}`, e.userId);
+      // SREM trả 1 = người này vừa ra khỏi buổi học → trang phòng cập nhật số người
+      if (removed) await this.notifyRoomChanged(roomId, null);
     }
   }
 

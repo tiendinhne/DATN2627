@@ -1624,3 +1624,16 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Sửa (user chọn dùng LiveKit local):** `backend/.env` đổi `LIVEKIT_URL=http://localhost:7880`, `LIVEKIT_PUBLIC_URL=ws://localhost:7880` (giữ key / secret — LiveKit local nhận qua `LIVEKIT_KEYS`); `docker compose up -d backend` để nạp lại.
 - **Kiểm tra (script đồ bỏ ở scratchpad):** 4/4 PASS — join trả `livekitUrl = ws://localhost:7880`; LiveKit local chấp nhận token (`/rtc/validate` 200); kết thúc buổi học → LiveKit local `closing room … API_DELETE`.
 - **Ghi chú:** sau khi backend đổi `package.json` (vd `nodemailer` từ `dev`) phải `docker compose up -d --build backend` — image cài sẵn `node_modules`, chỉ mount `src`.
+
+## 2026-12-14 — Fix số "người đang trong buổi học" ở trang phòng
+
+- **Lỗi (user báo):** host ở một mình rời buổi học (không kết thúc), banner "Đang diễn ra" vẫn ghi "1 người đang trong buổi học".
+- **Gốc:** frontend lấy `totalParticipants` (số người khác nhau từng vào, chỉ ghi khi buổi học **kết thúc** → luôn `0` lúc `ACTIVE`), rồi `|| 1` biến 0 thành 1 → con số luôn là 1, có 3 người hay không còn ai cũng vậy.
+- **Sửa:**
+  - Backend `listMeetings`: thêm `onlineParticipants` = `SCARD presence:{meetingId}` cho meeting `ACTIVE` (mỗi phòng tối đa 1 → tối đa 1 lệnh Redis); meeting `ENDED` → `0`. Đọc Redis nên đúng khi nhiều instance.
+  - Frontend `RoomView` dùng `onlineParticipants`; `RoomOverviewTab` bỏ `|| 1`, bằng 0 thì hiện "Chưa có ai trong buổi học".
+  - `docs/api/endpoint.md` ghi field mới.
+- **Quyết định với user:** không bỏ khoảng chờ 3 phút trước khi tự kết thúc (bỏ chỉ che ca 1 người, còn làm host F5 / rớt mạng là kết thúc buổi học).
+- **Lần 2 — tự cập nhật (user chọn phương án B):** lần đầu chỉ sửa nguồn dữ liệu, user thử thì thấy "Chưa có ai" dù đang họp. Hai nguyên nhân: (1) backend Docker vẫn chạy code cũ — `nest --watch` không thấy file đổi (bind mount từ ổ Windows), `dist/` chưa có `onlineParticipants`; (2) không có event khi vào / rời — `room:changed` lúc bắt đầu buổi học tới **trước** khi host vào LiveKit (presence = 0), sau đó không còn gì báo về. Sửa: webhook `participant_joined` / `participant_left` gửi `room:changed` khi `SADD` / `SREM` trả 1 (webhook gửi lại, tab thứ 2 không gửi). Frontend không đổi (đã nghe `room:changed`). Ghi sửa đổi vào ADR-040, PROJECT_CONTEXT §9, `endpoint.md`.
+- **Kiểm tra:** test mới viết trước, thấy fail rồi mới sửa; backend `vitest` **479/479 PASS**. Backend `tsc` 9 lỗi, đúng bằng số trước khi sửa (`whiteboard.lua.spec.ts`, `test/app.e2e-spec.ts`). Frontend `tsc` exit 0. Sau `docker compose restart backend`, **user thử trên trình duyệt: hoạt động** (2026-12-14).
+- **Commit:** chưa (user tự commit).

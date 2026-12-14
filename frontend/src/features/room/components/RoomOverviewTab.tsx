@@ -97,7 +97,12 @@ export function RoomOverviewTab({
                 <Radio size={13} /> ĐANG DIỄN RA
               </div>
               <h2>{activeMeeting.title}</h2>
-              <p>{activeMeeting.participantCount || 1} người đang trong buổi học</p>
+              <p>
+                {/* Số người đang ở trong buổi học — 0 khi mọi người đã rời (buổi học tự kết thúc sau 3 phút) */}
+                {activeMeeting.participantCount
+                  ? `${activeMeeting.participantCount} người đang trong buổi học`
+                  : "Chưa có ai trong buổi học"}
+              </p>
             </div>
             <div className="live-actions">
               <button

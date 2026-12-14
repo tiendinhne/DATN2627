@@ -279,7 +279,7 @@ Lịch sử buổi học, mới nhất trước (buổi đang diễn ra đứng 
 | page | number | 1 | 1–1000 |
 | limit | number | 20 | 1–50 |
 
-Response `200`: `{ items: (MeetingResponse & { hasWhiteboard: boolean; whiteboardLastPersistedAt: string | null })[], page, limit, hasMore }`. `hasWhiteboard` chỉ true khi snapshot có ít nhất một element hiển thị (`elementCount > 0`); `whiteboardLastPersistedAt` là thời điểm snapshot được lưu gần nhất, hoặc `null` nếu chưa có.
+Response `200`: `{ items: (MeetingResponse & { hasWhiteboard: boolean; whiteboardLastPersistedAt: string | null; onlineParticipants: number })[], page, limit, hasMore }`. `hasWhiteboard` chỉ true khi snapshot có ít nhất một element hiển thị (`elementCount > 0`); `whiteboardLastPersistedAt` là thời điểm snapshot được lưu gần nhất, hoặc `null` nếu chưa có. `onlineParticipants` là số người đang ở trong buổi học, đếm từ set Redis `presence:{meetingId}` (chỉ meeting `ACTIVE`; meeting `ENDED` → `0`). Khi có người vào / rời buổi học server gửi `room:changed`, client gọi lại API này để lấy số mới. `[phát sinh kỹ thuật]` — `totalParticipants` chỉ được ghi khi buổi học kết thúc nên không dùng để hiện số người đang họp được.
 
 ### GET /meetings/me/stats
 [phát sinh kỹ thuật] Thống kê các cuộc họp user đã tham gia trong tuần lịch hiện tại (Thứ Hai–Chủ Nhật, giờ Việt Nam). Chỉ tính meeting đã kết thúc; tổng thời gian là thời lượng tham gia của user đó.
@@ -417,6 +417,7 @@ Server → Client, envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId
 | Kick / tự rời (gửi cho thành viên còn lại) | `DELETE /rooms/:roomId/members/:userId`, `DELETE /rooms/:roomId/members/me` |
 | Bắt đầu buổi học | `POST /rooms/:roomId/meetings` |
 | Kết thúc buổi học (HOST hoặc webhook LiveKit; không gửi khi giải tán phòng) | `POST /meetings/:meetingId/end`, webhook |
+| Có người vào / rời buổi học — chỉ khi presence Redis thật sự đổi (`SADD` / `SREM` trả 1; webhook gửi lại, tab thứ 2 không gửi). `actorId: null`. Để trang phòng cập nhật `onlineParticipants` `[phát sinh kỹ thuật]` | webhook `participant_joined` / `participant_left` |
 
 Event không mang dữ liệu: client gọi lại REST (trang phòng: phòng + thành viên + buổi học; `/rooms`: danh sách phòng; dashboard: danh sách phòng + thống kê tuần). Lỗi khi phát chỉ ghi log, không làm REST thất bại.
 

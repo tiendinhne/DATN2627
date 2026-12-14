@@ -270,6 +270,22 @@ describe('listMeetings', () => {
       whiteboardLastPersistedAt: null,
     });
   });
+
+  it('meeting ACTIVE → onlineParticipants đếm từ presence Redis; meeting ENDED → 0, không hỏi Redis', async () => {
+    const { service, meetingModel, redis } = build();
+    const endedId = new Types.ObjectId();
+    meetingModel.find.mockReturnValue(
+      query([fakeMeeting(), fakeMeeting({ _id: endedId, status: MeetingStatus.ENDED })]),
+    );
+    redis.scard.mockResolvedValue(0);
+
+    const res = await service.listMeetings(userId, roomId, 1, 20);
+
+    expect(redis.scard).toHaveBeenCalledTimes(1);
+    expect(redis.scard).toHaveBeenCalledWith(`presence:${meetingId}`);
+    expect(res.items[0]).toMatchObject({ onlineParticipants: 0 });
+    expect(res.items[1]).toMatchObject({ onlineParticipants: 0 });
+  });
 });
 
 describe('getMyStats', () => {
@@ -700,6 +716,47 @@ describe('handleMediaEvent', () => {
     await service.handleMediaEvent(left());
 
     expect(redis.srem).not.toHaveBeenCalled();
+  });
+
+  // Trang phòng tải lại để cập nhật số người đang trong buổi học — chỉ khi presence thật sự đổi
+  it('joined: người mới vào presence (SADD trả 1) → room:changed cho thành viên phòng', async () => {
+    const { service, meetingModel, realtime } = build();
+    meetingModel.findById.mockReturnValue(query(fakeMeeting()));
+
+    await service.handleMediaEvent(joined());
+
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({
+      actorId: null,
+      roomId,
+      userIds: ['member-1', 'member-2'],
+    });
+  });
+
+  it('joined: đã có trong presence (webhook gửi lại / tab thứ 2, SADD trả 0) → không room:changed', async () => {
+    const { service, meetingModel, redis, realtime } = build();
+    meetingModel.findById.mockReturnValue(query(fakeMeeting()));
+    redis.sadd.mockResolvedValue(0);
+
+    await service.handleMediaEvent(joined());
+
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
+  });
+
+  it('left: vừa ra khỏi presence (SREM trả 1) → room:changed; SREM trả 0 → không', async () => {
+    const { service, meetingModel, redis, realtime } = build();
+    meetingModel.findById.mockReturnValue(query(fakeMeeting()));
+
+    await service.handleMediaEvent(left());
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({
+      actorId: null,
+      roomId,
+      userIds: ['member-1', 'member-2'],
+    });
+
+    realtime.publishRoomChanged.mockClear();
+    redis.srem.mockResolvedValue(0);
+    await service.handleMediaEvent(left());
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
   });
 
   it('room_finished, phòng còn ACTIVE → AUTO_EMPTY với endedAt adapter tính sẵn', async () => {
