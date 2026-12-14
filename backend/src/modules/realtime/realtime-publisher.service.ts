@@ -11,6 +11,12 @@ export class RealtimePublisher {
     this.namespace = namespace;
   }
 
+  // §7.6: instance sắp tắt → báo mọi socket ĐANG nối vào instance này (local: không đi qua Redis adapter
+  // sang instance khác). Payload {} theo §9.
+  publishServerDraining() {
+    this.requireNamespace().local.emit('server:draining', {});
+  }
+
   publishChatMessage(input: {
     seq: number;
     actorId: string;

@@ -221,6 +221,19 @@ describe('MeetingGateway chat events', () => {
     );
   });
 
+  it('Redis lỗi khi dọn presence (vd đã quit lúc tắt) → không ném ra ngoài, phòng sau vẫn được dọn', async () => {
+    // Nest gọi handleDisconnect không await / catch → lỗi lọt ra là unhandled rejection, Node 20 tắt process exit 1
+    const { gateway, redis, socket, fetchSockets } = build();
+    const otherRoomId = '507f1f77bcf86cd799439099';
+    socket.data.presenceRoomIds = [roomId, otherRoomId];
+    fetchSockets.mockResolvedValue([]);
+    redis.srem.mockRejectedValueOnce(new Error('The client is closed'));
+
+    await expect(gateway.handleDisconnect(socket as any)).resolves.toBeUndefined();
+
+    expect(redis.srem).toHaveBeenCalledWith(`room-presence:${otherRoomId}`, userId);
+  });
+
   it('emits persisted messages to the room with the standard envelope', async () => {
     const { gateway, chat, emit, socket } = build();
 

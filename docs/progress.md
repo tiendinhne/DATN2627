@@ -1637,3 +1637,49 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Lần 2 — tự cập nhật (user chọn phương án B):** lần đầu chỉ sửa nguồn dữ liệu, user thử thì thấy "Chưa có ai" dù đang họp. Hai nguyên nhân: (1) backend Docker vẫn chạy code cũ — `nest --watch` không thấy file đổi (bind mount từ ổ Windows), `dist/` chưa có `onlineParticipants`; (2) không có event khi vào / rời — `room:changed` lúc bắt đầu buổi học tới **trước** khi host vào LiveKit (presence = 0), sau đó không còn gì báo về. Sửa: webhook `participant_joined` / `participant_left` gửi `room:changed` khi `SADD` / `SREM` trả 1 (webhook gửi lại, tab thứ 2 không gửi). Frontend không đổi (đã nghe `room:changed`). Ghi sửa đổi vào ADR-040, PROJECT_CONTEXT §9, `endpoint.md`.
 - **Kiểm tra:** test mới viết trước, thấy fail rồi mới sửa; backend `vitest` **479/479 PASS**. Backend `tsc` 9 lỗi, đúng bằng số trước khi sửa (`whiteboard.lua.spec.ts`, `test/app.e2e-spec.ts`). Frontend `tsc` exit 0. Sau `docker compose restart backend`, **user thử trên trình duyệt: hoạt động** (2026-12-14).
 - **Commit:** chưa (user tự commit).
+
+## 2026-12-14 — `/health` và `/ready` (A6, PROJECT_CONTEXT §7.6)
+
+- **Vì sao:** rà soát chức năng mục A6 — `modules/health` chưa có controller; load balancer + nhiều instance (mục tiêu chấm điểm) cần liveness / readiness. Truy vết: PROJECT_CONTEXT §7.6.
+- **Đã làm:**
+  - `HealthController` (không `JwtAuthGuard`): `GET /health` → `{ status: "ok" }`, không kiểm DB; `GET /ready` → ping Mongo (`connection.db.admin().ping()`) + Redis (`RedisService.ping()` mới) song song, mỗi phép tối đa `PING_TIMEOUT_MS = 2000` → `200` hoặc `503 { status: "error", mongo, redis }`.
+  - `HealthModule` (chỉ controller; Redis global, Connection từ `MongooseModule.forRoot`) đưa vào `AppModule`. Thư mục `dto/`, `schemas/` (chỉ `.gitkeep`) để nguyên.
+  - Thời hạn 2 s là bắt buộc: client `redis` 4.7.1 mặc định xếp lệnh vào hàng đợi khi mất kết nối → `PING` treo, không báo lỗi.
+  - Docs: `endpoint.md` mục Health.
+- **Không làm (phần còn lại của §7.6, task riêng):** bắt `SIGTERM` → `server:draining` → chờ ~10 s → đóng; cấu hình nginx / LB (`infrastructure/nginx/conf.d` còn trống).
+- **Kiểm tra:**
+  - `health.controller.spec.ts` 6 test (viết trước, thấy fail rồi mới code): `/health` không đụng DB; cả hai lên → 200; Mongo lỗi / chưa kết nối → 503; Redis lỗi → 503; ping treo quá 2 s → `down`.
+  - Backend `vitest` **485/485 PASS**, `build` + `lint` exit 0, `tsc` chỉ còn 2 lỗi có sẵn.
+  - Chạy thật trên Docker: bình thường `/health` 200, `/ready` 200 (~0,03 s); `docker stop redis` → `/ready` 503 `redis: down` sau 2,02 s, `/health` vẫn 200; bật lại → 200; `docker stop mongo` → 503 `mongo: down` sau 2,03 s; bật lại → 200 (không cần restart backend).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-14 — Graceful shutdown khi nhận `SIGTERM` (phần còn lại của PROJECT_CONTEXT §7.6)
+
+- **Vì sao:** load balancer / deploy thu hồi instance đang có kết nối; §7.6 yêu cầu ngừng nhận mới → `server:draining` → chờ ~10 s → đóng, client tự reconnect.
+- **Đã làm:**
+  - `ShutdownService` (`modules/health`): `drain()` bật cờ draining, gọi `RealtimePublisher.publishServerDraining()` (`namespace.local.emit('server:draining', {})` — chỉ socket của instance này), chờ `DRAIN_MS = 10_000`. Cờ là trạng thái của chính process đang tắt, không theo user / room → không vi phạm ràng buộc stateless.
+  - `GET /ready` khi draining → `503 { status: "draining" }`, không ping DB.
+  - `main.ts`: `process.once('SIGTERM')` → `drain()` → `app.close()` → `process.exit(0)` (client pub/sub của Redis adapter không do Nest đóng).
+  - `docker-compose.yml`: backend `stop_grace_period: 20s` (mặc định 10 s sẽ SIGKILL giữa lúc rút).
+  - Frontend không sửa: 1 instance thì reconnect sớm vẫn rơi vào chính instance đang tắt; client Socket.IO tự reconnect khi bị `transport close`.
+  - Docs: PROJECT_CONTEXT §9 (`server:draining`), `endpoint.md` (mục Health + Tắt instance).
+- **Lệch so với thiết kế đã duyệt:** thiết kế ghi `app.enableShutdownHooks()` + `beforeApplicationShutdown`. Đọc `@nestjs/core` đang cài: `close()` gọi `callDestroyHook()` (`onModuleDestroy` — `RedisService` đóng Redis) **trước** `callBeforeShutdownHook()` → Redis đã đóng ngay trong 10 s chờ. Đổi sang tự bắt `SIGTERM` trong `main.ts`, rút xong mới `app.close()`. Hành vi bên ngoài giữ nguyên.
+- **Kiểm tra:**
+  - Test viết trước, thấy fail rồi mới code: `shutdown.service.spec.ts` (2), `health.controller.spec.ts` thêm ca draining, `realtime-publisher.service.spec.ts` thêm ca `local.emit`. Backend `vitest` **489/489 PASS**, `build` + `lint` exit 0, `tsc` chỉ còn 2 lỗi có sẵn.
+  - Chạy thật (`docker stop backend-dev`, script đồ bỏ nối socket + gọi `/ready` mỗi 0,3 s): t = 4,00 s gửi stop → socket nhận `server:draining {}` ngay, `/ready` 200 → **503 draining** (4,09 s); t = 14,06 s socket bị ngắt `transport close` (đúng 10 s sau); container `Exited (0)` — thoát sạch, không bị SIGKILL; `docker stop` mất 14,59 s < 20 s. `SIGTERM` đi qua được `npm run start:dev` → nest CLI tới process Node.
+- **Chưa làm:** nginx / load balancer 2 instance (bước sau) — khi có thì kiểm client reconnect sang instance còn lại.
+- **Commit:** chưa (user tự commit).
+
+### Sửa theo review A6 (2026-12-14)
+- **Issue 2 (xác minh + tái hiện thật trước khi sửa):** socket đang ở trang phòng (có presence) rồi `docker stop` → container **exit 1**, log `ClientClosedError: The client is closed` từ `redis.srem` trong `removeRoomPresence` ← `handleDisconnect`. Gốc: `app.close()` quit Redis (`callDestroyHook`) trước khi `dispose()` đóng Socket.IO; Nest gọi `handleDisconnect` không `await` / `catch` (`@nestjs/websockets` `web-sockets-controller.js`); image `node:20-alpine` thoát khi có unhandled rejection. Lần đo trước ra `Exited (0)` vì socket thử không vào trang phòng. Sửa: `try/catch` từng phòng trong vòng dọn presence của `handleDisconnect`, chỉ log, presence còn lại hết hạn theo TTL. Test viết trước (`meeting.gateway.spec.ts`: `srem` reject → không ném ra ngoài, phòng sau vẫn được dọn), thấy fail rồi mới sửa. Chạy lại kịch bản thật → **exit 0**, log `Không dọn được presence phòng … The client is closed`.
+- **Issue 1 (không thêm code, ghi phần lệch):** "ngừng nhận kết nối mới" giao cho load balancer qua `/ready`; server vẫn `listen` trong 10 s rút. Đã đối chiếu tài liệu NGINX: health check chủ động (`health_check`) chỉ có ở NGINX Plus, bản OSS chỉ thụ động (`max_fails` / `fail_timeout`) → ghi giới hạn vào PROJECT_CONTEXT §7.6 (`[phát sinh kỹ thuật]`), chốt cách xử lý ở task nginx.
+- **Minor:** `main.ts` lỗi khi tắt → `process.exit(1)` thay vì che thành 0; chú thích `SIGTERM` lần 2 tắt ngay (cố ý); thêm **ADR-043**. Không thêm test Mongo treo > 2 s (dùng chung `probe` với ca Redis treo đã có test).
+- **Kiểm tra:** backend `vitest` **490/490 PASS**, `build` + `lint` exit 0, `tsc` chỉ còn 2 lỗi có sẵn.
+
+## 2026-12-14 — NGINX load balancer, 2 backend instance (ADR-044)
+- **Thiết kế** qua 1 vòng review: sửa 2 khẳng định sai của bản đầu (TTL 600 s → phải `valid`; DNS không bỏ IP khi đang rút), thêm `healthcheck` + `depends_on: service_healthy`, bỏ ý thêm `instance` vào `/health` (dùng `$upstream_addr` trong access log NGINX, không đổi contract). Số đo bản thử ở ADR-044.
+- **Code:** `infrastructure/nginx/conf.d/default.conf` (mới); `docker-compose.yml`: service `nginx` (cổng 3001), backend bỏ `container_name` + `ports`, thêm `healthcheck` `/ready`. Mặc định 1 instance; `--scale backend=2` khi cần.
+- **Lỗi gặp lúc làm:** healthcheck `wget http://localhost:3001/ready` luôn fail (`Connection refused`) vì `localhost` trong alpine ra `::1`, backend chỉ nghe IPv4 → đổi sang `127.0.0.1`.
+- **Kiểm thật trên project (script đồ bỏ `lb-e2e.mjs`, chạy 2 lần, 15/15 PASS mỗi lần):** scale 1→2 dưới tải 0 lỗi (347 / 396 / 529 request qua các lần chạy); NGINX dùng instance mới 1,4–2,1 s sau khi healthy; 40 GET chia 20/20; Socket.IO khác instance trao đổi `meeting:hand` / `meeting:reaction` được; `docker stop` instance của member → `server:draining`, ngắt sau ~10,3 s, tự nối lại vào instance còn lại, snapshot đúng, exit 0; REST lúc dừng 0 lỗi.
+- **Lệch / ghi chú:** tên container backend đổi thành `datn2627-backend-N` (lệnh `docker logs backend-dev` trong các plan cũ không còn đúng, để nguyên vì là lịch sử); CLAUDE.md thêm lệnh scale và lệnh dừng `nginx` trước khi debug native. Chưa làm: HTTPS/443, log `instanceId` bằng pino (task observability), đo E1/E2.
+- **Commit:** chưa (user tự commit).

@@ -30,6 +30,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return this.client;
   }
 
+  // GET /ready kiểm Redis còn trả lời (Redis sập thì lệnh xếp hàng chờ → người gọi tự đặt thời hạn)
+  async ping(): Promise<string> {
+    return this.client.ping();
+  }
+
   async get(key: string): Promise<string | null> {
     return this.client.get(key);
   }

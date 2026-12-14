@@ -13,6 +13,7 @@ import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module.js
 import { RedisModule } from './common/redis.module.js';
 import { ObjectStorageModule } from './common/object-storage.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { HealthModule } from './modules/health/health.module.js';
 
 
 @Module({
@@ -33,6 +34,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     RealtimeModule,
     AiAssistantModule,
     NotificationsModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

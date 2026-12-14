@@ -92,7 +92,13 @@ export class MeetingGateway
     this.logger.log(`Client disconnected: ${socket.id}`);
     const roomIds: string[] = socket.data.presenceRoomIds ?? [];
     for (const roomId of roomIds) {
-      await this.removeRoomPresence(socket, roomId, false);
+      // Nest gọi handleDisconnect không await / catch: lỗi lọt ra là unhandled rejection → Node 20 tắt cả process.
+      // Gặp thật khi tắt instance (Redis đã quit trước lúc Socket.IO đóng). Bỏ qua: presence tự hết hạn theo TTL.
+      try {
+        await this.removeRoomPresence(socket, roomId, false);
+      } catch (err) {
+        this.logger.error(`Không dọn được presence phòng ${roomId} khi ngắt kết nối: ${err}`);
+      }
     }
   }
 

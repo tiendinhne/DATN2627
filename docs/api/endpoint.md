@@ -5,6 +5,23 @@ Khi code xong module/api. phải thêm chi tiết api đó là gì, request/resp
 Phân chia thêm từng nhóm module riêng biệt
 Vd: Auth,...
 
+## Health (PROJECT_CONTEXT §7.6)
+
+Công khai, không cần token — load balancer gọi để biết instance còn sống / sẵn sàng. Response chỉ có up / down.
+
+### GET /health
+Liveness: process còn chạy. **Không** kiểm Mongo / Redis (Mongo chập chờn không làm LB coi mọi instance là chết).
+- `200`: `{ status: "ok" }`
+
+### GET /ready
+Readiness: ping Mongo (`admin().ping()`) và Redis (`PING`) song song, mỗi phép tối đa 2 s (Redis sập thì lệnh xếp hàng chờ, Mongo treo có thể chờ ~30 s).
+- `200`: `{ status: "ok", mongo: "up", redis: "up" }`
+- `503`: `{ status: "error", mongo: "up" | "down", redis: "up" | "down" }` — LB ngừng chuyển request mới vào instance
+- `503`: `{ status: "draining" }` — instance đã nhận `SIGTERM`, đang rút kết nối (không ping DB)
+
+### Tắt instance (`SIGTERM`)
+`main.ts` tự bắt `SIGTERM`: bật cờ draining (`/ready` → 503) + phát `server:draining {}` tới socket của instance này → chờ 10 s (`DRAIN_MS`) → `app.close()` → thoát. Không dùng `enableShutdownHooks` vì Nest gọi `onModuleDestroy` (đóng Redis) trước `beforeApplicationShutdown`. `docker-compose` đặt `stop_grace_period: 20s` cho backend.
+
 ## Auth
 
 Hai loại token (ADR-023):

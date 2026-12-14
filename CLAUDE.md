@@ -99,6 +99,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 ```powershell
 docker compose up -d --build mongo redis livekit backend nginx   # dev: mọi thứ trừ frontend (ADR-016, sửa đổi 2026-11-12)
 docker compose logs -f backend
+docker compose up -d --scale backend=2 backend   # 2 instance sau nginx (mặc định 1) — ADR-044
+docker compose up -d --scale backend=1 backend   # về lại 1 instance
 
 # Frontend dev chạy native (terminal riêng) — không chạy frontend trong Docker khi dev
 Set-Location frontend
@@ -107,7 +109,8 @@ npm run dev                         # cổng 3000
 
 # docker compose up -d --build      # cả hệ thống kể cả frontend — chỉ khi cần một lệnh cho tất cả (chậm, xem ADR-016)
 
-# Chỉ khi chạy test / debug backend ngoài Docker (tắt container backend trước)
+# Chỉ khi chạy test / debug backend ngoài Docker: tắt cả nginx lẫn backend trước (nginx giữ cổng 3001, ADR-044)
+docker compose stop nginx backend
 Set-Location backend
 npm install
 npx vitest run                      # test backend
