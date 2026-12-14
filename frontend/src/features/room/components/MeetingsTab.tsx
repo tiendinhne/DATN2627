@@ -43,13 +43,26 @@ export function MeetingsTab({
           <h2>Lịch sử cuộc họp</h2>
           <p>Mỗi cuộc họp có bảng vẽ và nội dung cộng tác riêng</p>
         </div>
-        <button
-          className="button primary"
-          onClick={onStartMeeting || (() => onMeeting())}
-          type="button"
-        >
-          <Video size={16} /> Bắt đầu cuộc họp
-        </button>
+        {/* Đang có buổi học → vào buổi đó, không mở hộp thoại tạo mới. Chưa có → chỉ HOST được bắt đầu */}
+        {activeMeeting ? (
+          <button
+            className="button primary"
+            onClick={() => onMeeting(activeMeeting.id)}
+            type="button"
+          >
+            <Video size={16} /> Tham gia cuộc họp
+          </button>
+        ) : (
+          isHost && (
+            <button
+              className="button primary"
+              onClick={onStartMeeting || (() => onMeeting())}
+              type="button"
+            >
+              <Video size={16} /> Bắt đầu cuộc họp
+            </button>
+          )
+        )}
       </div>
 
       {displayMeetings.length === 0 ? (

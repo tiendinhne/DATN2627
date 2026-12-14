@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { io } from "socket.io-client";
+import { io, type Socket } from "socket.io-client";
 import type { Collaborator, ExcalidrawImperativeAPI, SocketId } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconcile";
@@ -125,10 +125,19 @@ export function useWhiteboardSync({
   });
   // id → version đã gửi đi hoặc nhận về gần nhất: chỉ gửi phần đổi + chống echo (spec §9)
   const syncedVersions = useRef(new Map<string, number>());
+  // Token mới nhất trong ref: refresh token (~14 phút) không làm đóng socket → không gửi meeting:leave (hạ tay), không huỷ AI
+  const tokenRef = useRef(token);
+  const socketRef = useRef<Socket | null>(null);
+  const hasToken = Boolean(token);
+  useEffect(() => {
+    tokenRef.current = token;
+    // Socket bị server từ chối (token cũ hết hạn) thì không tự thử lại → có token mới thì nối lại
+    if (token && socketRef.current && !socketRef.current.active) socketRef.current.connect();
+  }, [token]);
 
   useEffect(() => {
     // Chưa có meeting / token / Excalidraw chưa sẵn sàng → bảng chạy local
-    if (!api || !token || !meetingId) return;
+    if (!api || !hasToken || !meetingId) return;
 
     let lib: ExcalidrawLib | null = null;
     let disposed = false;
@@ -151,8 +160,9 @@ export function useWhiteboardSync({
     };
 
     // Kết nối sau khi tải xong thư viện → snapshot không bao giờ tới trước reconcileElements
+    // auth dạng hàm: socket.io-client gọi lại mỗi lần (re)connect → luôn gửi token mới nhất
     const socket = io(`${API_BASE_URL}/meeting`, {
-      auth: { token },
+      auth: (cb) => cb({ token: tokenRef.current }),
       transports: ["websocket"],
       autoConnect: false,
     });
@@ -379,7 +389,9 @@ export function useWhiteboardSync({
     // Next.js SSR: chỉ tải thư viện ở trình duyệt (giống WhiteboardCanvas dùng next/dynamic)
     void import("@excalidraw/excalidraw").then((module) => {
       lib = module;
-      if (!disposed) socket.connect();
+      if (disposed) return;
+      socketRef.current = socket; // chỉ ghi sau khi có thư viện → effect token không nối sớm trước reconcile
+      socket.connect();
     });
 
     return () => {
@@ -395,8 +407,9 @@ export function useWhiteboardSync({
       clearInterval(idleTimer);
       if (socket.connected) socket.emit("meeting:leave", { meetingId });
       socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
     };
-  }, [api, token, meetingId, notConnected]);
+  }, [api, hasToken, meetingId, notConnected]);
 
   const onChange = useCallback(() => handlersRef.current.onChange(), []);
   const onPointerUpdate = useCallback(

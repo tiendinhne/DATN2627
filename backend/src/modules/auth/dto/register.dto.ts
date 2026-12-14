@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
@@ -12,6 +13,8 @@ export class RegisterDto {
   })
   username!: string;
 
+  // Cắt khoảng trắng trước khi kiểm (giống UpdateProfileDto): "   " → "" → 400, không lọt xuống Mongoose thành 500
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1, { message: 'Display name không được để trống' })
   @MaxLength(20, { message: 'Display name tối đa 20 ký tự' })

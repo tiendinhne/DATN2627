@@ -131,6 +131,8 @@ Giải phóng bằng Lua script kiểm tra token khớp, tránh xoá nhầm lock
 
 Auto-scale sẽ thu hồi instance đang có kết nối. Cần: `GET /health` (liveness) và `GET /ready` (kiểm tra Mongo + Redis); bắt `SIGTERM` → ngừng nhận kết nối mới → emit `server:draining` → chờ ~10s → đóng; client tự reconnect sang instance khác, gửi lại `meeting:join` và nhận full snapshot (ADR-029).
 
+**Cách làm thực tế (ADR-043)** `[phát sinh kỹ thuật]`: "ngừng nhận kết nối mới" **giao cho load balancer qua `/ready`** (trả `503 draining` ngay khi nhận `SIGTERM`); trong 10 s rút, server vẫn `listen` và Socket.IO vẫn nhận handshake. Không chặn handshake trong middleware vì client Socket.IO **không tự reconnect** khi middleware từ chối → phải sửa thêm frontend. Giới hạn: NGINX bản open-source chỉ có health check **thụ động** (`max_fails` / `fail_timeout`); health check chủ động (`health_check`, đọc `/ready`) là của NGINX Plus (đối chiếu tài liệu NGINX) → sau NGINX OSS, kết nối mới trong 10 s vẫn có thể vào instance đang tắt và bị đóng ở cuối, client tự reconnect. AWS ALB (E5) đọc `/ready` chủ động. Đã chốt ở ADR-044: NGINX phân giải lại `backend` mỗi 1 s và nối thất bại nhanh (1 s) để chuyển sang instance khác; đo trên project 2 lần × 300 request trong lúc `docker stop` một instance → 0 lỗi, socket tự nối lại vào instance còn lại và nhận lại snapshot. Bản thử (đồ bỏ) từng gặp vài 504 ngay sau khi instance thoát → ghi là giới hạn.
+
 ### 7.7 Không dựng integration event bus riêng
 
 Socket.IO Redis adapter đã lo toàn bộ fan-out giữa các instance, và backend không giữ state trong RAM nên không có cache nào cần invalidate cross-instance. Thêm một message bus nữa sẽ vi phạm nguyên tắc "mỗi công nghệ phải có lý do" mà không giải quyết vấn đề nào có thật.
@@ -197,7 +199,7 @@ Socket.IO **chỉ** cho application data. Không bao giờ audio/video/screen.
 | `chat:new` | envelope chuẩn, `data: { message }` — emit tới `room:{roomId}`; client lọc theo `meetingId` cho khung chat meeting |
 | `chat:typing` | envelope `seq: null`, `meetingId: null`, `data: { displayName, isTyping }` — volatile tới `room:{roomId}` trừ người gửi; chỉ Room Chat `[phát sinh kỹ thuật]` |
 | `room:access_revoked` | envelope chuẩn, `data: { reason: 'LEFT' \| 'KICKED' \| 'DISSOLVED' }`; phát tới `user:{id}` (LEFT/KICKED: người đó; DISSOLVED: mọi thành viên), rồi server ép socket rời cả `room:{roomId}` và `room-page:{roomId}` |
-| `room:changed` | envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` null khi hệ thống tự kết thúc buổi học. Phát tới `user:{id}` của mọi thành viên khi sửa phòng, có người vào / được thêm / bị kick / rời, bắt đầu hoặc kết thúc buổi học (trừ khi giải tán); và tới người liên quan chưa là thành viên (người xin vào / được mời) khi yêu cầu / lời mời đổi trạng thái (ADR-042, spec membership §5.2). Client tự gọi lại REST `[phát sinh kỹ thuật]` (ADR-040) |
+| `room:changed` | envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` null khi hệ thống tự kết thúc buổi học hoặc khi có người vào / rời buổi học. Phát tới `user:{id}` của mọi thành viên khi sửa phòng, có người vào / được thêm / bị kick / rời, bắt đầu hoặc kết thúc buổi học (trừ khi giải tán), có người vào / rời buổi học (để cập nhật số người đang họp, 2026-12-14); và tới người liên quan chưa là thành viên (người xin vào / được mời) khi yêu cầu / lời mời đổi trạng thái (ADR-042, spec membership §5.2). Client tự gọi lại REST `[phát sinh kỹ thuật]` (ADR-040) |
 | `notification:new` | envelope `seq: null`, `meetingId: null`, `data: { notification: { id, type, roomId, text, createdAt } }`; tới `user:{id}` của từng người nhận, không gửi cho người thực hiện. Bản lưu ở Redis `notifications:{userId}` cho người offline `[phát sinh kỹ thuật]` (ADR-041) |
 | `wb:ops` | envelope, `data: { elements[] }` — chỉ element thắng, kênh `meeting:{id}` trừ người gửi |
 | `wb:pointer` | envelope `seq` null, `data: { userId, displayName, x, y, tool, button }` — volatile |
@@ -205,7 +207,7 @@ Socket.IO **chỉ** cho application data. Không bao giờ audio/video/screen.
 | `meeting:hand` | envelope `seq: null`, `data: { userId, raised }` — kênh `meeting:{id}` kể cả người gửi; `meeting:leave` tự hạ tay `[phát sinh kỹ thuật]` (spec `docs/task/reaction/reaction_spec.md`) |
 | `ai:result` | envelope `seq: null`, `data: { requestId, diagram }` — chỉ socket người yêu cầu |
 | `ai:status` | envelope `seq: null`, `data: { requestId, status: 'failed', code, message }` — chỉ socket người yêu cầu |
-| `server:draining` | `{}` |
+| `server:draining` | `{}` — instance nhận `SIGTERM` (§7.6) báo các socket **đang nối vào chính nó** (`namespace.local`, không qua Redis adapter); ~10 s sau server đóng, client tự reconnect |
 | `error` | `{ statusCode, error, message, details? }` |
 
 Quyền: `room:subscribe`, `chat:send` luôn gọi `RoomAccessService.assertRoomAccess`; có `meetingId` thì thêm `assertMeetingTag`. Chi tiết: spec chat-room-scope.
@@ -409,6 +411,8 @@ Không mời được 20 người thật, và một laptop không chạy nổi 2
 ---
 
 ## 18. Deployment
+
+**Dev (Docker Compose, ADR-044)** `[phát sinh kỹ thuật]`: NGINX (`nginx:1.28.0-alpine`, `infrastructure/nginx/conf.d/default.conf`) nghe cổng **3001** của máy — đúng chỗ backend cũ, nên frontend, callback Google OAuth, webhook LiveKit không đổi. Backend không publish cổng; scale bằng `docker compose up -d --scale backend=N` (mặc định 1). NGINX thấy instance mới qua DNS Docker (`resolve`, `valid=1s`), round-robin, không sticky (ADR-006). Deploy thật (443, HTTPS, TURN) bổ sung ở task deploy.
 
 ## 19. Stack và cấu trúc code
 

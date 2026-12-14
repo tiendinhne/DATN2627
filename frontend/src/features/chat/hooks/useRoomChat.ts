@@ -97,9 +97,17 @@ export function useRoomChat({
   );
   const isTypingRef = useRef(false);
   const lastTypingSentAtRef = useRef(0);
+  // Token mới nhất trong ref: refresh token (~14 phút) không làm đóng / mở lại socket chat
+  const tokenRef = useRef(token);
+  const hasToken = Boolean(token);
+  useEffect(() => {
+    tokenRef.current = token;
+    // Socket bị server từ chối (token cũ hết hạn) thì không tự thử lại → có token mới thì nối lại
+    if (token && socketRef.current && !socketRef.current.active) socketRef.current.connect();
+  }, [token]);
 
   useEffect(() => {
-    if (!token || !roomId || !/^[a-f\d]{24}$/i.test(roomId)) {
+    if (!hasToken || !roomId || !/^[a-f\d]{24}$/i.test(roomId)) {
       setMessages([]);
       setError("");
       setIsLoadingHistory(false);
@@ -115,7 +123,8 @@ export function useRoomChat({
 
     if (readOnly) {
       chatService
-        .getRoomMessages(token, roomId, currentUserId ?? "", meetingId)
+        // Token lấy từ ref (deps dùng hasToken, không theo từng lần refresh token)
+        .getRoomMessages(tokenRef.current ?? "", roomId, currentUserId ?? "", meetingId)
         .then((history) => {
           if (!cancelled) setMessages(history);
         })
@@ -133,12 +142,14 @@ export function useRoomChat({
 
     setConnectionState("connecting");
 
-    const socket = chatService.connect(token);
+    const socket = chatService.connect(() => tokenRef.current);
     socketRef.current = socket;
 
     const loadHistory = () => {
+      const authToken = tokenRef.current;
+      if (!authToken) return;
       chatService
-        .getRoomMessages(token, roomId, currentUserId ?? "", meetingId)
+        .getRoomMessages(authToken, roomId, currentUserId ?? "", meetingId)
         .then((history) => {
           if (!cancelled) {
             setMessages((current) => mergeMessages(current, history));
@@ -248,7 +259,7 @@ export function useRoomChat({
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
-  }, [token, roomId, currentUserId, meetingId, typingEnabled, readOnly]);
+  }, [hasToken, roomId, currentUserId, meetingId, typingEnabled, readOnly]);
 
   const setTyping = useCallback(
     (isTyping: boolean) => {

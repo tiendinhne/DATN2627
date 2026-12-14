@@ -272,3 +272,18 @@ describe('RealtimePublisher notification', () => {
     expect(namespace.to).not.toHaveBeenCalled();
   });
 });
+
+describe('RealtimePublisher server:draining', () => {
+  it('chỉ phát tới socket của instance này (local), không qua Redis adapter sang instance khác', () => {
+    const emit = vi.fn();
+    const namespace = { local: { emit }, emit: vi.fn(), to: vi.fn() };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+
+    publisher.publishServerDraining();
+
+    expect(emit).toHaveBeenCalledWith('server:draining', {});
+    expect(namespace.emit).not.toHaveBeenCalled();
+    expect(namespace.to).not.toHaveBeenCalled();
+  });
+});

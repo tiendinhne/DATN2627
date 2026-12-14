@@ -221,6 +221,19 @@ describe('MeetingGateway chat events', () => {
     );
   });
 
+  it('Redis lỗi khi dọn presence (vd đã quit lúc tắt) → không ném ra ngoài, phòng sau vẫn được dọn', async () => {
+    // Nest gọi handleDisconnect không await / catch → lỗi lọt ra là unhandled rejection, Node 20 tắt process exit 1
+    const { gateway, redis, socket, fetchSockets } = build();
+    const otherRoomId = '507f1f77bcf86cd799439099';
+    socket.data.presenceRoomIds = [roomId, otherRoomId];
+    fetchSockets.mockResolvedValue([]);
+    redis.srem.mockRejectedValueOnce(new Error('The client is closed'));
+
+    await expect(gateway.handleDisconnect(socket as any)).resolves.toBeUndefined();
+
+    expect(redis.srem).toHaveBeenCalledWith(`room-presence:${otherRoomId}`, userId);
+  });
+
   it('emits persisted messages to the room with the standard envelope', async () => {
     const { gateway, chat, emit, socket } = build();
 
@@ -245,6 +258,38 @@ describe('MeetingGateway chat events', () => {
         data: { message: expect.objectContaining({ id: 'message-id' }) },
       }),
     );
+  });
+
+  it('chat:send gửi liền nhau trên 1 kết nối → lưu + phát đúng thứ tự gửi (tin trước lưu chậm vẫn đứng trước)', async () => {
+    const { gateway, chat, emit, socket } = build();
+    const saved: string[] = [];
+    // Tin m1 lưu chậm 20 ms, m2 lưu ngay — không xếp hàng thì m2 sẽ được lưu / phát trước
+    chat.sendMessage.mockImplementation(async (_userId: string, _name: string, dto: { content: string }) => {
+      if (dto.content === 'm1') await new Promise((resolve) => setTimeout(resolve, 20));
+      saved.push(dto.content);
+      return { created: true, message: { id: dto.content, roomId, content: dto.content } };
+    });
+    const send = (content: string) =>
+      gateway.handleChatSend(socket as any, { roomId, clientMsgId: crypto.randomUUID(), content });
+
+    await Promise.all([send('m1'), send('m2')]);
+
+    expect(saved).toEqual(['m1', 'm2']);
+    const published = emit.mock.calls.filter(([event]) => event === 'chat:new').map(([, envelope]) => envelope.data.message.id);
+    expect(published).toEqual(['m1', 'm2']);
+  });
+
+  it('chat:send tin trước lỗi → tin sau vẫn được xử lý', async () => {
+    const { gateway, chat, socket } = build();
+    chat.sendMessage.mockRejectedValueOnce(new ForbiddenException());
+
+    await Promise.all([
+      gateway.handleChatSend(socket as any, { roomId, clientMsgId: crypto.randomUUID(), content: 'm1' }),
+      gateway.handleChatSend(socket as any, { roomId, clientMsgId: crypto.randomUUID(), content: 'm2' }),
+    ]);
+
+    expect(chat.sendMessage).toHaveBeenCalledTimes(2);
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 403 }));
   });
 
   it('does not send invalid payloads to the chat service', async () => {

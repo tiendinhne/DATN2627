@@ -1,5 +1,13 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-14 — Sửa 4 bug: đăng ký tên rỗng, thứ tự chat, returnUrl khi đăng ký, socket ngắt khi refresh token
+- **Bug 1 — `POST /auth/register` với `displayName` toàn khoảng trắng → 500.** Nguyên nhân: `RegisterDto` không trim nên `"    "` qua validate, Mongoose báo `required` → 500. Sửa: thêm `@Transform(trim)` giống `UpdateProfileDto` (giữ 1–20 ký tự) → 400 “Display name không được để trống”. Thêm `register.dto.spec.ts`.
+- **Bug 2 — tin chat gửi nhanh bị đảo thứ tự.** Nguyên nhân: Socket.IO chạy các event của cùng socket song song, `handleChatSend` nhiều `await` nên tin sau có thể lưu / lấy `seq` trước tin trước. Sửa: xếp hàng `chat:send` theo kết nối bằng promise chain trên `socket.data.chatQueue` (state của kết nối như `meetingRoomIds`, không phải Map module-level → không vi phạm ràng buộc stateless); tin trước lỗi thì tin sau vẫn chạy. `[phát sinh kỹ thuật]` — chỉ bảo đảm thứ tự trong một kết nối, giữa các user khác nhau vẫn theo thứ tự server nhận.
+- **Bug 3 — user mới mở link mời `/join/:code` đăng ký xong không vào phòng.** Nguyên nhân: nút chuyển login → register bỏ `returnUrl`, `RegisterForm` đăng ký xong luôn về `/dashboard`. Sửa: `LoginForm`, `RegisterForm`, `AuthLayout` (nút “Quay lại đăng nhập”) giữ `returnUrl` khi chuyển trang; `RegisterForm` đăng ký xong đi tới `safeReturnUrl(returnUrl)` (dùng lại hàm có sẵn).
+- **Bug 4 — mỗi lần refresh access token (~14 phút) socket chat và bảng vẽ đóng / mở lại** (chat mất tin cũ đã tải, bảng vẽ gửi `meeting:leave` → hạ tay, huỷ AI đang chờ). Nguyên nhân: `token` nằm trong deps của effect tạo socket trong `useRoomChat` và `useWhiteboardSync`. Sửa: giữ token trong `tokenRef`, deps dùng `hasToken`; socket dùng `auth` dạng hàm (socket.io-client 4.8.4 gọi lại mỗi lần (re)connect) để luôn gửi token mới nhất; `loadHistory` lấy token từ ref. Socket bị server từ chối vì token cũ hết hạn thì không tự thử lại → effect theo `token` gọi `socket.connect()` khi có token mới. Logout (token → null) vẫn đóng socket. Không đụng LiveKit.
+- **Kiểm tra:** backend `npx vitest run src/modules/auth src/modules/realtime src/modules/chat` 124 test pass (có 2 test mới thứ tự `chat:send` + 4 test `RegisterDto`; test thứ tự fail `['m2','m1']` trước khi sửa); `npm run build` pass. Rebuild container backend, chạy script gọi API thật qua nginx: register `displayName` khoảng trắng → 400; gửi m1..m8 liên tiếp 3 lần → nhận và DB đều đúng m1..m8 (seq 1..8). Frontend `npx tsc --noEmit` pass, `npm run lint` không lỗi (chỉ cảnh báo có sẵn); `git diff --check` pass. Bug 3, 4 chưa thử bằng trình duyệt.
+- **Commit:** `ace0a4f`. Merge `origin/dev` (2026-12-14): xung đột `useRoomChat.ts` — giữ `readOnly` của dev, deps dùng `hasToken`, nhánh `readOnly` lấy token từ `tokenRef`.
+
 ## 2026-12-14 — Menu cuộc họp: xem bảng vẽ và tin nhắn
 - **Đã làm:** nút `…` ở cuộc họp gần đây mở menu xem bảng vẽ (khi có bản vẽ) hoặc xem tin nhắn; tin nhắn được lọc theo meeting và chỉ đọc, tải bằng REST không mở thêm Socket.IO connection. Cuộc họp không có bảng vẽ vẫn cho xem tin nhắn.
 - **Nguồn gốc:** `[phát sinh kỹ thuật]` — cải thiện tra cứu nội dung cuộc họp, tái sử dụng API chat hiện có; không thêm endpoint.
@@ -1606,3 +1614,94 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Kiểm tra:** backend `vitest` **475/475 PASS**, `build` + `lint` exit 0, `tsc` (gồm spec) chỉ còn 2 lỗi có sẵn từ trước (`whiteboard.lua.spec.ts`, `test/app.e2e-spec.ts`); frontend `tsc` exit 0, `next lint` chỉ cảnh báo trong code của `dev`. Không chạy `next build` (cổng 3000 đang có dev server).
 - **Còn tồn (không do nhánh này):** `decisions.md` trên `dev` có ADR-040 / ADR-041 trùng số (Quên mật khẩu, Đang nhập trùng với `room:changed`, Chuông thông báo) → nên đổi thành ADR-043 / ADR-044.
 - **Commit:** chưa — merge đang ở trạng thái `--no-commit`, user tự commit.
+
+## 2026-12-13 — Mở buổi học sang tab mới
+
+- **Vì sao:** user muốn vào buổi học mà vẫn giữ trang đang xem; trước đây `router.push` chuyển hẳn sang trang meeting.
+- **Đã làm (chỉ frontend):**
+  - `RoomView` — "Tham gia": `window.open("", "meeting-<meetingId>")`; tab mới còn `about:blank` thì mới điều hướng, tab đã có buổi học thì chỉ `focus()` (không mở tab thứ 2 — LiveKit đá 1 tab vì trùng identity; không tải lại tab đang họp).
+  - `RoomView` — host "Bắt đầu ngay": mở tab trống **trước** `await startMeeting` (mở sau khi gọi API thì trình duyệt hay chặn popup), xong thì đặt `name = meeting-<id>` + điều hướng; API lỗi → đóng tab trống, báo lỗi ở tab phòng.
+  - Trình duyệt vẫn chặn tab mới (`window.open` trả `null`) → `router.push` trong tab hiện tại như cũ.
+  - `MeetingWorkspace.handleBack`: tab có `window.opener` (do trang phòng mở) → `window.close()`; dán link trực tiếp thì vẫn về trang phòng.
+  - Giữ nguyên trong cùng tab: xem lại bảng của buổi đã kết thúc (`/meetings/:id/board`).
+- **Đã kiểm khi thiết kế:** tab mới tự `/auth/refresh` bằng cookie (ADR-023); 2 tab refresh cùng lúc có ân hạn xoay vòng 10 s (`ROTATION_GRACE_MS`) nên không bị đăng xuất. Lựa chọn mic / camera của host vẫn đi qua URL.
+- **Kiểm tra:** `npx tsc --noEmit` exit 0, `next lint` 2 file sạch. Chưa thử trên trình duyệt.
+- **Sửa sau khi user thử (2026-12-14):** bấm "Rời cuộc họp" mà tab vẫn chạy buổi học. Gốc: `handleBack` gọi `window.close()` rồi dừng, coi như luôn đóng được; trình duyệt từ chối (chỉ tab script-closable mới đóng được — MDN) thì không có đường dự phòng, `LiveKitRoom` không bị tháo. Sửa: sau `window.close()` kiểm `window.closed` (chuẩn HTML: `true` ngay khi đóng được), còn `false` → điều hướng về trang phòng như cũ. Vì sao trình duyệt của user từ chối: chưa xác định (cần cảnh báo trong console). `tsc` exit 0, `next lint` sạch.
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-14 — Fix nút "Bắt đầu cuộc họp" khi phòng đang có buổi học
+
+- **Lỗi:** nút "Bắt đầu cuộc họp" ở `RoomHero` và đầu `MeetingsTab` luôn mở hộp thoại xem trước + gọi `POST /rooms/:id/meetings`, kể cả khi phòng đang có buổi học; thành viên thường cũng thấy nút. Host quay lại bấm nút này → 409, hoặc **tạo buổi mới** nếu buổi cũ là "buổi ma" (room LiveKit đã mất mà Mongo còn ACTIVE).
+- **Sửa (chỉ frontend):** đang có buổi học → nút thành "Tham gia cuộc họp", mở đúng buổi đó (`openMeetingTab`); chưa có → chỉ HOST thấy "Bắt đầu cuộc họp". `RoomHero` thêm prop `hasActiveMeeting`, `onJoinMeeting`.
+- **Đã test kịch bản trên backend Docker thật** (webhook LiveKit ký thật, script đồ bỏ ngoài repo): host rời → bấm bắt đầu lại → 409, chỉ 1 buổi ACTIVE; mọi người rời → `room_finished` → `AUTO_EMPTY`, `endedAt` = lúc người cuối rời, thời lượng từng người đúng. Backend đúng spec.
+- **Nguồn "phòng ma" ngày 12/12:** container LiveKit bị tạo lại (16:47:54Z) → mất room trong RAM, không có `room_finished` → Mongo kẹt ACTIVE tới khi host bấm bắt đầu → tự hồi phục chốt `endedAt = now` (dư thời lượng). Đây là giới hạn đã ghi ở spec meeting §14 mục 3, 7 — **giữ nguyên** theo quyết định của user.
+- **Kiểm tra:** frontend `npx tsc --noEmit` exit 0, `next lint` 3 file sạch. Không có test tự động (frontend chưa có framework test). Chưa thử trên trình duyệt.
+- **Dữ liệu test:** đã xoá khỏi Mongo dev (2 user, 1 phòng, 4 buổi học + participant, refresh token) và Redis (thông báo, `wb:closed` của 4 buổi test).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-14 — Sự cố môi trường dev: trình duyệt và backend dùng 2 LiveKit khác nhau
+
+- **Triệu chứng (user báo):** HOST bấm "Kết thúc" ở tab phòng, tab buổi học vẫn "Đã kết nối" video; chỉ bảng vẽ báo "Bạn chưa vào buổi học này".
+- **Gốc:** `backend/.env` (đổi 2026-12-09) trỏ `LIVEKIT_URL` / `LIVEKIT_PUBLIC_URL` sang LiveKit Cloud, trong khi `docker-compose.yml` ghi đè `LIVEKIT_URL=http://livekit:7880` cho container backend → backend tạo / xoá room / kick trên **LiveKit local**, còn trình duyệt nhận `livekitUrl` = **Cloud** và họp ở đó. Bằng chứng: log LiveKit local 40 phút không có người tham gia nào; room bị xoá (`API_DELETE`) vẫn trống. Hệ quả kèm theo: kick không đẩy được khỏi video; room local trống → `IDLE_TIMEOUT` sau 3 phút → webhook `room_finished` → backend tự kết thúc buổi học dù mọi người vẫn họp trên Cloud.
+- **Sửa (user chọn dùng LiveKit local):** `backend/.env` đổi `LIVEKIT_URL=http://localhost:7880`, `LIVEKIT_PUBLIC_URL=ws://localhost:7880` (giữ key / secret — LiveKit local nhận qua `LIVEKIT_KEYS`); `docker compose up -d backend` để nạp lại.
+- **Kiểm tra (script đồ bỏ ở scratchpad):** 4/4 PASS — join trả `livekitUrl = ws://localhost:7880`; LiveKit local chấp nhận token (`/rtc/validate` 200); kết thúc buổi học → LiveKit local `closing room … API_DELETE`.
+- **Ghi chú:** sau khi backend đổi `package.json` (vd `nodemailer` từ `dev`) phải `docker compose up -d --build backend` — image cài sẵn `node_modules`, chỉ mount `src`.
+
+## 2026-12-14 — Fix số "người đang trong buổi học" ở trang phòng
+
+- **Lỗi (user báo):** host ở một mình rời buổi học (không kết thúc), banner "Đang diễn ra" vẫn ghi "1 người đang trong buổi học".
+- **Gốc:** frontend lấy `totalParticipants` (số người khác nhau từng vào, chỉ ghi khi buổi học **kết thúc** → luôn `0` lúc `ACTIVE`), rồi `|| 1` biến 0 thành 1 → con số luôn là 1, có 3 người hay không còn ai cũng vậy.
+- **Sửa:**
+  - Backend `listMeetings`: thêm `onlineParticipants` = `SCARD presence:{meetingId}` cho meeting `ACTIVE` (mỗi phòng tối đa 1 → tối đa 1 lệnh Redis); meeting `ENDED` → `0`. Đọc Redis nên đúng khi nhiều instance.
+  - Frontend `RoomView` dùng `onlineParticipants`; `RoomOverviewTab` bỏ `|| 1`, bằng 0 thì hiện "Chưa có ai trong buổi học".
+  - `docs/api/endpoint.md` ghi field mới.
+- **Quyết định với user:** không bỏ khoảng chờ 3 phút trước khi tự kết thúc (bỏ chỉ che ca 1 người, còn làm host F5 / rớt mạng là kết thúc buổi học).
+- **Lần 2 — tự cập nhật (user chọn phương án B):** lần đầu chỉ sửa nguồn dữ liệu, user thử thì thấy "Chưa có ai" dù đang họp. Hai nguyên nhân: (1) backend Docker vẫn chạy code cũ — `nest --watch` không thấy file đổi (bind mount từ ổ Windows), `dist/` chưa có `onlineParticipants`; (2) không có event khi vào / rời — `room:changed` lúc bắt đầu buổi học tới **trước** khi host vào LiveKit (presence = 0), sau đó không còn gì báo về. Sửa: webhook `participant_joined` / `participant_left` gửi `room:changed` khi `SADD` / `SREM` trả 1 (webhook gửi lại, tab thứ 2 không gửi). Frontend không đổi (đã nghe `room:changed`). Ghi sửa đổi vào ADR-040, PROJECT_CONTEXT §9, `endpoint.md`.
+- **Kiểm tra:** test mới viết trước, thấy fail rồi mới sửa; backend `vitest` **479/479 PASS**. Backend `tsc` 9 lỗi, đúng bằng số trước khi sửa (`whiteboard.lua.spec.ts`, `test/app.e2e-spec.ts`). Frontend `tsc` exit 0. Sau `docker compose restart backend`, **user thử trên trình duyệt: hoạt động** (2026-12-14).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-14 — `/health` và `/ready` (A6, PROJECT_CONTEXT §7.6)
+
+- **Vì sao:** rà soát chức năng mục A6 — `modules/health` chưa có controller; load balancer + nhiều instance (mục tiêu chấm điểm) cần liveness / readiness. Truy vết: PROJECT_CONTEXT §7.6.
+- **Đã làm:**
+  - `HealthController` (không `JwtAuthGuard`): `GET /health` → `{ status: "ok" }`, không kiểm DB; `GET /ready` → ping Mongo (`connection.db.admin().ping()`) + Redis (`RedisService.ping()` mới) song song, mỗi phép tối đa `PING_TIMEOUT_MS = 2000` → `200` hoặc `503 { status: "error", mongo, redis }`.
+  - `HealthModule` (chỉ controller; Redis global, Connection từ `MongooseModule.forRoot`) đưa vào `AppModule`. Thư mục `dto/`, `schemas/` (chỉ `.gitkeep`) để nguyên.
+  - Thời hạn 2 s là bắt buộc: client `redis` 4.7.1 mặc định xếp lệnh vào hàng đợi khi mất kết nối → `PING` treo, không báo lỗi.
+  - Docs: `endpoint.md` mục Health.
+- **Không làm (phần còn lại của §7.6, task riêng):** bắt `SIGTERM` → `server:draining` → chờ ~10 s → đóng; cấu hình nginx / LB (`infrastructure/nginx/conf.d` còn trống).
+- **Kiểm tra:**
+  - `health.controller.spec.ts` 6 test (viết trước, thấy fail rồi mới code): `/health` không đụng DB; cả hai lên → 200; Mongo lỗi / chưa kết nối → 503; Redis lỗi → 503; ping treo quá 2 s → `down`.
+  - Backend `vitest` **485/485 PASS**, `build` + `lint` exit 0, `tsc` chỉ còn 2 lỗi có sẵn.
+  - Chạy thật trên Docker: bình thường `/health` 200, `/ready` 200 (~0,03 s); `docker stop redis` → `/ready` 503 `redis: down` sau 2,02 s, `/health` vẫn 200; bật lại → 200; `docker stop mongo` → 503 `mongo: down` sau 2,03 s; bật lại → 200 (không cần restart backend).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-14 — Graceful shutdown khi nhận `SIGTERM` (phần còn lại của PROJECT_CONTEXT §7.6)
+
+- **Vì sao:** load balancer / deploy thu hồi instance đang có kết nối; §7.6 yêu cầu ngừng nhận mới → `server:draining` → chờ ~10 s → đóng, client tự reconnect.
+- **Đã làm:**
+  - `ShutdownService` (`modules/health`): `drain()` bật cờ draining, gọi `RealtimePublisher.publishServerDraining()` (`namespace.local.emit('server:draining', {})` — chỉ socket của instance này), chờ `DRAIN_MS = 10_000`. Cờ là trạng thái của chính process đang tắt, không theo user / room → không vi phạm ràng buộc stateless.
+  - `GET /ready` khi draining → `503 { status: "draining" }`, không ping DB.
+  - `main.ts`: `process.once('SIGTERM')` → `drain()` → `app.close()` → `process.exit(0)` (client pub/sub của Redis adapter không do Nest đóng).
+  - `docker-compose.yml`: backend `stop_grace_period: 20s` (mặc định 10 s sẽ SIGKILL giữa lúc rút).
+  - Frontend không sửa: 1 instance thì reconnect sớm vẫn rơi vào chính instance đang tắt; client Socket.IO tự reconnect khi bị `transport close`.
+  - Docs: PROJECT_CONTEXT §9 (`server:draining`), `endpoint.md` (mục Health + Tắt instance).
+- **Lệch so với thiết kế đã duyệt:** thiết kế ghi `app.enableShutdownHooks()` + `beforeApplicationShutdown`. Đọc `@nestjs/core` đang cài: `close()` gọi `callDestroyHook()` (`onModuleDestroy` — `RedisService` đóng Redis) **trước** `callBeforeShutdownHook()` → Redis đã đóng ngay trong 10 s chờ. Đổi sang tự bắt `SIGTERM` trong `main.ts`, rút xong mới `app.close()`. Hành vi bên ngoài giữ nguyên.
+- **Kiểm tra:**
+  - Test viết trước, thấy fail rồi mới code: `shutdown.service.spec.ts` (2), `health.controller.spec.ts` thêm ca draining, `realtime-publisher.service.spec.ts` thêm ca `local.emit`. Backend `vitest` **489/489 PASS**, `build` + `lint` exit 0, `tsc` chỉ còn 2 lỗi có sẵn.
+  - Chạy thật (`docker stop backend-dev`, script đồ bỏ nối socket + gọi `/ready` mỗi 0,3 s): t = 4,00 s gửi stop → socket nhận `server:draining {}` ngay, `/ready` 200 → **503 draining** (4,09 s); t = 14,06 s socket bị ngắt `transport close` (đúng 10 s sau); container `Exited (0)` — thoát sạch, không bị SIGKILL; `docker stop` mất 14,59 s < 20 s. `SIGTERM` đi qua được `npm run start:dev` → nest CLI tới process Node.
+- **Chưa làm:** nginx / load balancer 2 instance (bước sau) — khi có thì kiểm client reconnect sang instance còn lại.
+- **Commit:** chưa (user tự commit).
+
+### Sửa theo review A6 (2026-12-14)
+- **Issue 2 (xác minh + tái hiện thật trước khi sửa):** socket đang ở trang phòng (có presence) rồi `docker stop` → container **exit 1**, log `ClientClosedError: The client is closed` từ `redis.srem` trong `removeRoomPresence` ← `handleDisconnect`. Gốc: `app.close()` quit Redis (`callDestroyHook`) trước khi `dispose()` đóng Socket.IO; Nest gọi `handleDisconnect` không `await` / `catch` (`@nestjs/websockets` `web-sockets-controller.js`); image `node:20-alpine` thoát khi có unhandled rejection. Lần đo trước ra `Exited (0)` vì socket thử không vào trang phòng. Sửa: `try/catch` từng phòng trong vòng dọn presence của `handleDisconnect`, chỉ log, presence còn lại hết hạn theo TTL. Test viết trước (`meeting.gateway.spec.ts`: `srem` reject → không ném ra ngoài, phòng sau vẫn được dọn), thấy fail rồi mới sửa. Chạy lại kịch bản thật → **exit 0**, log `Không dọn được presence phòng … The client is closed`.
+- **Issue 1 (không thêm code, ghi phần lệch):** "ngừng nhận kết nối mới" giao cho load balancer qua `/ready`; server vẫn `listen` trong 10 s rút. Đã đối chiếu tài liệu NGINX: health check chủ động (`health_check`) chỉ có ở NGINX Plus, bản OSS chỉ thụ động (`max_fails` / `fail_timeout`) → ghi giới hạn vào PROJECT_CONTEXT §7.6 (`[phát sinh kỹ thuật]`), chốt cách xử lý ở task nginx.
+- **Minor:** `main.ts` lỗi khi tắt → `process.exit(1)` thay vì che thành 0; chú thích `SIGTERM` lần 2 tắt ngay (cố ý); thêm **ADR-043**. Không thêm test Mongo treo > 2 s (dùng chung `probe` với ca Redis treo đã có test).
+- **Kiểm tra:** backend `vitest` **490/490 PASS**, `build` + `lint` exit 0, `tsc` chỉ còn 2 lỗi có sẵn.
+
+## 2026-12-14 — NGINX load balancer, 2 backend instance (ADR-044)
+- **Thiết kế** qua 1 vòng review: sửa 2 khẳng định sai của bản đầu (TTL 600 s → phải `valid`; DNS không bỏ IP khi đang rút), thêm `healthcheck` + `depends_on: service_healthy`, bỏ ý thêm `instance` vào `/health` (dùng `$upstream_addr` trong access log NGINX, không đổi contract). Số đo bản thử ở ADR-044.
+- **Code:** `infrastructure/nginx/conf.d/default.conf` (mới); `docker-compose.yml`: service `nginx` (cổng 3001), backend bỏ `container_name` + `ports`, thêm `healthcheck` `/ready`. Mặc định 1 instance; `--scale backend=2` khi cần.
+- **Lỗi gặp lúc làm:** healthcheck `wget http://localhost:3001/ready` luôn fail (`Connection refused`) vì `localhost` trong alpine ra `::1`, backend chỉ nghe IPv4 → đổi sang `127.0.0.1`.
+- **Kiểm thật trên project (script đồ bỏ `lb-e2e.mjs`, chạy 2 lần, 15/15 PASS mỗi lần):** scale 1→2 dưới tải 0 lỗi (347 / 396 / 529 request qua các lần chạy); NGINX dùng instance mới 1,4–2,1 s sau khi healthy; 40 GET chia 20/20; Socket.IO khác instance trao đổi `meeting:hand` / `meeting:reaction` được; `docker stop` instance của member → `server:draining`, ngắt sau ~10,3 s, tự nối lại vào instance còn lại, snapshot đúng, exit 0; REST lúc dừng 0 lỗi.
+- **Lệch / ghi chú:** tên container backend đổi thành `datn2627-backend-N` (lệnh `docker logs backend-dev` trong các plan cũ không còn đúng, để nguyên vì là lịch sử); CLAUDE.md thêm lệnh scale và lệnh dừng `nginx` trước khi debug native. Chưa làm: HTTPS/443, log `instanceId` bằng pino (task observability), đo E1/E2.
+- **Commit:** chưa (user tự commit).

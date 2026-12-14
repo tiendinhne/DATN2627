@@ -20,6 +20,8 @@ interface RoomHeroProps {
   onToggleActions: () => void;
   onInvite: () => void;
   onStartMeeting: () => void;
+  hasActiveMeeting: boolean;
+  onJoinMeeting: () => void;
   onEdit: () => void;
   onSettings: () => void;
   onDelete: () => void;
@@ -35,6 +37,8 @@ export function RoomHero({
   onToggleActions,
   onInvite,
   onStartMeeting,
+  hasActiveMeeting,
+  onJoinMeeting,
   onEdit,
   onSettings,
   onDelete,
@@ -67,9 +71,18 @@ export function RoomHero({
               <Users size={17} /> Mời thành viên
             </button>
           )}
-          <button className="button primary" onClick={onStartMeeting} type="button">
-            <Video size={17} /> Bắt đầu cuộc họp
-          </button>
+          {/* Đang có buổi học → vào buổi đó, không mở hộp thoại tạo mới. Chưa có → chỉ HOST được bắt đầu */}
+          {hasActiveMeeting ? (
+            <button className="button primary" onClick={onJoinMeeting} type="button">
+              <Video size={17} /> Tham gia cuộc họp
+            </button>
+          ) : (
+            role === "owner" && (
+              <button className="button primary" onClick={onStartMeeting} type="button">
+                <Video size={17} /> Bắt đầu cuộc họp
+              </button>
+            )
+          )}
           <div className="actions-menu-wrap">
             <button
               className="icon-button"

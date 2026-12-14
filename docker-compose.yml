@@ -51,10 +51,20 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: backend-dev
+    # Không container_name / ports: để chạy nhiều bản (docker compose up -d --scale backend=2).
+    # Mặc định 1 instance; mọi request vào qua nginx ở cổng 3001 (ADR-044)
     restart: unless-stopped
-    ports:
-      - "3001:3001"
+    # §7.6: backend rút kết nối 10 s sau SIGTERM (DRAIN_MS) → Docker phải chờ lâu hơn mặc định 10 s rồi mới SIGKILL
+    stop_grace_period: 20s
+    # nginx chỉ khởi động khi backend đã healthy: NGINX lên trước lúc DNS chưa có "backend" thì
+    # trả 502 ~30 s (đo được). start_period: nest start:dev cần thời gian compile
+    healthcheck:
+      # 127.0.0.1, không localhost: trong alpine localhost ra ::1 mà backend chỉ nghe IPv4
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 120s
     env_file:
       - ./backend/.env
     environment:
@@ -69,6 +79,21 @@ services:
         condition: service_healthy
     volumes:
       - ./backend/src:/app/src
+
+  nginx:
+    # Load balancer trước backend (ADR-044). Giữ cổng 3001 như backend cũ → frontend, callback
+    # Google OAuth, webhook LiveKit (host.docker.internal:3001) không phải đổi.
+    # Debug backend native: docker compose stop nginx backend rồi mới npm run start:dev (trùng cổng 3001)
+    image: nginx:1.28.0-alpine
+    container_name: nginx-dev
+    restart: unless-stopped
+    ports:
+      - "3001:80"
+    volumes:
+      - ./infrastructure/nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      backend:
+        condition: service_healthy
 
   frontend:
     build: { context: ./frontend }

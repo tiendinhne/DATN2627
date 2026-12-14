@@ -92,7 +92,13 @@ export class MeetingGateway
     this.logger.log(`Client disconnected: ${socket.id}`);
     const roomIds: string[] = socket.data.presenceRoomIds ?? [];
     for (const roomId of roomIds) {
-      await this.removeRoomPresence(socket, roomId, false);
+      // Nest gọi handleDisconnect không await / catch: lỗi lọt ra là unhandled rejection → Node 20 tắt cả process.
+      // Gặp thật khi tắt instance (Redis đã quit trước lúc Socket.IO đóng). Bỏ qua: presence tự hết hạn theo TTL.
+      try {
+        await this.removeRoomPresence(socket, roomId, false);
+      } catch (err) {
+        this.logger.error(`Không dọn được presence phòng ${roomId} khi ngắt kết nối: ${err}`);
+      }
     }
   }
 
@@ -233,28 +239,36 @@ export class MeetingGateway
     }
   }
 
+  // Socket.IO chạy các event của cùng socket song song → tin gửi nhanh có thể lưu / phát lộn thứ tự.
+  // Xếp hàng theo kết nối: tin sau chờ tin trước xong (kể cả khi lỗi). Hàng đợi giữ trên socket.data
+  // (state của kết nối, mất khi ngắt) giống meetingRoomIds — không phải Map module-level
   @SubscribeMessage('chat:send')
   async handleChatSend(socket: Socket, data: unknown) {
-    try {
-      const dto = await this.validatePayload(ChatSendDto, data);
-      const result = await this.chat.sendMessage(
-        socket.data.userId,
-        socket.data.displayName,
-        dto,
-      );
-      if (!result.created) return;
+    const previous: Promise<unknown> = socket.data.chatQueue ?? Promise.resolve();
+    const current = previous.catch(() => undefined).then(async () => {
+      try {
+        const dto = await this.validatePayload(ChatSendDto, data);
+        const result = await this.chat.sendMessage(
+          socket.data.userId,
+          socket.data.displayName,
+          dto,
+        );
+        if (!result.created) return;
 
-      const seq = await this.chat.nextSequence(dto.roomId);
-      this.publisher.publishChatMessage({
-        seq,
-        actorId: socket.data.userId,
-        roomId: dto.roomId,
-        meetingId: dto.meetingId ?? null,
-        message: result.message,
-      });
-    } catch (error) {
-      this.sendExpectedError(socket, error);
-    }
+        const seq = await this.chat.nextSequence(dto.roomId);
+        this.publisher.publishChatMessage({
+          seq,
+          actorId: socket.data.userId,
+          roomId: dto.roomId,
+          meetingId: dto.meetingId ?? null,
+          message: result.message,
+        });
+      } catch (error) {
+        this.sendExpectedError(socket, error);
+      }
+    });
+    socket.data.chatQueue = current;
+    return current;
   }
 
   @SubscribeMessage('chat:typing')

@@ -520,7 +520,15 @@ export function MeetingWorkspace({
   const handleBack = useCallback(() => {
     if (onBack) {
       onBack();
-    } else if (roomId) {
+      return;
+    }
+    if (window.opener) {
+      // Buổi học được mở ở tab mới từ trang phòng → rời thì đóng tab, quay lại tab phòng
+      window.close();
+      // Trình duyệt chấp nhận đóng thì window.closed = true ngay; bị từ chối → điều hướng như cũ để vẫn rời buổi học
+      if (window.closed) return;
+    }
+    if (roomId) {
       router.push(`/rooms/${roomId}`);
     } else {
       router.back();
