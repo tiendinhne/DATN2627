@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SocialDivider } from "./SocialDivider";
 import { useAuth } from '@/context/auth.context';
+import { safeReturnUrl } from '@/lib/return-url';
 
 export function RegisterForm({
   onNavigate,
@@ -43,7 +44,8 @@ export function RegisterForm({
 
     try {
       await register(email, username, displayName, password);
-      router.push('/dashboard');
+      // Có returnUrl (vd link mời /join/CODE) → quay lại đó, giống LoginForm; không có → /dashboard
+      router.push(safeReturnUrl(new URLSearchParams(window.location.search).get('returnUrl')));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đăng ký thất bại');
     } finally {
@@ -55,7 +57,9 @@ export function RegisterForm({
     if (onNavigate) {
       onNavigate("login");
     } else {
-      router.push("/login");
+      // Giữ returnUrl khi quay lại trang đăng nhập
+      const returnUrl = new URLSearchParams(window.location.search).get('returnUrl');
+      router.push(returnUrl ? `/login?returnUrl=${encodeURIComponent(returnUrl)}` : "/login");
     }
   };
 

@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { MeetingsService } from './meetings.service.js';
-import { EndReason, MeetingStatus, RoomRole, RoomStatus } from '../../shared/enums.js';
+import { EndReason, MeetingStatus, NotificationType, RoomRole, RoomStatus } from '../../shared/enums.js';
 
 // Query Mongoose giả: lean/sort/skip/limit/select nối chuỗi, exec() trả result
 function query(result: unknown) {
@@ -80,6 +80,7 @@ function build() {
   const access = {
     assertRoomAccess: vi.fn().mockResolvedValue({ role: RoomRole.MEMBER }),
     assertRoomPermission: vi.fn().mockResolvedValue({ role: RoomRole.HOST }),
+    listMemberIds: vi.fn().mockResolvedValue(['member-1', 'member-2']),
   };
   const redis = {
     sadd: vi.fn().mockResolvedValue(1),
@@ -100,12 +101,15 @@ function build() {
   // Whiteboard + publisher giả: lưu bản cuối / đóng kênh khi kết thúc, rời kênh khi kick (spec whiteboard §3.3, §5)
   const whiteboard = {
     finalizeBoard: vi.fn().mockResolvedValue(undefined),
-    listMeetingIdsWithElements: vi.fn().mockResolvedValue([]),
+    listMeetingActivity: vi.fn().mockResolvedValue(new Map()),
   };
   const realtime = {
     closeMeetingChannel: vi.fn().mockResolvedValue(undefined),
     leaveMeeting: vi.fn().mockResolvedValue(undefined),
+    publishRoomChanged: vi.fn(),
   };
+  // Chuông thông báo: notify không bao giờ ném (spec notification §4)
+  const notifications = { notify: vi.fn().mockResolvedValue(undefined) };
   const service = new MeetingsService(
     meetingModel as any,
     participantModel as any,
@@ -115,8 +119,9 @@ function build() {
     media as any,
     whiteboard as any,
     realtime as any,
+    notifications as any,
   );
-  return { service, meetingModel, participantModel, roomModel, access, redis, media, whiteboard, realtime };
+  return { service, meetingModel, participantModel, roomModel, access, redis, media, whiteboard, realtime, notifications };
 }
 
 // Lỗi trùng unique index của Mongo
@@ -240,21 +245,46 @@ describe('listMeetings', () => {
     expect(res).toMatchObject({ page: 2, limit: 2, hasMore: true });
   });
 
-  it('marks only meetings with saved elements as having a whiteboard', async () => {
+  it('returns saved whiteboard state and latest persistence time for each meeting', async () => {
     const { service, meetingModel, whiteboard } = build();
     const rows = [fakeMeeting(), fakeMeeting({ _id: new Types.ObjectId() })];
+    const lastPersistedAt = new Date('2026-12-11T07:00:00Z');
     meetingModel.find.mockReturnValue(query(rows));
-    whiteboard.listMeetingIdsWithElements.mockResolvedValue([meetingId]);
+    whiteboard.listMeetingActivity.mockResolvedValue(
+      new Map([
+        [meetingId, { hasWhiteboard: true, lastPersistedAt }],
+      ]),
+    );
 
     const result = await service.listMeetings(userId, roomId, 1, 20);
 
-    expect(whiteboard.listMeetingIdsWithElements).toHaveBeenCalledWith(
+    expect(whiteboard.listMeetingActivity).toHaveBeenCalledWith(
       rows.map((meeting) => String(meeting._id)),
     );
-    expect(result.items.map((meeting) => meeting.hasWhiteboard)).toEqual([
-      true,
-      false,
-    ]);
+    expect(result.items[0]).toMatchObject({
+      hasWhiteboard: true,
+      whiteboardLastPersistedAt: lastPersistedAt,
+    });
+    expect(result.items[1]).toMatchObject({
+      hasWhiteboard: false,
+      whiteboardLastPersistedAt: null,
+    });
+  });
+
+  it('meeting ACTIVE → onlineParticipants đếm từ presence Redis; meeting ENDED → 0, không hỏi Redis', async () => {
+    const { service, meetingModel, redis } = build();
+    const endedId = new Types.ObjectId();
+    meetingModel.find.mockReturnValue(
+      query([fakeMeeting(), fakeMeeting({ _id: endedId, status: MeetingStatus.ENDED })]),
+    );
+    redis.scard.mockResolvedValue(0);
+
+    const res = await service.listMeetings(userId, roomId, 1, 20);
+
+    expect(redis.scard).toHaveBeenCalledTimes(1);
+    expect(redis.scard).toHaveBeenCalledWith(`presence:${meetingId}`);
+    expect(res.items[0]).toMatchObject({ onlineParticipants: 0 });
+    expect(res.items[1]).toMatchObject({ onlineParticipants: 0 });
   });
 });
 
@@ -688,6 +718,47 @@ describe('handleMediaEvent', () => {
     expect(redis.srem).not.toHaveBeenCalled();
   });
 
+  // Trang phòng tải lại để cập nhật số người đang trong buổi học — chỉ khi presence thật sự đổi
+  it('joined: người mới vào presence (SADD trả 1) → room:changed cho thành viên phòng', async () => {
+    const { service, meetingModel, realtime } = build();
+    meetingModel.findById.mockReturnValue(query(fakeMeeting()));
+
+    await service.handleMediaEvent(joined());
+
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({
+      actorId: null,
+      roomId,
+      userIds: ['member-1', 'member-2'],
+    });
+  });
+
+  it('joined: đã có trong presence (webhook gửi lại / tab thứ 2, SADD trả 0) → không room:changed', async () => {
+    const { service, meetingModel, redis, realtime } = build();
+    meetingModel.findById.mockReturnValue(query(fakeMeeting()));
+    redis.sadd.mockResolvedValue(0);
+
+    await service.handleMediaEvent(joined());
+
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
+  });
+
+  it('left: vừa ra khỏi presence (SREM trả 1) → room:changed; SREM trả 0 → không', async () => {
+    const { service, meetingModel, redis, realtime } = build();
+    meetingModel.findById.mockReturnValue(query(fakeMeeting()));
+
+    await service.handleMediaEvent(left());
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({
+      actorId: null,
+      roomId,
+      userIds: ['member-1', 'member-2'],
+    });
+
+    realtime.publishRoomChanged.mockClear();
+    redis.srem.mockResolvedValue(0);
+    await service.handleMediaEvent(left());
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
+  });
+
   it('room_finished, phòng còn ACTIVE → AUTO_EMPTY với endedAt adapter tính sẵn', async () => {
     const { service, meetingModel } = build();
     meetingModel.findById.mockReturnValue(query(fakeMeeting()));
@@ -829,5 +900,115 @@ describe('endActiveMeetingOfRoom', () => {
     media.closeRoom.mockRejectedValue(new Error('fetch failed'));
 
     await expect(service.endActiveMeetingOfRoom(roomId)).resolves.toBeUndefined();
+  });
+});
+
+describe('room:changed — buổi học bắt đầu / kết thúc (spec room_events §2.1)', () => {
+  const startedAt = new Date('2026-10-05T07:00:00Z');
+  const endedAt = new Date('2026-10-05T07:30:00Z');
+  const userIds = ['member-1', 'member-2'];
+
+  // findById lần 1 (endMeeting) + lần 2 (finalize)
+  function mockEnd(meetingModel: any) {
+    meetingModel.findById
+      .mockReturnValueOnce(query(fakeMeeting({ startedAt })))
+      .mockReturnValueOnce(query(fakeMeeting({ startedAt, status: MeetingStatus.ENDED, endedAt })));
+  }
+
+  it('bắt đầu buổi học → phát tới thành viên phòng, SAU khi tạo meeting', async () => {
+    const { service, meetingModel, roomModel, access, realtime } = build();
+    meetingModel.create.mockResolvedValue(fakeMeeting());
+
+    await service.startMeeting(userId, roomId, { title: 'Buổi học' });
+
+    expect(access.listMemberIds).toHaveBeenCalledWith(roomId);
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({ actorId: userId, roomId, userIds });
+    expect(roomModel.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
+      realtime.publishRoomChanged.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('HOST kết thúc → phát với actorId là HOST, SAU khi chốt số liệu (finalize)', async () => {
+    const { service, meetingModel, redis, realtime } = build();
+    mockEnd(meetingModel);
+
+    await service.endMeeting(meetingId, EndReason.HOST_ENDED, endedAt, userId);
+
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({ actorId: userId, roomId, userIds });
+    expect(redis.del.mock.invocationCallOrder[0]).toBeLessThan(
+      realtime.publishRoomChanged.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('hệ thống tự kết thúc (webhook) → actorId null', async () => {
+    const { service, meetingModel, realtime } = build();
+    mockEnd(meetingModel);
+
+    await service.endMeeting(meetingId, EndReason.AUTO_EMPTY, endedAt);
+
+    expect(realtime.publishRoomChanged).toHaveBeenCalledWith({ actorId: null, roomId, userIds });
+  });
+
+  it('meeting đã ENDED từ trước (gọi lại idempotent) → không phát lần nữa', async () => {
+    const { service, meetingModel, realtime } = build();
+    mockEnd(meetingModel);
+    meetingModel.updateOne.mockReturnValueOnce(query({ modifiedCount: 0 }));
+
+    await service.endMeeting(meetingId, EndReason.AUTO_EMPTY, endedAt);
+
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
+  });
+
+  it('giải tán phòng → không phát (ngay sau đó là room:access_revoked DISSOLVED)', async () => {
+    const { service, meetingModel, realtime } = build();
+    mockEnd(meetingModel);
+
+    await service.endMeeting(meetingId, EndReason.ROOM_DISSOLVED, endedAt);
+
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
+  });
+
+  it('đọc danh sách thành viên lỗi → endMeeting không ném', async () => {
+    const { service, meetingModel, access, realtime } = build();
+    mockEnd(meetingModel);
+    access.listMemberIds.mockRejectedValue(new Error('mongo down'));
+
+    await expect(service.endMeeting(meetingId, EndReason.HOST_ENDED, endedAt, userId)).resolves.toBeUndefined();
+    expect(realtime.publishRoomChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe('thông báo ở chuông — buổi học bắt đầu (spec notification §2)', () => {
+  it('báo mọi thành viên (notify tự bỏ người bắt đầu), kèm tên phòng và tên buổi học', async () => {
+    const { service, meetingModel, roomModel, notifications } = build();
+    meetingModel.create.mockResolvedValue(fakeMeeting());
+    roomModel.findById.mockReturnValue(query({ name: 'Nhóm Toán' }));
+
+    await service.startMeeting(userId, roomId, { title: 'Ôn thi' });
+
+    expect(notifications.notify).toHaveBeenCalledWith({
+      userIds: ['member-1', 'member-2'],
+      actorId: userId,
+      type: NotificationType.MEETING_STARTED,
+      roomId,
+      text: 'Phòng "Nhóm Toán" vừa bắt đầu buổi học "Ôn thi"',
+    });
+  });
+
+  it('tạo buổi học lỗi (409) → không báo', async () => {
+    const { service, meetingModel, notifications } = build();
+    meetingModel.findOne.mockReturnValue(query(fakeMeeting()));
+
+    await expect(service.startMeeting(userId, roomId, { title: 'x' })).rejects.toBeInstanceOf(ConflictException);
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('đọc danh sách thành viên lỗi → không ném, buổi học vẫn tạo được', async () => {
+    const { service, meetingModel, access, notifications } = build();
+    meetingModel.create.mockResolvedValue(fakeMeeting());
+    access.listMemberIds.mockRejectedValue(new Error('mongo down'));
+
+    await expect(service.startMeeting(userId, roomId, { title: 'x' })).resolves.toMatchObject({ id: meetingId });
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 });

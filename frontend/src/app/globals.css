@@ -240,16 +240,51 @@ button.brand {
   position: relative;
 }
 
+/* Số thông báo chưa đọc trên chuông (trước là chấm đỏ cố định) */
 .notification span {
+  /* Đặt ra ngoài góc trên-phải để không che icon chuông */
   position: absolute;
-  right: 8px;
-  top: 7px;
-  width: 6px;
-  height: 6px;
+  right: -7px;
+  top: -7px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
   border: 2px solid white;
   border-radius: 99px;
   background: #f05f68;
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
   box-sizing: content-box;
+}
+
+/* Panel thông báo: dùng lại kiểu .global-search-*, chỉ đổi vị trí + cho chữ xuống dòng */
+.notification-bell {
+  position: relative;
+}
+
+/* Ghép 2 class để thắng .global-search-results (khai báo phía sau, có width: 100%; left: 0) */
+.global-search-results.notification-panel {
+  left: auto;
+  right: 0;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+}
+
+.notification-panel .global-search-result strong {
+  white-space: normal;
+}
+
+@media (max-width: 760px) {
+  .global-search-results.notification-panel {
+    position: fixed;
+    top: 80px;
+    right: 12px;
+    left: auto;
+    max-height: calc(100vh - 92px);
+  }
 }
 
 .user-divider {
@@ -309,6 +344,7 @@ button.brand {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  margin: 0 0 30px;
   gap: 24px;
 }
 
@@ -369,7 +405,7 @@ button.brand {
 }
 
 .button.secondary {
-  border: 1px solid #dfe3ec;
+  border: 1px solid #cccccd;
   background: #fff;
   color: #34405a;
 }
@@ -537,13 +573,6 @@ button.brand {
 }
 
 .section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 17px;
-}
-
-.room-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1065,6 +1094,35 @@ button.brand {
   font-size: 11px;
 }
 
+@media (max-width: 640px) {
+  .live-meeting-card {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .live-visual {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 auto;
+  }
+
+  .live-meeting-card > .flex-1 {
+    min-width: 0;
+  }
+
+  .live-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .live-actions .button {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+}
+
 .panel-card {
   margin-top: 0;
 }
@@ -1079,6 +1137,36 @@ button.brand {
   background: transparent;
   padding: 13px 2px;
   color: #8c93a3;
+}
+
+.history-row-main:disabled,
+.meeting-table-row .button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.history-row-main {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+}
+
+.meeting-chat-history {
+  height: min(55vh, 460px);
+  min-height: 160px;
+  margin-top: 16px;
+  overflow: hidden;
+}
+
+.meeting-chat-history .chat-panel {
+  height: 100%;
 }
 
 .history-icon {
@@ -1476,12 +1564,121 @@ button.brand {
   }
 }
 
+/* Chỉ báo chất lượng kết nối (LiveKit ConnectionQualityIndicator) — góc trên trái ô */
+.participant-quality {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: #171b23cc;
+  color: #aab1bf;
+}
+
+.participant-quality svg {
+  width: 12px;
+  height: 12px;
+}
+
+.participant-quality[data-lk-quality="excellent"] {
+  color: #06db4d;
+}
+
+.participant-quality[data-lk-quality="good"] {
+  color: #f9b11f;
+}
+
+.participant-quality[data-lk-quality="poor"],
+.participant-quality[data-lk-quality="lost"] {
+  color: #f91f31;
+}
+
+/* Màn trước khi vào buổi học: tên lấy từ tài khoản nên ẩn ô username của PreJoin */
+.meeting-prejoin .lk-username-container input {
+  display: none;
+}
+
+.meeting-prejoin .lk-prejoin {
+  background: transparent;
+}
+
+/* PreJoin trong hộp thoại "Bắt đầu cuộc họp" (modal nền sáng) → khung tối cho nút thiết bị của LiveKit */
+.start-prejoin {
+  border-radius: 14px;
+  background: #111;
+}
+
 .board-area {
   min-width: 0;
   display: flex;
   flex: 1;
   flex-direction: column;
   background: #282e38;
+}
+
+.board-area[data-view="grid"] .board-topbar {
+  display: none;
+}
+
+.meeting-stage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.meeting-stage[data-view="grid"] {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(calc(25% - 6px), 220px)), 1fr)
+  );
+  grid-auto-rows: minmax(120px, auto);
+  align-content: space-evenly;
+  gap: 8px;
+  overflow: auto;
+  padding: 8px;
+  background: #141820;
+}
+
+.meeting-stage[data-view="grid"] .meeting-grid-videos,
+.meeting-stage[data-view="grid"] .meeting-grid-items {
+  display: contents;
+}
+
+.meeting-stage[data-view="auto"] .meeting-grid-videos {
+  display: none;
+}
+
+.meeting-stage[data-view="auto"] .meeting-pinned-slot:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.meeting-stage[data-view="grid"] .participant-tile,
+.meeting-stage[data-view="grid"]>.whiteboard {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 120px;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 0;
+  border-radius: 8px;
+}
+
+.meeting-stage[data-view="grid"]>.whiteboard {
+  flex: none;
+}
+
+.meeting-stage[data-view="grid"] .participant-tile {
+  border: 1px solid #333945;
 }
 
 .board-topbar {
@@ -1649,6 +1846,12 @@ button.brand {
 
 .panel-tabs .collapse {
   margin-left: auto;
+  visibility: visible;
+
+}
+
+.panel-tabs .collapse-label {
+  display: none;
 }
 
 .chat-panel {
@@ -1999,6 +2202,106 @@ button.brand {
 .meeting-controls button.danger {
   color: #ff7d88;
   background: #3e282e
+}
+
+.meeting-tools {
+  position: relative;
+}
+
+.meeting-panel-more {
+  position: relative;
+  display: none;
+}
+
+.meeting-panel-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 20;
+  width: 190px;
+  display: grid;
+  gap: 4px;
+  border: 1px solid #3b424f;
+  border-radius: 10px;
+  background: #252b35;
+  padding: 8px;
+  box-shadow: 0 8px 24px #0006;
+}
+
+.meeting-controls .meeting-panel-menu button {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 9px;
+  color: #dce1eb;
+  font-size: 11px;
+  text-align: left;
+}
+
+.meeting-panel-menu .meeting-menu-reactions .reaction-picker {
+  position: static;
+  left: auto;
+  bottom: auto;
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  transform: none;
+  border-radius: 10px;
+}
+
+.meeting-panel-tools-menu {
+  display: grid;
+  gap: 4px;
+  padding-left: 22px;
+}
+
+.meeting-panel-tools-menu strong {
+  padding: 6px 8px;
+  color: #aeb6c4;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.meeting-tools-menu {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 20;
+  width: 190px;
+  display: grid;
+  gap: 4px;
+  transform: translateX(-50%);
+  border: 1px solid #3b424f;
+  border-radius: 10px;
+  background: #252b35;
+  padding: 8px;
+  box-shadow: 0 8px 24px #0006;
+}
+
+.meeting-tools-menu strong {
+  padding: 6px 8px;
+  color: #aeb6c4;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.meeting-tools .meeting-tools-menu button {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-start;
+  padding: 9px;
+  color: #dce1eb;
+  font-size: 11px;
+  text-align: left;
+}
+
+.meeting-tools .meeting-tools-menu button.active {
+  background: #4b568f;
+  color: white;
 }
 
 .meeting-controls .hangup {
@@ -2723,6 +3026,83 @@ button.brand {
   display: flex
 }
 
+.reset-password-form>.reset-password-status-icon {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  margin: 0 0 20px;
+  border-radius: 15px;
+}
+
+.reset-password-form>.eyebrow {
+  text-align: left
+}
+
+.reset-password-status-icon.is-checking,
+.reset-password-status-icon.is-valid {
+  background: #edf0ff;
+  color: #5968df
+}
+
+.reset-password-status-icon.is-expired {
+  background: #fff2ed;
+  color: #d76748
+}
+
+.reset-password-status-icon.is-success {
+  background: #eaf8f1;
+  color: #2f9469
+}
+
+.reset-password-fields {
+  display: grid;
+  gap: 16px
+}
+
+.reset-password-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: #8a93a5
+}
+
+.reset-password-input>svg {
+  position: absolute;
+  left: 12px
+}
+
+.reset-password-input>input {
+  padding-left: 38px
+}
+
+.reset-password-hint {
+  margin: -7px 0 0;
+  color: #8a93a5;
+  font-size: 11px
+}
+
+.reset-password-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px
+}
+
+.reset-password-secondary {
+  display: block;
+  margin-top: 18px;
+  color: #68738a;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none
+}
+
+.reset-password-secondary:hover {
+  color: #5968df
+}
+
 /* Room detail tabs */
 .room-chat-card {
   margin-top: 22px;
@@ -2898,6 +3278,15 @@ button.brand {
   background: #eff0f4
 }
 
+.chat-day.has-meeting {
+  margin-top: 12px
+}
+
+.chat-day-label {
+  flex: 0 0 auto;
+  white-space: nowrap
+}
+
 .room-message {
   display: flex;
   gap: 11px;
@@ -2988,10 +3377,6 @@ button.brand {
   margin-left: auto
 }
 
-.room-message.own .meeting-message-badge {
-  margin-left: auto
-}
-
 .room-message.own .chat-file-attachment {
   align-items: flex-end
 }
@@ -3007,17 +3392,45 @@ button.brand {
 }
 
 .meeting-message-badge {
-  width: max-content;
-  display: flex;
+  min-width: 0;
+  max-width: min(70vw, 380px);
+  display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 5px;
-  margin-bottom: 5px;
-  border-radius: 99px;
-  background: #eeeefe;
-  padding: 5px 8px;
-  color: #616ed2;
-  font-size: 8px;
-  font-weight: 650
+  gap: 8px;
+  margin: 0;
+  border: 1px solid #dfe3ff;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f3f4ff, #f8f8ff);
+  padding: 8px 12px;
+  color: #515fbf;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2
+}
+
+.meeting-message-badge>svg {
+  flex: 0 0 auto
+}
+
+.meeting-message-date {
+  flex: 0 0 auto;
+  color: #7d87aa;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap
+}
+
+.meeting-message-separator {
+  flex: 0 0 auto;
+  color: #a4acc8
+}
+
+.meeting-message-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
 }
 
 .room-chat-input {
@@ -3076,7 +3489,7 @@ button.brand {
 .meeting-table-head,
 .meeting-table-row {
   display: grid;
-  grid-template-columns: minmax(230px, 1.6fr) minmax(140px, 1fr) 100px 110px 85px;
+  grid-template-columns: minmax(230px, 1.6fr) minmax(140px, 1fr) 100px 110px minmax(120px, auto);
   align-items: center;
   gap: 12px;
   padding: 14px 24px;
@@ -3132,6 +3545,13 @@ button.brand {
   align-items: center;
   gap: 5px;
   color: #70798b
+}
+
+.meeting-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .status-pill {
@@ -3200,6 +3620,15 @@ button.brand {
 
 .member-avatar i.online {
   background: #49b989
+}
+
+.avatar img,
+.member-avatar img,
+.invite-result>span img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit
 }
 
 .member-info strong,
@@ -3831,6 +4260,23 @@ button.brand {
   border-radius: 9px;
   background: #29334a;
   color: white
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 14px
+}
+
+.profile-avatar .avatar-file-input {
+  display: none
+}
+
+.avatar-error {
+  margin: 8px 20px 0;
+  color: #d5535e;
+  font-size: 9px
 }
 
 .profile-identity h2,
@@ -4551,6 +4997,53 @@ button.brand {
     flex-basis: 250px
   }
 
+  .meeting-panel-more {
+    display: block
+  }
+
+  .meeting-controls .control-group:nth-child(2) {
+    display: none
+  }
+
+  .meeting-controls .meeting-panel-more-button {
+    width: 52px;
+    min-width: 52px;
+    border: 1px solid #3b424f;
+    border-radius: 10px;
+    background: #252b35;
+    color: #dce1eb;
+  }
+
+  .meeting-controls .meeting-share-button,
+  .meeting-controls .meeting-hand-button,
+  .meeting-controls .meeting-reaction-picker,
+  .meeting-controls .meeting-tools,
+  .meeting-ai-button {
+    display: none
+  }
+
+  .panel-tabs .panel-tab-label {
+    display: none;
+  }
+
+  .panel-tabs .collapse {
+    gap: 5px;
+    padding: 0 7px;
+    white-space: nowrap;
+    border: 0;
+    border-radius: 8px;
+    color: #dce1eb;
+  }
+
+  .panel-tabs .collapse-label {
+    display: inline;
+  }
+
+  .panel-tabs button.collapse:hover {
+    background: #3a4659;
+    color: white;
+  }
+
   .meetings-table,
   .member-list {
     overflow-x: auto
@@ -4583,10 +5076,15 @@ button.brand {
     padding: 25px 18px 45px
   }
 
-  .welcome-row,
-  .room-hero {
+  .welcome-row {
     align-items: flex-start;
     flex-direction: column
+  }
+
+  .room-hero {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    align-items: center;
   }
 
   .quick-actions {
@@ -4661,14 +5159,15 @@ button.brand {
     gap: 0
   }
 
-  .meeting-controls .control-group:nth-child(2) {
-    display: none
-  }
-
   .room-owner-actions {
+    grid-column: 1 / -1;
     margin-left: 0;
     width: 100%;
     flex-wrap: wrap
+  }
+
+  .room-owner-actions > .button.secondary {
+    display: none
   }
 
   .account-layout {
@@ -4873,6 +5372,119 @@ button.brand {
   flex: 0 0 auto;
   border-radius: 6px;
   object-fit: cover
+}
+
+.chat-pending-image-trigger {
+  display: flex;
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: zoom-in
+}
+
+.chat-image-viewer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  place-items: center;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0
+}
+
+.chat-image-viewer:not([open]) {
+  display: none
+}
+
+.chat-image-viewer[open] {
+  display: grid
+}
+
+.chat-image-viewer::backdrop {
+  background: rgb(17 20 25 / 38%);
+  backdrop-filter: blur(18px)
+}
+
+.chat-image-viewer > img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: block;
+  object-fit: contain;
+  object-position: center
+}
+
+.chat-image-viewer-close {
+  position: absolute;
+  z-index: 3;
+  top: calc(env(safe-area-inset-top, 0px) + 20px);
+  right: calc(env(safe-area-inset-right, 0px) + 20px);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(28 31 37 / 78%);
+  color: #fff;
+  cursor: pointer
+}
+
+.chat-image-viewer-nav {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 50%;
+  background: rgb(20 22 26 / 78%);
+  color: #fff;
+  cursor: pointer
+}
+
+.chat-image-viewer-nav.previous {
+  left: max(16px, env(safe-area-inset-left, 0px))
+}
+
+.chat-image-viewer-nav.next {
+  right: max(16px, env(safe-area-inset-right, 0px))
+}
+
+.chat-image-viewer-nav:disabled {
+  cursor: default;
+  opacity: .35
+}
+
+.chat-image-viewer-count {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background: rgb(20 22 26 / 78%);
+  padding: 3px 9px;
+  color: #fff;
+  font-size: 12px
+}
+
+.chat-image-viewer-status {
+  color: #e5e7eb;
+  font-size: 14px
 }
 
 .room-chat-input,
@@ -5134,4 +5746,136 @@ button.brand {
 .meeting-workspace.dark .chat-pending-file.in-input {
   border-bottom-color: #3a414d;
   background: transparent
+}
+
+/* Yêu cầu vào phòng / lời mời đang chờ (spec membership §6) */
+.invitations-card {
+  margin-bottom: 22px;
+  padding: 20px 24px;
+}
+
+.pending-block {
+  padding: 4px 24px 16px;
+  border-bottom: 1px solid #e7e9f1;
+}
+
+.pending-block h3 {
+  margin: 8px 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pending-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.pending-row .member-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pending-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Giơ tay + thả cảm xúc trong buổi học (spec reaction §4) */
+.meeting-controls button.active {
+  background: #2f3b52;
+  color: #8fb4ff;
+}
+
+.meeting-controls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.participant-hand {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  font-size: 18px;
+  line-height: 1;
+  animation: hand-wave 1.2s ease-in-out infinite;
+}
+
+@keyframes hand-wave {
+  0%, 100% { transform: translateX(-50%) rotate(0deg); }
+  50% { transform: translateX(-50%) rotate(14deg); }
+}
+
+.reaction-picker-wrap {
+  position: relative;
+}
+
+.reaction-icon {
+  font-size: 18px;
+  line-height: 20px;
+}
+
+.reaction-picker {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  transform: translateX(-50%);
+  border: 1px solid #333945;
+  border-radius: 999px;
+  background: #1f242d;
+  box-shadow: 0 8px 24px #0006;
+}
+
+.meeting-controls .reaction-picker button {
+  min-width: 0;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 22px;
+}
+
+.board-area {
+  position: relative;
+}
+
+.reaction-float {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.reaction-float span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 30px;
+  animation: reaction-rise 3s ease-out forwards;
+}
+
+.reaction-float small {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #000000a6;
+  color: white;
+  font-size: 12px;
+}
+
+@keyframes reaction-rise {
+  0% { opacity: 0; transform: translateY(12px) scale(0.8); }
+  12% { opacity: 1; transform: translateY(0) scale(1.1); }
+  80% { opacity: 1; transform: translateY(-40px) scale(1); }
+  100% { opacity: 0; transform: translateY(-60px) scale(1); }
 }

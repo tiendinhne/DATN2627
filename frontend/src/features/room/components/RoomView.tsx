@@ -4,20 +4,26 @@ import { useEffect, useState } from "react";
 import { AlertCircle, Check, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
+import type { LocalUserChoices } from "@livekit/components-react";
 import { useAuth } from "@/context/auth.context";
-import { RoomChat } from "@/features/chat";
+import { Modal } from "@/components/common/Modal";
+import { MeetingChat, RoomChat } from "@/features/chat";
+import { chatService } from "@/features/chat/services/chat.service";
 import { API_BASE_URL } from "@/services/api";
 import {
-  addMember,
+  approveRequest,
   dissolveRoom,
   getRoom,
+  inviteMember,
   kickMember,
   leaveRoom,
   listMembers,
+  listRoomRequests,
+  removeRequest,
   updateRoom,
 } from "@/services/room.service";
 import { endMeeting, listMeetings, startMeeting } from "@/services/meeting.service";
-import type { Meeting as BackendMeeting, Room as BackendRoom } from "@/types/backend";
+import type { Meeting as BackendMeeting, Room as BackendRoom, RoomPendingItem } from "@/types/backend";
 import type { Meeting } from "@/types";
 import type { RoomDialogType, RoomMember, RoomRole } from "../types";
 import { mapBackendMember } from "../services/room.service";
@@ -59,16 +65,23 @@ export function RoomView({
   const [members, setMembers] = useState<RoomMember[]>([]);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string> | null>(null);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [latestMessageAt, setLatestMessageAt] = useState<string | null>(null);
   const [activeBackendMeeting, setActiveBackendMeeting] = useState<BackendMeeting | null>(null);
 
   const [actionsOpen, setActionsOpen] = useState(false);
   const [dialog, setDialog] = useState<RoomDialogType>(null);
+  const [chatHistoryMeeting, setChatHistoryMeeting] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [removeTarget, setRemoveTarget] = useState<{ name: string; userId?: string }>({ name: "" });
   const [removedMembers, setRemovedMembers] = useState<string[]>([]);
   const [toast, setToast] = useState("");
   const [toastType, setToastType] = useState<"success" | "error">("success");
   const [copied, setCopied] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // HOST: yêu cầu vào phòng + lời mời đang chờ
+  const [pending, setPending] = useState<RoomPendingItem[]>([]);
 
   const reload = () => setReloadKey((k) => k + 1);
 
@@ -108,6 +121,12 @@ export function RoomView({
         setJoinCode(roomData.joinCode);
         setRole(roomData.myRole === "HOST" ? "owner" : "member");
         setMemberCount(roomData.memberCount || 1);
+        // Chỉ HOST tải danh sách chờ (thành viên thường gọi sẽ bị backend trả 403)
+        if (roomData.myRole === "HOST") {
+          listRoomRequests(token, roomId)
+            .then((res) => setPending(res.items))
+            .catch(() => setPending([]));
+        }
       })
       .catch((err) => {
         console.warn("Không tải được chi tiết phòng từ backend:", err.message);
@@ -139,6 +158,24 @@ export function RoomView({
   }, [token, roomId, reloadKey]);
 
   useEffect(() => {
+    if (!token || !roomId || tab !== "Tổng quan") return;
+
+    let active = true;
+    chatService
+      .getLatestRoomMessageAt(token, roomId)
+      .then((createdAt) => {
+        if (active) setLatestMessageAt(createdAt);
+      })
+      .catch((err) => {
+        console.warn("Không tải được thời gian tin nhắn mới nhất:", err.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, roomId, tab, reloadKey]);
+
+  useEffect(() => {
     if (!token || !roomId) {
       setOnlineUserIds(null);
       return;
@@ -152,6 +189,7 @@ export function RoomView({
     const pendingChanges = new Map<string, boolean>();
     let hasSnapshot = false;
     let heartbeat: ReturnType<typeof setInterval> | null = null;
+    let revokedTimer: ReturnType<typeof setTimeout> | null = null;
 
     socket.on("connect", () => {
       hasSnapshot = false;
@@ -216,32 +254,70 @@ export function RoomView({
         return next;
       });
     });
-    socket.on("room:access_revoked", (event: unknown) => {
+    // Phòng vừa đổi (tên, thành viên, buổi học) → tải lại cả 3 phần. Socket này đã ở kênh user:{id}
+    // nên nhận được mà không cần subscribe thêm (spec room_events §4)
+    socket.on("room:changed", (event: unknown) => {
       if (!event || typeof event !== "object") return;
       const envelope = event as { roomId?: unknown };
-      if (envelope.roomId === roomId) socket.disconnect();
+      if (envelope.roomId === roomId) setReloadKey((k) => k + 1);
+    });
+    // Bị kick / tự rời / phòng giải tán → báo lý do rồi về danh sách phòng
+    socket.on("room:access_revoked", (event: unknown) => {
+      if (!event || typeof event !== "object") return;
+      const envelope = event as { roomId?: unknown; data?: { reason?: unknown } };
+      if (envelope.roomId !== roomId) return;
+      socket.disconnect();
+      const reason = envelope.data?.reason;
+      setToast(
+        reason === "KICKED"
+          ? "Bạn đã bị mời ra khỏi phòng"
+          : reason === "DISSOLVED"
+            ? "Phòng đã bị giải tán"
+            : "Bạn đã rời phòng"
+      );
+      setToastType(reason === "LEFT" ? "success" : "error");
+      revokedTimer = setTimeout(() => router.push("/rooms"), 1500);
     });
 
     return () => {
       if (heartbeat) clearInterval(heartbeat);
+      if (revokedTimer) clearTimeout(revokedTimer);
       if (socket.connected) {
         socket.emit("room:presence:unsubscribe", { roomId });
       }
       socket.disconnect();
     };
-  }, [token, roomId]);
+  }, [token, roomId, router]);
 
   // Bắt đầu cuộc họp mới
-  const handleStartMeeting = async (titleInput?: string) => {
+  const handleStartMeeting = async (titleInput: string, choices: LocalUserChoices) => {
     setDialog(null);
     const meetingTitle = titleInput || `Họp tiến độ ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`;
 
     if (token && roomId && backendRoom) {
+      // Mở tab trống NGAY lúc bấm (trước await) — mở sau khi gọi API thì trình duyệt hay chặn popup
+      const meetingTab = window.open("", "_blank");
       try {
         const newMeeting = await startMeeting(token, roomId, meetingTitle);
-        router.push(`/meetings/${newMeeting.id}?roomId=${encodeURIComponent(roomId)}`);
+        // Host đã xem trước trong hộp thoại → truyền lựa chọn qua URL để trang meeting vào thẳng, không hiện PreJoin lần 2
+        const query = new URLSearchParams({
+          roomId,
+          mic: choices.audioEnabled ? "1" : "0",
+          cam: choices.videoEnabled ? "1" : "0",
+          micId: choices.audioDeviceId,
+          camId: choices.videoDeviceId,
+        });
+        const url = `/meetings/${newMeeting.id}?${query.toString()}`;
+        if (meetingTab) {
+          // Đặt tên tab theo meetingId → bấm "Tham gia" sau này quay về đúng tab này
+          meetingTab.name = `meeting-${newMeeting.id}`;
+          meetingTab.location.href = url;
+        } else {
+          router.push(url); // trình duyệt vẫn chặn tab mới → mở ngay tab này như cũ
+        }
         return;
       } catch (err) {
+        meetingTab?.close();
         notify(
           err instanceof Error ? err.message : "Không thể bắt đầu cuộc họp",
           "error",
@@ -255,12 +331,26 @@ export function RoomView({
     notify("Phòng chưa tải xong, thử lại sau giây lát", "error");
   };
 
+  // Mở buổi học ở tab mới, tên tab theo meetingId: bấm lại thì quay về tab đang mở,
+  // không mở tab thứ 2 (LiveKit sẽ đá 1 tab vì trùng user) và không tải lại tab đang họp
+  const openMeetingTab = (meetingId: string) => {
+    const url = `/meetings/${meetingId}?roomId=${encodeURIComponent(roomId)}`;
+    const tab = window.open("", `meeting-${meetingId}`);
+    if (!tab) {
+      router.push(url); // trình duyệt chặn tab mới → mở ngay tab này như cũ
+      return;
+    }
+    // Tab mới tạo còn trống → mới điều hướng; tab đã có buổi học thì chỉ đưa lên trước
+    if (tab.location.href === "about:blank") tab.location.href = url;
+    tab.focus();
+  };
+
   // Tham gia cuộc họp đã có
   const handleJoinExistingMeeting = (meetingId?: string) => {
     if (meetingId) {
-      router.push(`/meetings/${meetingId}?roomId=${encodeURIComponent(roomId)}`);
+      openMeetingTab(meetingId);
     } else if (activeBackendMeeting) {
-      router.push(`/meetings/${activeBackendMeeting.id}?roomId=${encodeURIComponent(roomId)}`);
+      openMeetingTab(activeBackendMeeting.id);
     } else {
       setDialog("start");
     }
@@ -286,21 +376,34 @@ export function RoomView({
     notify("Phòng đã được cập nhật thành công.");
   };
 
-  // Mời thành viên bằng email
-  const handleInviteMember = async (email?: string) => {
-    if (token && roomId && email) {
-      try {
-        await addMember(token, roomId, email);
-        notify(`Đã thêm thành viên ${email} vào phòng.`);
-        reload();
-        return;
-      } catch (err) {
-        notify(err instanceof Error ? err.message : "Không thể thêm thành viên");
-        return;
-      }
-    }
-    notify("Đã gửi lời mời thành công.");
+  // Mời bằng email (spec membership §3.2). Lỗi ném lại để InviteDialog hiện ngay trong hộp thoại
+  const handleInviteMember = async (email: string) => {
+    if (!token) return;
+    const result = await inviteMember(token, roomId, email);
+    notify(result.status === "JOINED" ? `Đã thêm ${email} vào phòng.` : `Đã gửi lời mời tới ${email}.`);
+    reload();
   };
+
+  // HOST duyệt yêu cầu / từ chối yêu cầu / hủy lời mời. 404, 409 → báo đúng lỗi backend rồi tải lại
+  const handlePendingAction = async (item: RoomPendingItem, approve: boolean) => {
+    if (!token) return;
+    const name = item.displayName || item.email;
+    try {
+      if (approve) {
+        await approveRequest(token, roomId, item.userId);
+        notify(`Đã duyệt ${name} vào phòng.`);
+      } else {
+        await removeRequest(token, roomId, item.userId);
+        notify(item.type === "INVITE" ? `Đã hủy lời mời ${name}.` : `Đã từ chối ${name}.`);
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Không thực hiện được", "error");
+    } finally {
+      reload();
+    }
+  };
+
+  const pendingRequestCount = pending.filter((item) => item.type === "REQUEST").length;
 
   // Kick thành viên
   const handleRemoveMember = async () => {
@@ -378,6 +481,8 @@ export function RoomView({
         onToggleActions={() => setActionsOpen(!actionsOpen)}
         onInvite={() => setDialog("invite")}
         onStartMeeting={() => setDialog("start")}
+        hasActiveMeeting={activeBackendMeeting !== null}
+        onJoinMeeting={() => handleJoinExistingMeeting()}
         onEdit={() => setDialog("edit")}
         onSettings={() => setDialog("settings")}
         onDelete={() => setDialog("delete")}
@@ -393,7 +498,7 @@ export function RoomView({
             onClick={() => setTab(item)}
             type="button"
           >
-            {item}
+            {item === "Thành viên" && pendingRequestCount > 0 ? `${item} · ${pendingRequestCount} chờ duyệt` : item}
           </button>
         ))}
       </nav>
@@ -412,14 +517,18 @@ export function RoomView({
               ? {
                   id: activeBackendMeeting.id,
                   title: activeBackendMeeting.title,
-                  participantCount: activeBackendMeeting.totalParticipants,
+                  participantCount: activeBackendMeeting.onlineParticipants ?? 0,
                 }
               : null
           }
           recentMeetings={meetings}
+          latestMessageAt={latestMessageAt}
           onJoinMeeting={handleJoinExistingMeeting}
           onReviewMeeting={(meetingId) =>
             router.push(`/meetings/${meetingId}/board?roomId=${encodeURIComponent(roomId)}`)
+          }
+          onReviewMeetingChat={(meetingId, title) =>
+            setChatHistoryMeeting({ id: meetingId, title })
           }
           onEndMeeting={() => setDialog("end")}
           onShowAllMeetings={() => setTab("Cuộc họp")}
@@ -436,6 +545,9 @@ export function RoomView({
           onMeeting={handleJoinExistingMeeting}
           onReview={(meetingId) =>
             router.push(`/meetings/${meetingId}/board?roomId=${encodeURIComponent(roomId)}`)
+          }
+          onReviewChat={(meetingId, title) =>
+            setChatHistoryMeeting({ id: meetingId, title })
           }
           onStartMeeting={() => setDialog("start")}
           isHost={role === "owner"}
@@ -462,6 +574,9 @@ export function RoomView({
             setRemoveTarget({ name, userId });
             setDialog("remove");
           }}
+          pending={pending}
+          onApprove={(item) => handlePendingAction(item, true)}
+          onRemovePending={(item) => handlePendingAction(item, false)}
         />
       )}
 
@@ -562,6 +677,24 @@ export function RoomView({
           onClose={() => setDialog(null)}
           onConfirm={handleLeaveRoom}
         />
+      )}
+
+      {chatHistoryMeeting && (
+        <Modal
+          title="Tin nhắn cuộc họp"
+          subtitle={chatHistoryMeeting.title}
+          onClose={() => setChatHistoryMeeting(null)}
+        >
+          <div className="meeting-chat-history">
+            <MeetingChat
+              roomId={roomId}
+              meetingId={chatHistoryMeeting.id}
+              token={token}
+              currentUserId={user?.id}
+              readOnly
+            />
+          </div>
+        </Modal>
       )}
 
       {toast && (

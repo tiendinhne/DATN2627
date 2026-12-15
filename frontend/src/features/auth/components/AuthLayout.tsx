@@ -19,8 +19,12 @@ export function AuthLayout({ mode, children, onNavigate }: AuthLayoutProps) {
   const handleBack = () => {
     if (onNavigate) {
       onNavigate(mode === "login" ? "landing" : "login");
+    } else if (mode === "login") {
+      router.push("/");
     } else {
-      router.push(mode === "login" ? "/" : "/login");
+      // Trang đăng ký quay lại đăng nhập: giữ returnUrl (vd link mời /join/CODE)
+      const returnUrl = new URLSearchParams(window.location.search).get('returnUrl');
+      router.push(returnUrl ? `/login?returnUrl=${encodeURIComponent(returnUrl)}` : "/login");
     }
   };
 

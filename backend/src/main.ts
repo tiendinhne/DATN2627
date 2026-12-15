@@ -5,6 +5,7 @@ import { IoAdapter } from '@nestjs/platform-socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { createClient } from 'redis';
 import { AppModule } from './app.module.js';
+import { DRAIN_MS, ShutdownService } from './modules/health/shutdown.service.js';
 
 class RedisIoAdapter extends IoAdapter {
   private adapterConstructor: ReturnType<typeof createAdapter>;
@@ -49,5 +50,24 @@ async function bootstrap() {
   await app.listen(port, '0.0.0.0');
   console.log(`Backend is running on: ${await app.getUrl()}`);
   console.log(`WebSocket server listening on port ${port}`);
+
+  // §7.6 Graceful shutdown. Tự bắt SIGTERM, KHÔNG dùng enableShutdownHooks: Nest gọi onModuleDestroy (đóng Redis)
+  // TRƯỚC beforeApplicationShutdown → phải rút kết nối xong (Redis vẫn chạy) rồi mới app.close().
+  // process.exit: client pub/sub của Redis adapter (tạo ở trên) không do Nest đóng, còn mở thì process không thoát.
+  // once: SIGTERM lần 2 không còn listener → Node mặc định tắt ngay (cố ý, để có đường tắt khẩn).
+  process.once('SIGTERM', () => {
+    console.log(`SIGTERM: đang rút kết nối ${DRAIN_MS} ms trước khi tắt`);
+    let exitCode = 0;
+    void app
+      .get(ShutdownService)
+      .drain()
+      .then(() => app.close())
+      .catch((err) => {
+        // Lỗi khi tắt không được che thành "thoát thành công"
+        exitCode = 1;
+        console.error('Lỗi khi tắt backend:', err);
+      })
+      .finally(() => process.exit(exitCode));
+  });
 }
 bootstrap();

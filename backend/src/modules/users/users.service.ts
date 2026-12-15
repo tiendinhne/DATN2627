@@ -1,19 +1,34 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { File, FileStatus } from '../rooms/schemas/file.schema.js';
+import type { FileDocument } from '../rooms/schemas/file.schema.js';
+import { FilePurpose } from '../../shared/enums.js';
+import { OBJECT_STORAGE_PORT } from '../chat/ports/object-storage.port.js';
+import type { ObjectStoragePort } from '../chat/ports/object-storage.port.js';
 import { User, AuthProvider } from './schemas/user.schema.js';
 import type { UserDocument } from './schemas/user.schema.js';
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectModel(User.name) private userModel: Model<UserDocument>) {}
+  constructor(
+    @InjectModel(User.name) private userModel: Model<UserDocument>,
+    @InjectModel(File.name) private fileModel: Model<FileDocument>,
+    @Inject(OBJECT_STORAGE_PORT) private storage: ObjectStoragePort,
+  ) {}
 
   async findByEmail(email: string) {
-    return this.userModel.findOne({ email: email.toLowerCase() }).select('+password').exec();
+    return this.userModel
+      .findOne({ email: email.toLowerCase() })
+      .select('+password +avatarObjectKey')
+      .exec();
   }
 
   async findByUsername(username: string) {
-    return this.userModel.findOne({ username }).select('+password').exec();
+    return this.userModel
+      .findOne({ username })
+      .select('+password +avatarObjectKey')
+      .exec();
   }
 
   // Dùng cho login: identifier có thể là email hoặc username
@@ -22,36 +37,92 @@ export class UsersService {
       .findOne({
         $or: [{ email: identifier.toLowerCase() }, { username: identifier }],
       })
-      .select('+password')
+      .select('+password +avatarObjectKey')
       .exec();
   }
 
   async findByGoogleId(googleId: string) {
-    return this.userModel.findOne({ googleId }).exec();
+    return this.userModel.findOne({ googleId }).select('+avatarObjectKey').exec();
   }
 
   async findById(id: string) {
-    return this.userModel.findById(id).exec();
+    return this.userModel.findById(id).select('+avatarObjectKey').exec();
   }
 
   // Kèm hash mật khẩu (mặc định select: false) — chỉ dùng khi đổi mật khẩu
   async findByIdWithPassword(id: string) {
-    return this.userModel.findById(id).select('+password').exec();
+    return this.userModel
+      .findById(id)
+      .select('+password +avatarObjectKey')
+      .exec();
   }
 
   // Thông tin user trả cho frontend ở GET /auth/me: id thay _id (ràng buộc 2), không lộ password / __v
-  toProfile(user: UserDocument) {
+  async toProfile(user: UserDocument) {
+    const avatarUrl = await this.resolveAvatarUrl(user);
     return {
       id: String(user._id),
       email: user.email,
       username: user.username,
       displayName: user.displayName,
-      avatarUrl: user.avatarUrl ?? null,
+      avatarUrl,
       providers: user.providers,
       // Có provider local = có mật khẩu (tài khoản chỉ dùng Google thì chưa có)
       hasPassword: user.providers.includes(AuthProvider.LOCAL),
       createdAt: (user as any).createdAt,
     };
+  }
+
+  async resolveAvatarUrl(user: {
+    avatarUrl?: string | null;
+    avatarObjectKey?: string | null;
+  }): Promise<string | null> {
+    const [avatarUrl] = await this.resolveAvatarUrls([user]);
+    return avatarUrl;
+  }
+
+  async resolveAvatarUrls(
+    users: Array<{ avatarUrl?: string | null; avatarObjectKey?: string | null }>,
+  ): Promise<Array<string | null>> {
+    const keys = [
+      ...new Set(
+        users
+          .map((user) => user.avatarObjectKey)
+          .filter((key): key is string => Boolean(key)),
+      ),
+    ];
+    const files = keys.length
+      ? await this.fileModel
+          .find({
+            storageKey: { $in: keys },
+            purpose: FilePurpose.AVATAR,
+            status: FileStatus.READY,
+            deletedAt: null,
+          })
+          .select('storageKey originalName mimeType')
+          .lean()
+          .exec()
+      : [];
+    const filesByKey = new Map(files.map((file) => [file.storageKey, file]));
+
+    return Promise.all(
+      users.map(async (user) => {
+        if (!user.avatarObjectKey) return user.avatarUrl ?? null;
+
+        const file = filesByKey.get(user.avatarObjectKey);
+        if (!file) {
+          throw new InternalServerErrorException(
+            'Không tìm thấy metadata ảnh đại diện',
+          );
+        }
+
+        return this.storage.createDownloadUrl({
+          key: file.storageKey,
+          mimeType: file.mimeType,
+          fileName: file.originalName,
+        });
+      }),
+    );
   }
 
   // PATCH /auth/me — đổi tên hiển thị (AuthService.updateProfile gọi)
@@ -62,6 +133,18 @@ export class UsersService {
         { $set: { displayName } },
         { returnDocument: 'after', runValidators: true },
       )
+      .select('+avatarObjectKey')
+      .exec();
+  }
+
+  async updateAvatar(id: string, avatarObjectKey: string) {
+    return this.userModel
+      .findByIdAndUpdate(
+        id,
+        { $set: { avatarUrl: null, avatarObjectKey } },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .select('+avatarObjectKey')
       .exec();
   }
 
@@ -113,6 +196,7 @@ export class UsersService {
         },
         { new: true },
       )
+      .select('+avatarObjectKey')
       .exec();
 
     // Về lý thuyết không xảy ra vì userId lấy từ user vừa tìm thấy ngay trước đó,

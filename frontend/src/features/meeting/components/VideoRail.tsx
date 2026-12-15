@@ -2,6 +2,7 @@
 
 import { LayoutGrid, Mic, MicOff, MonitorUp, Pin } from "lucide-react";
 import {
+  ConnectionQualityIndicator,
   isTrackReference,
   VideoTrack,
   type TrackReferenceOrPlaceholder,
@@ -62,23 +63,31 @@ export function VideoRail({
 
 export function LiveVideoRail({
   tracks,
+  viewMode,
   pinnedTrackKey,
+  raisedHands = [],
   onPinTrack,
 }: {
   tracks: TrackReferenceOrPlaceholder[];
+  viewMode: "auto" | "grid";
   pinnedTrackKey?: string;
+  // userId đang giơ tay (identity LiveKit = userId) — spec reaction §4
+  raisedHands?: string[];
   onPinTrack: (key: string, name: string) => void;
 }) {
+  const Container = viewMode === "grid" ? "div" : "aside";
+  const emptyClass =
+    viewMode === "grid" ? "participant-tile meeting-grid-empty" : "p-3 text-center text-xs text-slate-400";
+
   return (
-    <aside className="video-rail">
-      <div className="rail-title">
-        <span>Người tham gia ({tracks.length})</span>
-        <button type="button" aria-label="Xem lưới">
-          <LayoutGrid size={16} />
-        </button>
-      </div>
+    <Container className={viewMode === "grid" ? "meeting-grid-items" : "video-rail"}>
+      {viewMode === "auto" && (
+        <div className="rail-title">
+          <span>Người tham gia ({tracks.length})</span>
+        </div>
+      )}
       {tracks.length === 0 ? (
-        <div className="p-3 text-center text-xs text-slate-400">
+        <div className={emptyClass}>
           Đang kết nối thiết bị...
         </div>
       ) : (
@@ -100,7 +109,11 @@ export function LiveVideoRail({
                 <div style={{ position: "absolute", inset: 0, zIndex: 1, overflow: "hidden" }}>
                   <VideoTrack
                     trackRef={trackRef}
-                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: viewMode === "grid" && isScreenShare ? "contain" : "cover",
+                    }}
                   />
                 </div>
               ) : (
@@ -110,6 +123,15 @@ export function LiveVideoRail({
                 >
                   {getInitials(name)}
                 </div>
+              )}
+              {/* Chất lượng kết nối do LiveKit đo (excellent / good / poor / lost); bỏ qua ô chia sẻ màn hình */}
+              {!isScreenShare && (
+                <ConnectionQualityIndicator className="participant-quality" participant={p} />
+              )}
+              {!isScreenShare && raisedHands.includes(p.identity) && (
+                <b className="participant-hand" title={`${name} đang giơ tay`}>
+                  ✋
+                </b>
               )}
               <span style={{ zIndex: 2 }}>
                 {isScreenShare ? `Màn hình ${name}` : p.isLocal ? "Bạn" : name}
@@ -137,7 +159,7 @@ export function LiveVideoRail({
           );
         })
       )}
-    </aside>
+    </Container>
   );
 }
 

@@ -28,6 +28,35 @@ describe('RealtimePublisher', () => {
     );
   });
 
+  it('publishes ephemeral typing through volatile room channel, excluding sender', () => {
+    const emit = vi.fn();
+    const except = vi.fn().mockReturnValue({ emit });
+    const to = vi.fn().mockReturnValue({ except });
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace({ volatile: { to } } as any);
+
+    publisher.publishChatTyping('socket-1', {
+      actorId: 'user-id',
+      displayName: 'Student',
+      roomId: 'room-id',
+      isTyping: true,
+    });
+
+    expect(to).toHaveBeenCalledWith('room:room-id');
+    expect(except).toHaveBeenCalledWith('socket-1');
+    expect(emit).toHaveBeenCalledWith(
+      'chat:typing',
+      expect.objectContaining({
+        v: 1,
+        seq: null,
+        actorId: 'user-id',
+        roomId: 'room-id',
+        meetingId: null,
+        data: { displayName: 'Student', isTyping: true },
+      }),
+    );
+  });
+
   it('notifies a removed user and removes their sockets from the room across instances', async () => {
     const emit = vi.fn();
     const socketsLeave = vi.fn().mockResolvedValue(undefined);
@@ -50,10 +79,11 @@ describe('RealtimePublisher', () => {
       }),
     );
     expect(namespace.in).toHaveBeenCalledWith('user:user-id');
-    expect(socketsLeave).toHaveBeenCalledWith('room:room-id');
+    // Rời cả kênh chat lẫn kênh trang phòng (presence, room:changed) — không dựa vào client tự ngắt
+    expect(socketsLeave).toHaveBeenCalledWith(['room:room-id', 'room-page:room-id']);
   });
 
-  it('removes all sockets from a dissolved room', async () => {
+  it('báo giải tán tới kênh user: của mọi thành viên, mọi socket rời cả 2 kênh phòng', async () => {
     const emit = vi.fn();
     const socketsLeave = vi.fn().mockResolvedValue(undefined);
     const namespace = {
@@ -63,14 +93,40 @@ describe('RealtimePublisher', () => {
     const publisher = new RealtimePublisher();
     publisher.setNamespace(namespace as any);
 
-    await publisher.revokeRoom('room-id', 'host-id');
+    await publisher.revokeRoom('room-id', 'host-id', ['host-id', 'member-id']);
 
-    expect(namespace.to).toHaveBeenCalledWith('room:room-id');
+    expect(namespace.to).toHaveBeenCalledWith(['user:host-id', 'user:member-id']);
     expect(emit).toHaveBeenCalledWith(
       'room:access_revoked',
-      expect.objectContaining({ data: { reason: 'DISSOLVED' } }),
+      expect.objectContaining({ roomId: 'room-id', actorId: 'host-id', data: { reason: 'DISSOLVED' } }),
     );
-    expect(socketsLeave).toHaveBeenCalledWith('room:room-id');
+    expect(namespace.in).toHaveBeenCalledWith(['room:room-id', 'room-page:room-id']);
+    expect(socketsLeave).toHaveBeenCalledWith(['room:room-id', 'room-page:room-id']);
+  });
+
+  it('publishRoomChanged phát room:changed tới kênh user: của từng thành viên, data rỗng', () => {
+    const emit = vi.fn();
+    const namespace = { to: vi.fn().mockReturnValue({ emit }) };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+
+    publisher.publishRoomChanged({ actorId: null, roomId: 'room-id', userIds: ['a', 'b'] });
+
+    expect(namespace.to).toHaveBeenCalledWith(['user:a', 'user:b']);
+    expect(emit).toHaveBeenCalledWith(
+      'room:changed',
+      expect.objectContaining({ v: 1, seq: null, actorId: null, roomId: 'room-id', meetingId: null, data: {} }),
+    );
+  });
+
+  it('publishRoomChanged không emit khi phòng không còn thành viên', () => {
+    const namespace = { to: vi.fn() };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+
+    publisher.publishRoomChanged({ actorId: 'u', roomId: 'room-id', userIds: [] });
+
+    expect(namespace.to).not.toHaveBeenCalled();
   });
 });
 
@@ -80,10 +136,10 @@ describe('RealtimePublisher whiteboard', () => {
   it('sendSnapshot gửi riêng socket vừa join, envelope chuẩn', () => {
     const publisher = new RealtimePublisher();
     const socket = { emit: vi.fn() };
-    publisher.sendSnapshot(socket as any, { ...input, seq: 7, elements: [{ id: 'a' }] });
+    publisher.sendSnapshot(socket as any, { ...input, seq: 7, elements: [{ id: 'a' }], raisedHands: ['u1'] });
     expect(socket.emit).toHaveBeenCalledWith(
       'meeting:snapshot',
-      expect.objectContaining({ v: 1, seq: 7, ...input, data: { elements: [{ id: 'a' }] } }),
+      expect.objectContaining({ v: 1, seq: 7, ...input, data: { elements: [{ id: 'a' }], raisedHands: ['u1'] } }),
     );
   });
 
@@ -186,5 +242,48 @@ describe('RealtimePublisher AI', () => {
         data: { requestId: 'req-12345678', status: 'failed', code: 'TIMEOUT', message: 'AI phản hồi quá lâu, hãy thử lại.' },
       }),
     );
+  });
+});
+
+describe('RealtimePublisher notification', () => {
+  it('publishNotification gửi notification:new tới kênh user: của từng người nhận', () => {
+    const emit = vi.fn();
+    const namespace = { to: vi.fn().mockReturnValue({ emit }) };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+    const notification = { id: 'n1', type: 'KICKED', roomId: 'room-id', text: 't', createdAt: 'x' };
+
+    publisher.publishNotification({ actorId: 'host', roomId: 'room-id', userIds: ['a', 'b'], notification });
+
+    expect(namespace.to).toHaveBeenCalledWith(['user:a', 'user:b']);
+    expect(emit).toHaveBeenCalledWith(
+      'notification:new',
+      expect.objectContaining({ v: 1, seq: null, actorId: 'host', roomId: 'room-id', meetingId: null, data: { notification } }),
+    );
+  });
+
+  it('publishNotification không emit khi không có người nhận', () => {
+    const namespace = { to: vi.fn() };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+
+    publisher.publishNotification({ actorId: 'u', roomId: 'r', userIds: [], notification: {} });
+
+    expect(namespace.to).not.toHaveBeenCalled();
+  });
+});
+
+describe('RealtimePublisher server:draining', () => {
+  it('chỉ phát tới socket của instance này (local), không qua Redis adapter sang instance khác', () => {
+    const emit = vi.fn();
+    const namespace = { local: { emit }, emit: vi.fn(), to: vi.fn() };
+    const publisher = new RealtimePublisher();
+    publisher.setNamespace(namespace as any);
+
+    publisher.publishServerDraining();
+
+    expect(emit).toHaveBeenCalledWith('server:draining', {});
+    expect(namespace.emit).not.toHaveBeenCalled();
+    expect(namespace.to).not.toHaveBeenCalled();
   });
 });

@@ -25,6 +25,31 @@ export interface RoomSearchResponse {
   rooms: Array<{ id: string; name: string }>;
 }
 
+// POST /rooms/join (spec membership §5.1): thành viên → JOINED; chưa là thành viên → PENDING chờ HOST duyệt
+export type JoinRoomResponse =
+  | { status: 'JOINED'; room: Room }
+  | { status: 'PENDING'; room: { id: string; name: string } };
+
+export type RoomRequestType = 'REQUEST' | 'INVITE';
+
+// GET /rooms/:roomId/requests — HOST xem yêu cầu vào phòng / lời mời đang chờ
+export interface RoomPendingItem {
+  userId: string;
+  type: RoomRequestType;
+  displayName: string;
+  email: string;
+  avatarUrl: string | null;
+  createdAt: string;
+}
+
+// GET /rooms/invitations — lời mời vào phòng của tôi
+export interface MyInvitation {
+  roomId: string;
+  roomName: string;
+  invitedByName: string;
+  createdAt: string;
+}
+
 export interface RoomMember {
   userId: string;
   email: string;
@@ -59,6 +84,9 @@ export interface Meeting {
   messageCount: number;
   durationSeconds: number;
   hasWhiteboard?: boolean;
+  whiteboardLastPersistedAt?: string | null;
+  // Chỉ có trong GET /rooms/:roomId/meetings: số người đang ở trong buổi học ACTIVE (meeting đã kết thúc → 0)
+  onlineParticipants?: number;
 }
 
 export interface MeetingListResponse {

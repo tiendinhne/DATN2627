@@ -37,6 +37,15 @@ export function validateChatFile(file: File): void {
 }
 
 export const chatService = {
+  async getLatestRoomMessageAt(token: string, roomId: string): Promise<string | null> {
+    const response = await request<{
+      items: Array<Pick<BackendChatMessage, "createdAt">>;
+      nextCursor: string | null;
+    }>(token, `/rooms/${encodeURIComponent(roomId)}/messages?limit=1`);
+
+    return response.items[0]?.createdAt ?? null;
+  },
+
   async getRoomMessages(
     token: string,
     roomId: string,
@@ -73,9 +82,10 @@ export const chatService = {
     );
   },
 
-  connect(token: string): Socket {
+  // auth dạng hàm: socket.io-client gọi lại mỗi lần (re)connect → luôn gửi token mới nhất sau khi refresh
+  connect(getToken: () => string | null): Socket {
     return io(`${API_BASE_URL}/meeting`, {
-      auth: { token },
+      auth: (cb) => cb({ token: getToken() }),
       transports: ["websocket"],
     });
   },

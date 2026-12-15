@@ -7,6 +7,8 @@ import { Modal } from "@/components/common/Modal";
 import { useAuth } from "@/context/auth.context";
 import { createRoom, joinRoom, listMyRooms } from "@/services/room.service";
 import type { Room } from "@/types/backend";
+import { useRoomEventsKey } from "../hooks/useRoomEventsKey";
+import { RoomInvitations } from "./RoomInvitations";
 
 const ROOM_COLORS = ["#5667e9", "#e0534b", "#10b981", "#8b5cf6", "#f59e0b"];
 
@@ -22,6 +24,10 @@ export function RoomListView() {
   const [createName, setCreateName] = useState("");
   const [createDescription, setCreateDescription] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  // Thông báo sau khi gửi yêu cầu vào phòng (chờ HOST duyệt)
+  const [notice, setNotice] = useState("");
+  // Tăng mỗi khi có phòng thay đổi (room:changed / room:access_revoked) → tải lại danh sách
+  const roomEventsKey = useRoomEventsKey(token);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -62,7 +68,7 @@ export function RoomListView() {
     return () => {
       isActive = false;
     };
-  }, [isAuthLoading, router, token]);
+  }, [isAuthLoading, router, token, roomEventsKey]);
 
   const handleCreateRoom = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -90,8 +96,15 @@ export function RoomListView() {
     setModalBusy(true);
 
     try {
-      const room = await joinRoom(token, joinCode.trim().toUpperCase());
-      router.push(`/rooms/${room.id}`);
+      const result = await joinRoom(token, joinCode.trim().toUpperCase());
+      if (result.status === "JOINED") {
+        router.push(`/rooms/${result.room.id}`);
+        return;
+      }
+      // Chưa là thành viên → đã gửi yêu cầu, chờ HOST duyệt (spec membership §6)
+      setModal(null);
+      setJoinCode("");
+      setNotice(`Đã gửi yêu cầu vào phòng "${result.room.name}", chờ host duyệt`);
     } catch (err) {
       setModalError(err instanceof Error ? err.message : "Tham gia phòng thất bại");
     } finally {
@@ -109,36 +122,48 @@ export function RoomListView() {
 
   return (
     <div className="content-wrap">
-        <div className="room-heading">
-          <div>
-            <p className="eyebrow">PHÒNG HỌC CỦA TÔI</p>
-            <p>Tất cả phòng học bạn đã tham gia</p>
-          </div>
-          {!isLoading && rooms.length > 0 && (
-            <div className="quick-actions">
-              <button
-                className="button secondary"
-                onClick={() => {
-                  setModalError("");
-                  setModal("join");
-                }}
-                type="button"
-              >
-                <Users size={18} /> Tham gia phòng
-              </button>
-              <button
-                className="button primary"
-                onClick={() => {
-                  setModalError("");
-                  setModal("create");
-                }}
-                type="button"
-              >
-                <Plus size={18} /> Tạo phòng mới
-              </button>
-            </div>
-          )}
+      <section className="welcome-row">
+        <div>
+          <p className="eyebrow">KHÔNG GIAN HỌC TẬP</p>
+          <h1>Phòng học của tôi</h1>
+          <p>Tất cả phòng học bạn đã tham gia</p>
         </div>
+        {!isLoading && rooms.length > 0 && (
+          <div className="quick-actions">
+            <button
+              className="button secondary"
+              onClick={() => {
+                setModalError("");
+                setModal("join");
+              }}
+              type="button"
+            >
+              <Users size={18} /> Tham gia phòng
+            </button>
+            <button
+              className="button primary"
+              onClick={() => {
+                setModalError("");
+                setModal("create");
+              }}
+              type="button"
+            >
+              <Plus size={18} /> Tạo phòng mới
+            </button>
+          </div>
+        )}
+      </section>
+
+        {notice && (
+          <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+            {notice}
+          </div>
+        )}
+        <RoomInvitations
+          token={token}
+          reloadKey={roomEventsKey}
+          onAccepted={(roomId) => router.push(`/rooms/${roomId}`)}
+        />
 
         {error ? (
           <p className="p-8 text-center text-red-600">{error}</p>

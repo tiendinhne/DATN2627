@@ -6,6 +6,7 @@ import {
   FileText,
   MessageSquare,
   MoreHorizontal,
+  PanelsTopLeft,
   Radio,
   Video,
 } from "lucide-react";
@@ -27,8 +28,10 @@ interface RoomOverviewTabProps {
     participantCount?: number;
   } | null;
   recentMeetings?: Meeting[];
+  latestMessageAt?: string | null;
   onJoinMeeting: (meetingId?: string) => void;
   onReviewMeeting: (meetingId: string) => void;
+  onReviewMeetingChat: (meetingId: string, meetingTitle: string) => void;
   onEndMeeting: () => void;
   onShowAllMeetings: () => void;
 }
@@ -38,16 +41,44 @@ export function RoomOverviewTab({
   roomInfo,
   activeMeeting,
   recentMeetings,
+  latestMessageAt,
   onJoinMeeting,
   onReviewMeeting,
+  onReviewMeetingChat,
   onEndMeeting,
   onShowAllMeetings,
 }: RoomOverviewTabProps) {
   const [copied, setCopied] = useState(false);
+  const [openMeetingMenuId, setOpenMeetingMenuId] = useState<string | null>(null);
 
   const joinCode = roomInfo?.joinCode || "—";
   // Backend trả meetings mới nhất trước; tổng quan chỉ hiện tối đa 4 meeting.
   const displayMeetings = (recentMeetings ?? []).slice(0, 4);
+  const latestMeetingAt = recentMeetings?.[0]?.startedAt ?? null;
+  const latestBoardAt =
+    recentMeetings
+      ?.map((meeting) => meeting.whiteboardLastPersistedAt)
+      .filter((timestamp): timestamp is string => Boolean(timestamp))
+      .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] ?? null;
+  const formatActivityTime = (timestamp: string | null | undefined) => {
+    if (!timestamp) return "Chưa có hoạt động";
+    const time = new Date(timestamp).getTime();
+    if (!Number.isFinite(time)) return "Chưa có hoạt động";
+    const elapsedMinutes = Math.floor((Date.now() - time) / 60_000);
+    if (elapsedMinutes < 1) return "Vừa xong";
+    if (elapsedMinutes < 60) return `${elapsedMinutes} phút trước`;
+    const elapsedHours = Math.floor(elapsedMinutes / 60);
+    if (elapsedHours < 24) return `${elapsedHours} giờ trước`;
+    const elapsedDays = Math.floor(elapsedHours / 24);
+    if (elapsedDays < 7) return `${elapsedDays} ngày trước`;
+    return new Date(time).toLocaleString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
 
   const handleCopyCode = () => {
     navigator.clipboard?.writeText(joinCode);
@@ -70,7 +101,12 @@ export function RoomOverviewTab({
                 <Radio size={13} /> ĐANG DIỄN RA
               </div>
               <h2>{activeMeeting.title}</h2>
-              <p>{activeMeeting.participantCount || 1} người đang trong buổi học</p>
+              <p>
+                {/* Số người đang ở trong buổi học — 0 khi mọi người đã rời (buổi học tự kết thúc sau 3 phút) */}
+                {activeMeeting.participantCount
+                  ? `${activeMeeting.participantCount} người đang trong buổi học`
+                  : "Chưa có ai trong buổi học"}
+              </p>
             </div>
             <div className="live-actions">
               <button
@@ -130,39 +166,87 @@ export function RoomOverviewTab({
             </button>
           </div>
            {displayMeetings.length === 0 ? (
-            <div className="p-4 text-center text-sm text-slate-400">
-              Chưa có cuộc họp nào gần đây.
-            </div>
+         <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+            <CalendarDays size={20} />
+          </div>
+          <p className="text-sm text-slate-400">
+            Chưa có cuộc họp nào gần đây.
+          </p>
+          </div>
           ) : (
             displayMeetings.map((meeting) => (
-            <button
-              className="history-row"
-              key={meeting.id}
-              onClick={() =>
-                meeting.status === "Completed"
-                  ? onReviewMeeting(meeting.id)
-                  : onJoinMeeting(meeting.id)
-              }
-              type="button"
-            >
-              <span className="history-icon">
-                <Video size={18} />
-              </span>
-              <span className="flex-1 text-left">
-                <strong>{meeting.title}</strong>
-                <small>
-                  {meeting.date} · {meeting.duration}
-                </small>
-              </span>
-              <span
-                className={`board-badge${meeting.hasWhiteboard ? "" : " empty"}`}
-              >
-                {meeting.hasWhiteboard && <FileText size={14} />}
-                {meeting.hasWhiteboard ? "Có bảng vẽ" : "Không có bảng vẽ"}
-              </span>
-              <MoreHorizontal size={19} />
-            </button>
-           ))
+              <div className="history-row" key={meeting.id}>
+                <button
+                  className="history-row-main"
+                  onClick={() =>
+                    meeting.status === "Completed"
+                      ? onReviewMeeting(meeting.id)
+                      : onJoinMeeting(meeting.id)
+                  }
+                  disabled={meeting.status === "Completed" && !meeting.hasWhiteboard}
+                  type="button"
+                >
+                  <span className="history-icon">
+                    <Video size={18} />
+                  </span>
+                  <span className="flex-1 text-left">
+                    <strong>{meeting.title}</strong>
+                    <small>
+                      {meeting.date} · {meeting.duration}
+                    </small>
+                  </span>
+                  <span
+                    className={`board-badge${meeting.hasWhiteboard ? "" : " empty"}`}
+                  >
+                    {meeting.hasWhiteboard && <FileText size={14} />}
+                    {meeting.hasWhiteboard ? "Có bảng vẽ" : "Không có bảng vẽ"}
+                  </span>
+                </button>
+                <div className="actions-menu-wrap">
+                  <button
+                    className="icon-button"
+                    aria-label={`Thao tác cuộc họp ${meeting.title}`}
+                    aria-expanded={openMeetingMenuId === meeting.id}
+                    onClick={() =>
+                      setOpenMeetingMenuId((current) =>
+                        current === meeting.id ? null : meeting.id,
+                      )
+                    }
+                    type="button"
+                  >
+                    <MoreHorizontal size={19} />
+                  </button>
+                  {openMeetingMenuId === meeting.id && (
+                    <div className="room-actions-menu meeting-history-menu">
+                      <p>CUỘC HỌP</p>
+                      {meeting.status === "Completed" && meeting.hasWhiteboard && (
+                        <button
+                          onClick={() => {
+                            setOpenMeetingMenuId(null);
+                            onReviewMeeting(meeting.id);
+                          }}
+                          type="button"
+                        >
+                          <PanelsTopLeft size={16} />
+                          <span>Xem bảng vẽ</span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setOpenMeetingMenuId(null);
+                          onReviewMeetingChat(meeting.id, meeting.title);
+                        }}
+                        type="button"
+                      >
+                        <MessageSquare size={16} />
+                        <span>Xem tin nhắn</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))
           )}
         </section>
       </div>
@@ -214,8 +298,8 @@ export function RoomOverviewTab({
               <MessageSquare size={16} />
             </span>
             <p>
-              <strong>Hệ thống</strong> Phòng học đã sẵn sàng
-              <small>Vừa xong</small>
+              <strong>Tin nhắn mới nhất</strong> trong phòng
+              <small>{formatActivityTime(latestMessageAt)}</small>
             </p>
           </div>
           <div className="activity">
@@ -223,8 +307,8 @@ export function RoomOverviewTab({
               <FileText size={16} />
             </span>
             <p>
-              Bảng vẽ sẵn sàng hoạt động
-              <small>Hôm nay</small>
+              Bảng vẽ được cập nhật gần nhất
+              <small>{formatActivityTime(latestBoardAt)}</small>
             </p>
           </div>
           <div className="activity">
@@ -232,8 +316,8 @@ export function RoomOverviewTab({
               <CalendarDays size={16} />
             </span>
             <p>
-              Cuộc họp mới có thể bắt đầu bất cứ lúc nào
-              <small>Hôm nay</small>
+              Cuộc họp gần nhất bắt đầu
+              <small>{formatActivityTime(latestMeetingAt)}</small>
             </p>
           </div>
         </section>

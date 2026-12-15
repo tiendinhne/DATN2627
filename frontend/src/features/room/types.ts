@@ -13,6 +13,7 @@ export interface RoomMember {
   online?: boolean;
   color: string;
   joinedDate?: string;
+  avatarUrl?: string | null;
 }
 
 export type RoomDialogType =

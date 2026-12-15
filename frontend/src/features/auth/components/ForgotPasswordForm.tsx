@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, Mail } from "lucide-react";
-import Link from "next/link";
+import { AlertCircle, Check, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { requestPasswordReset } from "../services/auth.service";
 
 export function ForgotPasswordForm({
   onNavigate,
@@ -10,6 +11,10 @@ export function ForgotPasswordForm({
   onNavigate?: (page: string) => void;
 }) {
   const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
 
   const handleLogin = () => {
     if (onNavigate) {
@@ -21,11 +26,25 @@ export function ForgotPasswordForm({
 
   return (
     <form
-      className="auth-form forgot-form"
-      onSubmit={(event) => {
+      noValidate
+      onSubmit={async (event) => {
         event.preventDefault();
-        event.currentTarget.classList.add("submitted");
+        setError("");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setError("Email không hợp lệ");
+          return;
+        }
+        setLoading(true);
+        try {
+          await requestPasswordReset(email);
+          setSent(true);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Không thể gửi email khôi phục");
+        } finally {
+          setLoading(false);
+        }
       }}
+      className={`auth-form forgot-form${sent ? " submitted" : ""}`}
     >
       <div className="forgot-icon">
         <Mail size={25} />
@@ -35,13 +54,28 @@ export function ForgotPasswordForm({
       <p>
         Nhập email đã đăng ký. Chúng tôi sẽ gửi cho bạn liên kết đặt lại mật khẩu.
       </p>
+      {error && (
+          <div
+            role="alert"
+            className="mb-4 flex items-center gap-2 rounded-md bg-red-50 px-3 py-2"
+          >
+            <AlertCircle size={16} className="shrink-0 text-red-500" />
+            <p className="text-xs font-medium text-red-700">{error}</p>
+          </div>
+        )}
       <div className="forgot-fields">
         <label>
           Địa chỉ email
-          <input type="email" placeholder="an.nguyen@example.com" required />
+          <input
+            type="email"
+            placeholder="an.nguyen@example.com"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
         </label>
-        <button className="button primary large w-full" type="submit">
-          Gửi liên kết khôi phục
+        <button className="button primary large w-full" type="submit" disabled={loading}>
+          {loading ? "Đang gửi..." : "Gửi liên kết khôi phục"}
         </button>
       </div>
       <div className="forgot-success">

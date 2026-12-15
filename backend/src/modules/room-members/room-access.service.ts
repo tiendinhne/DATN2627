@@ -57,6 +57,13 @@ export class RoomAccessService {
     return member;
   }
 
+  // userId của mọi thành viên phòng — để phát room:changed / room:access_revoked tới kênh user:{id}.
+  // Không lọc status phòng: giải tán vẫn giữ room_members (ADR-020) và vẫn cần báo cho từng người
+  async listMemberIds(roomId: string): Promise<string[]> {
+    const members = await this.memberModel.find({ roomId }).select('userId').lean().exec();
+    return members.map((member) => String(member.userId));
+  }
+
   // Chỉ cho gắn tag meeting khi meeting đang diễn ra, thuộc đúng room, và user đang ở trong meeting
   async assertMeetingTag(userId: string, roomId: string, meetingId: string) {
     if (!Types.ObjectId.isValid(roomId)) {

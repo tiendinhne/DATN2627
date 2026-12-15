@@ -6,8 +6,10 @@ import {
   CalendarDays,
   Clock3,
   Plus,
+  PlusCircle,
   Radio,
   Sparkles,
+  UserPlus,
   Users,
   Video,
 } from "lucide-react";
@@ -17,6 +19,7 @@ import { useAuth } from '@/context/auth.context';
 import { getMyMeetingStats } from "@/services/meeting.service";
 import { createRoom, joinRoom, listMyRooms } from "@/services/room.service";
 import type { MyMeetingStats, Room as BackendRoom } from "@/types/backend";
+import { useRoomEventsKey } from "@/features/room/hooks/useRoomEventsKey";
 import { useNow } from "./hooks/useNow";
 import { getGreeting, formatEyebrow } from "./utils/greeting";
 
@@ -42,12 +45,17 @@ export function DashboardView({
   const [createName, setCreateName] = useState("");
   const [createDescription, setCreateDescription] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  // Thông báo sau khi gửi yêu cầu vào phòng (chờ HOST duyệt)
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (!isLoading && !token) {
       router.push('/login?redirect=dashboard');
     }
   }, [token, isLoading, router]);
+
+  // Tăng mỗi khi có phòng thay đổi (room:changed / room:access_revoked) → 2 effect dưới tải lại
+  const roomEventsKey = useRoomEventsKey(token);
 
   // Load danh sách phòng thật từ backend
   useEffect(() => {
@@ -63,7 +71,7 @@ export function DashboardView({
       .finally(() => {
         setIsFetchingRooms(false);
       });
-  }, [token]);
+  }, [token, roomEventsKey]);
 
   useEffect(() => {
     if (!token) return;
@@ -72,7 +80,7 @@ export function DashboardView({
       .catch((err) => {
         console.error("Lỗi tải thống kê cuộc họp:", err);
       });
-  }, [token]);
+  }, [token, roomEventsKey]);
 
   if (isLoading) {
     return (
@@ -141,10 +149,15 @@ export function DashboardView({
     setModalBusy(true);
 
     try {
-      const joinedRoom = await joinRoom(token, joinCode.trim().toUpperCase());
+      const result = await joinRoom(token, joinCode.trim().toUpperCase());
       setModal(null);
       setJoinCode("");
-      router.push(`/rooms/${joinedRoom.id}`);
+      if (result.status === "JOINED") {
+        router.push(`/rooms/${result.room.id}`);
+        return;
+      }
+      // Chưa là thành viên → đã gửi yêu cầu, chờ HOST duyệt (spec membership §6)
+      setNotice(`Đã gửi yêu cầu vào phòng "${result.room.name}", chờ host duyệt`);
     } catch (err) {
       setModalError(err instanceof Error ? err.message : "Tham gia phòng thất bại");
     } finally {
@@ -154,6 +167,11 @@ export function DashboardView({
 
   return (
     <div className="content-wrap">
+      {notice && (
+        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+          {notice}
+        </div>
+      )}
       <section className="welcome-row">
         <div>
           <p className="eyebrow">{formatEyebrow(now)}</p>
@@ -263,30 +281,50 @@ export function DashboardView({
           ) : isFetchingRooms ? (
             <div className="p-8 text-center text-slate-500">Đang tải danh sách phòng...</div>
           ) : (
-            <div className="col-span-full flex items-center justify-center p-8 text-center text-slate-500">
-              <p>
-                Bạn chưa tham gia phòng nào. Hãy bấm{" "}
-                <strong>Tạo phòng mới</strong> hoặc{" "}
-                <strong>Tham gia phòng</strong> để bắt đầu!
-              </p>
+            <div className="col-span-full flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-300 bg-gradient-to-b from-slate-50 to-white px-6 py-12 text-center dark:border-slate-700 dark:from-slate-900 dark:to-slate-950">
+              <div
+                aria-hidden="true"
+                className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"
+              >
+                <Users size={32} />
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
+                  Chưa có phòng học nào
+                </h3>
+                <p className="mx-auto max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
+                  Bắt đầu học tập cùng bạn bè bằng cách tạo một phòng mới
+                  hoặc tham gia phòng đã có.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-2 text-sm">
+                <button
+                  className="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+                  onClick={() => {
+                    setModalError("");
+                    setModal("create");
+                  }}
+                  type="button"
+                >
+                  <PlusCircle size={16} aria-hidden="true" />
+                  Tạo phòng mới
+                </button>
+                <button
+                  className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  onClick={() => {
+                    setModalError("");
+                    setModal("join");
+                  }}
+                  type="button"
+                >
+                  <UserPlus size={16} aria-hidden="true" />
+                  Tham gia phòng
+                </button>
+              </div>
             </div>
           )}
-        </div>
-      </section>
-
-      <section className="meetings-panel">
-        <div className="section-heading">
-          <div>
-            <h2>Cuộc họp sắp tới</h2>
-            <p>Lịch học nhóm của bạn</p>
-          </div>
-          <button className="icon-button" type="button" aria-label="Lịch cuộc họp">
-            <CalendarDays size={18} />
-          </button>
-        </div>
-        <div className="meeting-list">
-          {/* Chưa có API lấy cuộc họp của user trên mọi phòng (small_task #2, phần C) */}
-          <div className="p-8 text-center text-slate-500">Chưa có dữ liệu</div>
         </div>
       </section>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, Paperclip, Search, Send, Video, X } from "lucide-react";
+import { AlertCircle, MessageCircle, Paperclip, Search, Send, Video, X } from "lucide-react";
 import { useRoomChat } from "../hooks/useRoomChat";
 import {
   chatService,
@@ -35,6 +35,7 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingJumpIdRef = useRef<string | null>(null);
   const searchRequestIdRef = useRef(0);
   const {
@@ -42,6 +43,8 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
     error,
     connectionState,
     isUploading,
+    typingUsers,
+    setTyping,
     sendMessage,
     sendFile,
     loadMessagesAround,
@@ -49,6 +52,7 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
     roomId,
     token,
     currentUserId,
+    typingEnabled: true,
   });
   const visibleMessages = messages.filter((message) => {
     if (messageFilter === "all") return true;
@@ -56,6 +60,16 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
       ? message.meetingId !== null
       : message.meetingId === null;
   });
+  const galleryImages = visibleMessages.flatMap((message) =>
+    message.file?.mimeType.startsWith("image/") ? [message.file] : [],
+  );
+
+  useEffect(
+    () => () => {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const messageList = messageListRef.current;
@@ -139,6 +153,8 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
 
   const handleSendMessage = async (event: FormEvent) => {
     event.preventDefault();
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    setTyping(false);
     const text = inputText.trim();
     if (selectedFile) {
       if (await sendFile(selectedFile, text)) {
@@ -149,6 +165,23 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
       return;
     }
     if (text && sendMessage(text)) setInputText("");
+  };
+
+  const handleInputChange = (value: string) => {
+    setInputText(value);
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+
+    if (!value.trim()) {
+      setTyping(false);
+      typingTimeoutRef.current = null;
+      return;
+    }
+
+    setTyping(true);
+    typingTimeoutRef.current = setTimeout(() => {
+      setTyping(false);
+      typingTimeoutRef.current = null;
+    }, 2000);
   };
 
   const handleLoadMoreSearchResults = async () => {
@@ -309,41 +342,58 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
       </div>
       <div className="room-chat-list" ref={messageListRef}>
         {visibleMessages.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-400">
+         <div className="flex h-full w-full flex-col items-center justify-center gap-2 py-6 text-center">
+          <MessageCircle size={22} className="text-slate-300" />
+          <p className="text-sm text-slate-400">
             {messages.length === 0
               ? "Chưa có tin nhắn trong phòng."
               : "Không có tin nhắn phù hợp với bộ lọc."}
           </p>
+        </div>
         ) : (
           visibleMessages.map((message, index) => {
             const previousMessage = visibleMessages[index - 1];
+            const messageCreatedAt = new Date(message.createdAt);
             const timeSincePrevious = previousMessage
-              ? new Date(message.createdAt).getTime() -
+              ? messageCreatedAt.getTime() -
                 new Date(previousMessage.createdAt).getTime()
               : Infinity;
             const startsNewDay =
               !previousMessage ||
-              new Date(message.createdAt).toDateString() !==
+              messageCreatedAt.toDateString() !==
                 new Date(previousMessage.createdAt).toDateString();
+            const dateLabel = messageCreatedAt.toLocaleDateString("vi-VN", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            });
             const isFollowUp =
               previousMessage?.senderId === message.senderId &&
               timeSincePrevious >= 0 &&
               timeSincePrevious <= 2 * 60 * 1000;
+            const startsMeetingGroup =
+              Boolean(message.meeting) &&
+              previousMessage?.meetingId !== message.meetingId;
 
             return (
               <Fragment key={message.id}>
-                {startsNewDay && (
-                  <div className="chat-day">
-                    <span>
-                      {new Date(message.createdAt).toLocaleDateString(
-                        "vi-VN",
-                        {
-                          day: "numeric",
-                          month: "long",
-                          year: "numeric",
-                        }
-                      )}
-                    </span>
+                {(startsNewDay || (startsMeetingGroup && message.meeting)) && (
+                  <div className={`chat-day${startsMeetingGroup ? " has-meeting" : ""}`}>
+                    {startsNewDay && !startsMeetingGroup && (
+                      <span className="chat-day-label">
+                        {dateLabel}
+                      </span>
+                    )}
+                    {startsMeetingGroup && message.meeting && (
+                      <span className="meeting-message-badge">
+                        <Video size={15} />
+                        <span className="meeting-message-date">{dateLabel}</span>
+                        <span className="meeting-message-separator" aria-hidden="true">·</span>
+                        <span className="meeting-message-title">
+                          {message.meeting}
+                        </span>
+                      </span>
+                    )}
                   </div>
                 )}
                 <article
@@ -361,11 +411,6 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
                         <strong>{message.name}</strong>
                       </p>
                     )}
-                    {message.meeting && (
-                      <span className="meeting-message-badge">
-                        <Video size={12} /> Trong cuộc họp: {message.meeting}
-                      </span>
-                    )}
                     <div
                       className={`room-message-bubble${message.file && !message.text ? " file-only" : ""}`}
                     >
@@ -377,6 +422,7 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
                           token={token}
                           roomId={roomId}
                           file={message.file}
+                          galleryImages={galleryImages}
                         />
                       )}
                       <time className="chat-message-time">{message.time}</time>
@@ -388,6 +434,11 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
           })
         )}
       </div>
+      {typingUsers.length > 0 && (
+        <p className="mx-6 -mt-2 mb-2 text-[9px] text-slate-400" aria-live="polite">
+          {typingUsers.map((user) => user.displayName).join(", ")} đang nhập...
+        </p>
+      )}
       {showError && (error || fileError) && (
         <div
           role="alert"
@@ -446,7 +497,12 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
             placeholder="Nhập tin nhắn cho phòng..."
             aria-label="Tin nhắn"
             value={inputText}
-            onChange={(event) => setInputText(event.target.value)}
+            onChange={(event) => handleInputChange(event.target.value)}
+            onBlur={() => {
+              if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+              typingTimeoutRef.current = null;
+              setTyping(false);
+            }}
             disabled={connectionState !== "connected"}
             maxLength={2000}
           />

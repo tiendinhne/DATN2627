@@ -1,21 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bot,
-  ChevronRight,
   MessageSquare,
   Pin,
   Sparkles,
   Users,
   Video,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   isTrackReference,
   LiveKitRoom,
+  PreJoin,
   RoomAudioRenderer,
+  usePersistentUserChoices,
+  type LocalUserChoices,
   useTracks,
   VideoTrack,
 } from "@livekit/components-react";
@@ -33,7 +36,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { MeetingChat } from "@/features/chat";
 import { getAvatarColor, getInitials } from "@/features/meeting/services/meeting.service";
 import { AIPanel, WhiteboardCanvas } from "@/features/whiteboard";
-import type { WhiteboardAi } from "@/features/whiteboard";
+import type { MeetingLive, WhiteboardAi } from "@/features/whiteboard";
 import { endMeeting, joinMeeting } from "@/services/meeting.service";
 import { getRoom } from "@/services/room.service";
 import type { JoinMeetingResponse } from "@/types/backend";
@@ -68,6 +71,8 @@ interface MeetingWorkspaceProps {
   dark?: boolean;
   meetingId: string;
   initialRoomId?: string;
+  // Lựa chọn mic/camera host đã chọn ở hộp thoại "Bắt đầu cuộc họp" → bỏ qua PreJoin
+  startChoices?: Omit<LocalUserChoices, "username">;
   onBack?: () => void;
 }
 
@@ -108,8 +113,19 @@ function LiveMeetingContent({
   const [sideTab, setSideTab] = useState<"chat" | "people" | "ai">("chat");
   // Trạng thái AI của bảng (WhiteboardCanvas báo lên) → AIPanel ở panel bên
   const [wbAi, setWbAi] = useState<WhiteboardAi | null>(null);
-  const [panelOpen, setPanelOpen] = useState(true);
+  // Giơ tay + cảm xúc (spec reaction §4) — WhiteboardCanvas báo lên, giống AI
+  const [live, setLive] = useState<MeetingLive | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [endConfirm, setEndConfirm] = useState(false);
+  const [viewMode, setViewMode] = useState<"auto" | "grid">("auto");
+  useEffect(() => {
+    const compactLayout = window.matchMedia("(max-width: 1020px)");
+    const updatePanelForLayout = () => setPanelOpen(!compactLayout.matches);
+    updatePanelForLayout();
+    compactLayout.addEventListener("change", updatePanelForLayout);
+    return () => compactLayout.removeEventListener("change", updatePanelForLayout);
+  }, []);
+
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
@@ -171,20 +187,24 @@ function LiveMeetingContent({
         </div>
       )}
 
-      <div className="meeting-body">
-        <LiveVideoRail
-          tracks={tracks}
-          pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
-          onPinTrack={(key, label) => {
-            onPinContent(
-              pinnedContent?.type === "track" && pinnedContent.key === key
-                ? null
-                : { type: "track", key, label }
-            );
-          }}
-        />
+      <div className="meeting-body" data-view={viewMode}>
+        {viewMode === "auto" && (
+          <LiveVideoRail
+            tracks={tracks}
+            viewMode="auto"
+            pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
+            raisedHands={live?.raisedHands}
+            onPinTrack={(key, label) => {
+              onPinContent(
+                pinnedContent?.type === "track" && pinnedContent.key === key
+                  ? null
+                  : { type: "track", key, label }
+              );
+            }}
+          />
+        )}
 
-        <main className="board-area">
+        <main className="board-area" data-view={viewMode}>
           <div className="board-topbar">
             <div className="board-title">
               <strong>
@@ -193,12 +213,6 @@ function LiveMeetingContent({
               <span>
                 {pinnedContent?.type === "track" ? "Đã ghim chỉ với bạn" : "Đã lưu phiên học"}
               </span>
-            </div>
-            <div className="collaborators">
-              <span style={{ background: "#5667e9" }}>AN</span>
-              <span style={{ background: "#dd7a55" }}>MA</span>
-              <span style={{ background: "#349a79" }}>QH</span>
-              <small>+2</small>
             </div>
             <button
               className={`ai-button ${pinnedContent?.type === "whiteboard" ? "active" : ""}`}
@@ -213,7 +227,7 @@ function LiveMeetingContent({
               <Pin size={15} /> {pinnedContent?.type === "whiteboard" ? "Đã ghim" : "Ghim bảng vẽ"}
             </button>
             <button
-              className="ai-button"
+              className="ai-button meeting-ai-button"
               onClick={() => {
                 setPanelOpen(true);
                 setSideTab("ai");
@@ -224,54 +238,95 @@ function LiveMeetingContent({
             </button>
           </div>
 
-          {pinnedContent?.type === "track" && pinnedTrack ? (
-            <div className="pinned-stage">
-              {isPinnedVideoActive ? (
-                <VideoTrack
-                  trackRef={pinnedTrack}
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit:
-                      pinnedTrack.source === Track.Source.ScreenShare ? "contain" : "cover",
+          <div
+            className="meeting-stage"
+            data-view={viewMode}
+            role={viewMode === "grid" ? "region" : undefined}
+            aria-label={viewMode === "grid" ? "Lưới video và bảng vẽ" : undefined}
+          >
+            <div className="meeting-grid-videos" hidden={viewMode !== "grid"}>
+              {viewMode === "grid" && (
+                <LiveVideoRail
+                  tracks={tracks}
+                  viewMode="grid"
+                  pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
+                  raisedHands={live?.raisedHands}
+                  onPinTrack={(key, label) => {
+                    onPinContent(
+                      pinnedContent?.type === "track" && pinnedContent.key === key
+                        ? null
+                        : { type: "track", key, label }
+                    );
                   }}
                 />
-              ) : (
-                <div
-                  className="participant-avatar pinned-avatar"
-                  style={{
-                    background: getAvatarColor(
-                      pinnedTrack.participant.name || pinnedTrack.participant.identity
-                    ),
-                  }}
-                >
-                  {getInitials(
-                    pinnedTrack.participant.name || pinnedTrack.participant.identity
-                  )}
-                </div>
               )}
-              <span className="pinned-stage-label">
-                <Pin size={13} /> {pinnedContent.label} · chỉ hiển thị với bạn
-              </span>
             </div>
-          ) : pinnedContent?.type === "track" ? (
-            <div className="pinned-stage">
-              <span className="pinned-stage-label">
-                Màn hình hoặc camera này không còn được chia sẻ.
-                <button className="pinned-unpin" onClick={() => onPinContent(null)} type="button">
-                  Bỏ ghim
-                </button>
-              </span>
+            <div
+              className="meeting-pinned-slot"
+              hidden={viewMode === "grid" || pinnedContent?.type !== "track"}
+            >
+              {pinnedContent?.type === "track" && pinnedTrack ? (
+                <div className="pinned-stage">
+                  {isPinnedVideoActive ? (
+                    <VideoTrack
+                      trackRef={pinnedTrack}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit:
+                          pinnedTrack.source === Track.Source.ScreenShare ? "contain" : "cover",
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className="participant-avatar pinned-avatar"
+                      style={{
+                        background: getAvatarColor(
+                          pinnedTrack.participant.name || pinnedTrack.participant.identity
+                        ),
+                      }}
+                    >
+                      {getInitials(
+                        pinnedTrack.participant.name || pinnedTrack.participant.identity
+                      )}
+                    </div>
+                  )}
+                  <span className="pinned-stage-label">
+                    <Pin size={13} /> {pinnedContent.label} · chỉ hiển thị với bạn
+                  </span>
+                </div>
+              ) : pinnedContent?.type === "track" ? (
+                <div className="pinned-stage">
+                  <span className="pinned-stage-label">
+                    Màn hình hoặc camera này không còn được chia sẻ.
+                    <button className="pinned-unpin" onClick={() => onPinContent(null)} type="button">
+                      Bỏ ghim
+                    </button>
+                  </span>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-          {/* Luôn render, chỉ ẩn khi ghim camera / màn hình — để không mất nét vẽ */}
-          <WhiteboardCanvas
-            dark={isDark}
-            hidden={pinnedContent?.type === "track"}
-            token={accessToken}
-            meetingId={meetingData.meeting.id}
-            onAiChange={setWbAi}
-          />
+            {/* Giữ bảng vẽ luôn mounted; ở chế độ lưới đây là một ô ngang hàng. */}
+            <WhiteboardCanvas
+              dark={isDark}
+              hidden={viewMode === "auto" && pinnedContent?.type === "track"}
+              token={accessToken}
+              meetingId={meetingData.meeting.id}
+              onAiChange={setWbAi}
+              onLiveChange={setLive}
+            />
+          </div>
+          {/* Cảm xúc bay lên ở góc dưới khu vực chính, tự biến mất sau ~3 s */}
+          {live && live.reactions.length > 0 && (
+            <div className="reaction-float" aria-live="polite">
+              {live.reactions.map((reaction) => (
+                <span key={reaction.id}>
+                  {reaction.emoji}
+                  <small>{reaction.displayName}</small>
+                </span>
+              ))}
+            </div>
+          )}
         </main>
 
         {panelOpen && (
@@ -280,9 +335,10 @@ function LiveMeetingContent({
               <button
                 className={sideTab === "chat" ? "active" : ""}
                 onClick={() => setSideTab("chat")}
+                aria-label="Trò chuyện"
                 type="button"
               >
-                <MessageSquare size={16} /> Trò chuyện
+                <MessageSquare size={16} />
               </button>
               <button
                 className={sideTab === "people" ? "active" : ""}
@@ -304,9 +360,10 @@ function LiveMeetingContent({
                 className="collapse"
                 onClick={() => setPanelOpen(false)}
                 type="button"
-                aria-label="Thu gọn"
+                aria-label="Ẩn panel"
+                title="Ẩn panel"
               >
-                <ChevronRight size={17} />
+                <X size={17} />
               </button>
             </div>
 
@@ -327,6 +384,9 @@ function LiveMeetingContent({
       </div>
 
       <LiveMeetingControls
+        live={live}
+        viewMode={viewMode}
+        onChangeViewMode={setViewMode}
         onOpenChat={() => {
           setPanelOpen(true);
           setSideTab("chat");
@@ -334,6 +394,10 @@ function LiveMeetingContent({
         onOpenPeople={() => {
           setPanelOpen(true);
           setSideTab("people");
+        }}
+        onOpenAi={() => {
+          setPanelOpen(true);
+          setSideTab("ai");
         }}
         onHangup={onBack}
       />
@@ -356,6 +420,7 @@ export function MeetingWorkspace({
   dark: propDark,
   meetingId,
   initialRoomId,
+  startChoices,
   onBack,
 }: MeetingWorkspaceProps) {
   const router = useRouter();
@@ -372,6 +437,32 @@ export function MeetingWorkspace({
   const [roomName, setRoomName] = useState("Phòng học nhóm");
   const [attempt, setAttempt] = useState(0);
   const [pinnedContent, setPinnedContent] = useState<MeetingPin>(null);
+  // Lựa chọn ở màn trước khi vào (bật/tắt + thiết bị mic/camera). null = chưa bấm "Vào buổi học".
+  // "Vào lại" sau khi mất kết nối giữ nguyên lựa chọn, không hỏi lại.
+  // Host vừa bắt đầu buổi học thì đã chọn ở hộp thoại → vào thẳng
+  const [userChoices, setUserChoices] = useState<LocalUserChoices | null>(
+    startChoices ? { ...startChoices, username: "" } : null
+  );
+  // Đã đọc lựa chọn → xoá mic/cam khỏi URL, F5 lại thì hiện PreJoin như thành viên khác
+  useEffect(() => {
+    if (!startChoices) return;
+    const query = initialRoomId ? `?roomId=${encodeURIComponent(initialRoomId)}` : "";
+    window.history.replaceState(null, "", `/meetings/${meetingId}${query}`);
+    // Chỉ chạy một lần khi vào trang
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Mặc định bật/tắt mic, camera lấy từ trang Cài đặt — chỉ đọc, không ghi (preview không đổi Cài đặt)
+  const { userChoices: settingsChoices } = usePersistentUserChoices({ preventSave: true });
+
+  // Thiết bị đã chọn ở PreJoin → mặc định khi LiveKit bật mic/camera (giữ độ phân giải 360p)
+  const roomOptions = useMemo<RoomOptions>(
+    () => ({
+      ...ROOM_OPTIONS,
+      videoCaptureDefaults: { ...ROOM_OPTIONS.videoCaptureDefaults, deviceId: userChoices?.videoDeviceId },
+      audioCaptureDefaults: { deviceId: userChoices?.audioDeviceId },
+    }),
+    [userChoices]
+  );
 
   const connectedRef = useRef(false);
   const tokenRef = useRef(token);
@@ -429,7 +520,15 @@ export function MeetingWorkspace({
   const handleBack = useCallback(() => {
     if (onBack) {
       onBack();
-    } else if (roomId) {
+      return;
+    }
+    if (window.opener) {
+      // Buổi học được mở ở tab mới từ trang phòng → rời thì đóng tab, quay lại tab phòng
+      window.close();
+      // Trình duyệt chấp nhận đóng thì window.closed = true ngay; bị từ chối → điều hướng như cũ để vẫn rời buổi học
+      if (window.closed) return;
+    }
+    if (roomId) {
       router.push(`/rooms/${roomId}`);
     } else {
       router.back();
@@ -552,17 +651,48 @@ export function MeetingWorkspace({
     );
   }
 
+  // Màn trước khi vào: xem trước camera, chọn thiết bị, bật/tắt mic/camera.
+  // Mỗi lần bắt đầu từ mặc định ở Cài đặt; persistUserChoices={false} → không đọc/ghi lựa chọn của lần trước.
+  // Tên lấy từ tài khoản nên ẩn ô username (CSS).
+  if (hasValidMeetingId && join && join.token && join.livekitUrl && !userChoices) {
+    return (
+      <div
+        className={`meeting-workspace meeting-prejoin flex flex-col items-center justify-center p-6 ${isDark ? "dark" : ""}`}
+        data-lk-theme="default"
+      >
+        <h2 className="mb-1 text-xl font-bold text-white">{join.meeting.title}</h2>
+        <p className="mb-2 text-sm text-slate-400">Kiểm tra micro và camera trước khi vào buổi học</p>
+        <PreJoin
+          defaults={{
+            username: user?.displayName ?? "",
+            audioEnabled: settingsChoices.audioEnabled,
+            videoEnabled: settingsChoices.videoEnabled,
+          }}
+          persistUserChoices={false}
+          onValidate={() => true}
+          onSubmit={setUserChoices}
+          joinLabel="Vào buổi học"
+          micLabel="Micro"
+          camLabel="Camera"
+        />
+        <button className="button secondary mt-2" onClick={handleBack} type="button">
+          ← Về phòng
+        </button>
+      </div>
+    );
+  }
+
   // LiveKit real connection
-  if (hasValidMeetingId && join && join.token && join.livekitUrl) {
+  if (hasValidMeetingId && join && join.token && join.livekitUrl && userChoices) {
     return (
       <LiveKitRoom
         data-lk-theme="default"
         serverUrl={join.livekitUrl}
         token={join.token}
         connect
-        audio
-        video
-        options={ROOM_OPTIONS}
+        audio={userChoices.audioEnabled}
+        video={userChoices.videoEnabled}
+        options={roomOptions}
         onConnected={onConnected}
         onDisconnected={onDisconnected}
         onError={onError}

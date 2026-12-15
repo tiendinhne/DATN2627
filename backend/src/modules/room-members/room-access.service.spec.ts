@@ -124,3 +124,18 @@ describe('assertRoomPermission', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
+
+describe('listMemberIds', () => {
+  it('trả userId dạng chuỗi của mọi thành viên phòng (dùng để phát room:changed)', async () => {
+    const { service, memberModel } = build({});
+    const a = new Types.ObjectId();
+    const b = new Types.ObjectId();
+    const exec = vi.fn().mockResolvedValue([{ userId: a }, { userId: b }]);
+    const select = vi.fn().mockReturnValue({ lean: () => ({ exec }) });
+    (memberModel as any).find = vi.fn().mockReturnValue({ select });
+
+    await expect(service.listMemberIds(roomId)).resolves.toEqual([String(a), String(b)]);
+    expect((memberModel as any).find).toHaveBeenCalledWith({ roomId });
+    expect(select).toHaveBeenCalledWith('userId');
+  });
+});

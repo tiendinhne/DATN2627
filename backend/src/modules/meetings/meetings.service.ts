@@ -22,7 +22,8 @@ import { MEDIA_PORT } from './ports/media.port.js';
 import type { MediaEvent, MediaPort } from './ports/media.port.js';
 import { WhiteboardService } from '../whiteboard/whiteboard.service.js';
 import { RealtimePublisher } from '../realtime/realtime-publisher.service.js';
-import { EndReason, MeetingStatus, RoomStatus } from '../../shared/enums.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { EndReason, MeetingStatus, NotificationType, RoomStatus } from '../../shared/enums.js';
 import { RoomAction } from '../../shared/permissions.js';
 import { StartMeetingDto } from './dto/start-meeting.dto.js';
 
@@ -95,6 +96,7 @@ export class MeetingsService {
     @Inject(MEDIA_PORT) private media: MediaPort,
     private whiteboard: WhiteboardService,
     private realtime: RealtimePublisher,
+    private notifications: NotificationsService,
   ) {}
 
   // POST /rooms/:roomId/meetings — chỉ HOST (spec §5.2)
@@ -130,6 +132,9 @@ export class MeetingsService {
     }
 
     await this.roomModel.updateOne({ _id: roomId }, { $inc: { meetingCount: 1 } }).exec();
+    // Trang phòng / dashboard của thành viên khác hiện buổi học mới
+    await this.notifyRoomChanged(roomId, userId);
+    await this.notifyMeetingStarted(roomId, userId, dto.title);
     return toMeetingResponse(meeting);
   }
 
@@ -145,14 +150,19 @@ export class MeetingsService {
       .lean()
       .exec();
     const items = rows.slice(0, limit);
-    const meetingsWithBoards = await this.whiteboard.listMeetingIdsWithElements(
+    const boardActivity = await this.whiteboard.listMeetingActivity(
       items.map((meeting) => String(meeting._id)),
     );
-    const meetingsWithBoardsSet = new Set(meetingsWithBoards);
+    // Số người đang ở trong buổi học: chỉ meeting ACTIVE (mỗi phòng tối đa 1), đọc set presence ở Redis
+    const active = items.find((meeting) => meeting.status === MeetingStatus.ACTIVE);
+    const onlineParticipants = active ? await this.redis.scard(`presence:${String(active._id)}`) : 0;
     return {
       items: items.map((meeting) => ({
         ...toMeetingResponse(meeting),
-        hasWhiteboard: meetingsWithBoardsSet.has(String(meeting._id)),
+        hasWhiteboard: boardActivity.get(String(meeting._id))?.hasWhiteboard ?? false,
+        whiteboardLastPersistedAt:
+          boardActivity.get(String(meeting._id))?.lastPersistedAt ?? null,
+        onlineParticipants: meeting === active ? onlineParticipants : 0,
       })),
       page,
       limit,
@@ -274,7 +284,7 @@ export class MeetingsService {
     if (event.type === 'participant_joined') {
       await this.onParticipantJoined(meeting, event);
     } else {
-      await this.onParticipantLeft(event.roomName, event);
+      await this.onParticipantLeft(event.roomName, String(meeting.roomId), event);
     }
   }
 
@@ -337,7 +347,7 @@ export class MeetingsService {
     const at = endedAt.getTime() < new Date(startedAt).getTime() ? startedAt : endedAt;
 
     // Điều kiện status ACTIVE: meeting đã kết thúc thì KHÔNG ghi đè endedAt / endReason
-    await this.meetingModel
+    const ended = await this.meetingModel
       .updateOne(
         { _id: meetingId, status: MeetingStatus.ACTIVE },
         { $set: { status: MeetingStatus.ENDED, endedAt: at, endedBy, endReason: reason } },
@@ -349,6 +359,43 @@ export class MeetingsService {
 
     // Vẫn chạy kể cả khi update không khớp → sửa được lần finalize trước bị dở
     await this.finalize(meetingId);
+
+    // Báo thành viên phòng SAU finalize (số liệu đã chốt), chỉ lần thật sự ACTIVE → ENDED.
+    // Giải tán phòng thì bỏ qua: ngay sau đó RoomsService phát room:access_revoked DISSOLVED
+    if (ended.modifiedCount === 1 && reason !== EndReason.ROOM_DISSOLVED) {
+      await this.notifyRoomChanged(String(meeting.roomId), endedBy);
+    }
+  }
+
+  // Chuông thông báo "buổi học bắt đầu" cho mọi thành viên (notify tự bỏ người bắt đầu).
+  // KHÔNG BAO GIỜ ném — buổi học đã tạo xong, lỗi chỉ ghi log (spec notification §4)
+  private async notifyMeetingStarted(roomId: string, actorId: string, title: string) {
+    try {
+      const [userIds, room] = await Promise.all([
+        this.access.listMemberIds(roomId),
+        this.roomModel.findById(roomId).select('name').lean().exec(),
+      ]);
+      await this.notifications.notify({
+        userIds,
+        actorId,
+        type: NotificationType.MEETING_STARTED,
+        roomId,
+        text: `Phòng "${room?.name ?? ''}" vừa bắt đầu buổi học "${title}"`,
+      });
+    } catch (err) {
+      this.logger.error(`Không gửi được thông báo buổi học bắt đầu của room ${roomId}: ${err}`);
+    }
+  }
+
+  // Báo mọi thành viên phòng có thay đổi (room:changed). actorId null = hệ thống.
+  // KHÔNG BAO GIỜ ném — thao tác chính đã xong, lỗi chỉ ghi log (spec room_events §2.1)
+  private async notifyRoomChanged(roomId: string, actorId: string | null) {
+    try {
+      const userIds = await this.access.listMemberIds(roomId);
+      this.realtime.publishRoomChanged({ actorId, roomId, userIds });
+    } catch (err) {
+      this.logger.error(`Không báo được room:changed cho room ${roomId}: ${err}`);
+    }
   }
 
   // Đóng kênh whiteboard + lưu bản cuối. KHÔNG BAO GIỜ ném — kết thúc meeting không phụ thuộc whiteboard
@@ -446,14 +493,16 @@ export class MeetingsService {
 
     // Presence ở Redis; đỉnh số người ghi Mongo bằng $max — atomic, event trùng không làm sai (spec §10)
     const key = `presence:${meetingId}`;
-    await this.redis.sadd(key, e.userId);
+    const added = await this.redis.sadd(key, e.userId);
     await this.redis.expire(key, PRESENCE_TTL_SECONDS);
     const online = await this.redis.scard(key);
     await this.meetingModel.updateOne({ _id: meetingId }, { $max: { peakParticipants: online } }).exec();
+    // SADD trả 1 = người mới thật sự (không phải webhook gửi lại / tab thứ 2) → trang phòng cập nhật số người
+    if (added) await this.notifyRoomChanged(String(meeting.roomId), null);
   }
 
   // participant_left và participant_connection_aborted xử lý y hệt nhau (spec §6.3)
-  private async onParticipantLeft(meetingId: string, e: LeftEvent) {
+  private async onParticipantLeft(meetingId: string, roomId: string, e: LeftEvent) {
     // Đóng đúng session theo sid. Gửi lại / aborted chưa từng có session → không khớp → không làm gì
     await this.participantModel
       .updateOne(
@@ -468,7 +517,9 @@ export class MeetingsService {
       .exists({ meetingId, userId: e.userId, sessions: { $elemMatch: { leftAt: null } } })
       .exec();
     if (!stillIn) {
-      await this.redis.srem(`presence:${meetingId}`, e.userId);
+      const removed = await this.redis.srem(`presence:${meetingId}`, e.userId);
+      // SREM trả 1 = người này vừa ra khỏi buổi học → trang phòng cập nhật số người
+      if (removed) await this.notifyRoomChanged(roomId, null);
     }
   }
 

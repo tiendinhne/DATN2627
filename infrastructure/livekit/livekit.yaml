@@ -8,7 +8,7 @@ rtc:
 room:
   auto_create: false      # chỉ backend tạo room → token cũ (còn hạn 6h) không sinh room "ma"
 webhook:
-  api_key: devkey         # TÊN key dùng ký webhook (không bí mật) — phải trùng LIVEKIT_API_KEY trong backend/.env
+  api_key: APIdFCHxZT4fNsD         # TÊN key dùng ký webhook (không bí mật) — phải trùng LIVEKIT_API_KEY trong backend/.env
   urls:
     # Một URL cho cả backend container (cổng 3001 đã publish) lẫn backend native (spec §3.4)
     - http://host.docker.internal:3001/webhooks/livekit

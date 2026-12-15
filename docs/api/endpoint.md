@@ -5,6 +5,23 @@ Khi code xong module/api. phải thêm chi tiết api đó là gì, request/resp
 Phân chia thêm từng nhóm module riêng biệt
 Vd: Auth,...
 
+## Health (PROJECT_CONTEXT §7.6)
+
+Công khai, không cần token — load balancer gọi để biết instance còn sống / sẵn sàng. Response chỉ có up / down.
+
+### GET /health
+Liveness: process còn chạy. **Không** kiểm Mongo / Redis (Mongo chập chờn không làm LB coi mọi instance là chết).
+- `200`: `{ status: "ok" }`
+
+### GET /ready
+Readiness: ping Mongo (`admin().ping()`) và Redis (`PING`) song song, mỗi phép tối đa 2 s (Redis sập thì lệnh xếp hàng chờ, Mongo treo có thể chờ ~30 s).
+- `200`: `{ status: "ok", mongo: "up", redis: "up" }`
+- `503`: `{ status: "error", mongo: "up" | "down", redis: "up" | "down" }` — LB ngừng chuyển request mới vào instance
+- `503`: `{ status: "draining" }` — instance đã nhận `SIGTERM`, đang rút kết nối (không ping DB)
+
+### Tắt instance (`SIGTERM`)
+`main.ts` tự bắt `SIGTERM`: bật cờ draining (`/ready` → 503) + phát `server:draining {}` tới socket của instance này → chờ 10 s (`DRAIN_MS`) → `app.close()` → thoát. Không dùng `enableShutdownHooks` vì Nest gọi `onModuleDestroy` (đóng Redis) trước `beforeApplicationShutdown`. `docker-compose` đặt `stop_grace_period: 20s` cho backend.
+
 ## Auth
 
 Hai loại token (ADR-023):
@@ -52,10 +69,65 @@ Header `Authorization: Bearer <accessToken>` → `200` **Profile**; `401` token 
 - `400`: thiếu / sai mật khẩu hiện tại (`Cần nhập mật khẩu hiện tại`, `Mật khẩu hiện tại không đúng`), `newPassword` không hợp lệ. Dùng 400 chứ không 401 — frontend coi 401 là hết phiên.
 - `401`: thiếu / sai access token.
 
+### POST /auth/forgot-password
+Yêu cầu gửi liên kết đặt lại mật khẩu qua email.
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| email | string | email hợp lệ |
+
+- `200`: đã gửi liên kết đến email đăng ký.
+- `404`: email chưa được đăng ký (`Email chưa được đăng ký`), không tạo token hoặc gửi mail.
+- `400`: email sai định dạng.
+- Gửi qua SMTP khi SMTP đã được cấu hình bằng `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`.
+
+### POST /auth/reset-password
+Đặt mật khẩu mới bằng reset token lấy từ liên kết trong email.
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| token | string | 64 ký tự hex |
+| newPassword | string | ≥ 6 ký tự |
+
+- `204`: token hợp lệ đã đổi mật khẩu, token reset bị đánh dấu đã dùng, mọi refresh token đăng nhập bị thu hồi.
+- `400`: token sai định dạng / hết hạn / đã dùng; mật khẩu mới không hợp lệ.
+
+Reset token chỉ lưu hash trong Mongo collection `password_reset_tokens`, hết hạn sau 15 phút. Dùng một lần bằng atomic update `{ tokenHash, usedAt: null, expiresAt > now }`.
+
+### POST /auth/validate-reset-password
+Frontend gọi ngay khi mở trang reset để xác minh liên kết trước khi hiện form nhập mật khẩu.
+
+Body: `{ token }`.
+- `200`: `{ valid: boolean, expiresAt: string | null }`; `expiresAt` là thời điểm ISO 8601. `valid` là `false` nếu token không tồn tại, hết hạn hoặc đã dùng.
+- `400`: thiếu token hoặc payload không hợp lệ.
+
 ### PATCH /auth/me
 Header `Authorization: Bearer <accessToken>`. Body: `{ displayName }` — trim khoảng trắng, 1–20 ký tự.
 - `200`: `{ id, email, username, displayName, avatarUrl }` đã cập nhật.
 - `400`: tên hiển thị rỗng, quá dài hoặc sai kiểu. `401`: token sai / hết hạn. `404`: tài khoản không còn tồn tại.
+
+### POST /auth/avatar/upload
+Tạo presigned URL để tải ảnh đại diện trực tiếp lên Amazon S3.
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| originalName | string | 1–255 ký tự |
+| mimeType | string | `image/jpeg`, `image/png`, `image/webp` |
+| sizeBytes | number | số nguyên 1–5 MiB |
+
+- `200`: `{ fileId, upload: { method: "PUT", url, headers: { "Content-Type": mimeType }, expiresInSeconds: 300 } }`.
+- `400`: định dạng hoặc dung lượng không hợp lệ.
+- `401`: thiếu/sai access token.
+
+### POST /auth/avatar/:fileId/complete
+Xác minh object đã upload bằng `HeadObject`, lưu metadata trong `files`, rồi cập nhật `avatarObjectKey` của user. `avatarUrl` trong response là presigned URL mới; không lưu URL hết hạn vào user document.
+
+- `200`: `{ id, email, username, displayName, avatarUrl }`.
+- `400`: `fileId` sai hoặc object chưa upload/metadata không khớp.
+- `401`: thiếu/sai access token.
+- `404`: file hoặc tài khoản không tồn tại.
+
+Frontend dùng `PUT` đúng URL/MIME/size; bucket private, URL tải ảnh là presigned URL có hạn 15 phút. Mỗi API response có `avatarUrl` sẽ ký URL mới từ `avatarObjectKey` và metadata file; không dùng lại URL đã hết hạn. Avatar Google vẫn dùng URL gốc.
 
 ### GET /auth/google, GET /auth/google/callback
 Chỉ hoạt động khi có `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. Callback đặt cookie `refresh_token` rồi chuyển về `<FRONTEND_URL>/auth/callback` **không kèm token trên query** (PROJECT_CONTEXT §16); frontend lấy access token bằng `POST /auth/refresh`.
@@ -85,8 +157,12 @@ Tham gia phòng bằng mã (link `/join/:code` ở frontend gọi cùng API).
 |---|---|---|
 | code | string | 8 ký tự A–Z, 2–7 (không phân biệt hoa thường) |
 
-- Response `200`: room response. Đã là thành viên thì trả luôn, không tính thêm.
+- Response `200` (ADR-042):
+  - đã là thành viên → `{ status: "JOINED", room }` (room response);
+  - HOST đã mời người này → thành thành viên ngay (transaction), `{ status: "JOINED", room }` với `myRole: "MEMBER"`;
+  - còn lại → tạo yêu cầu chờ HOST duyệt, `{ status: "PENDING", room: { id, name } }` (không lộ mã / mô tả). Nhập lại khi đang chờ vẫn `PENDING`, không tạo bản ghi mới, không gia hạn.
 - `404`: sai mã **hoặc** phòng đã giải tán (cùng thông báo).
+- `409`: phòng đã có 50 yêu cầu chờ duyệt; hoặc (khi đã được mời) phòng đủ 50 thành viên.
 - `429`: quá 10 lần/phút mỗi user (Redis `ratelimit:join:{userId}`).
 
 ### GET /rooms
@@ -98,6 +174,10 @@ Phòng của tôi (chỉ phòng đang hoạt động), mới tham gia trước.
 | limit | number | 20 | 1–50 |
 
 Response `200`: `{ items: (RoomResponse & { hasActiveMeeting: boolean })[], page, limit, hasMore }`. `hasActiveMeeting` phản ánh phòng có meeting đang `ACTIVE` hay không.
+
+### GET /rooms/invitations `[phát sinh kỹ thuật]` (ADR-042)
+Lời mời vào phòng còn hạn của tôi, chỉ phòng còn hoạt động, mới nhất trước, tối đa 50.
+Response `200`: `{ items: [{ roomId, roomName, invitedByName, createdAt }] }`.
 
 ### GET /rooms/search?q=... `[phát sinh kỹ thuật]`
 Tìm phòng trong các phòng user là thành viên.
@@ -124,28 +204,52 @@ Phải có ít nhất 1 field (không thì `400`). `403` nếu không phải HOS
 
 ### GET /rooms/:roomId/members
 Danh sách thành viên, HOST đứng đầu rồi theo thời gian vào phòng. Quyền: thành viên.
-Response `200`: `[{ userId, email, displayName, avatarUrl, role, joinedAt }]`.
+Response `200`: `[{ userId, email, displayName, avatarUrl, role, joinedAt }]`. Với avatar S3, `avatarUrl` được ký mới trong response và sống 15 phút.
 
 ### GET /rooms/:roomId/members/search?q=...
-Tìm user theo tiền tố email hoặc username để HOST chọn thêm vào phòng. Chỉ trả tối đa 10 kết quả và loại user đã là thành viên.
+Tìm user theo tiền tố email hoặc username để HOST chọn mời vào phòng. Chỉ trả tối đa 10 kết quả và loại user đã là thành viên.
 
 | Query | Kiểu | Ràng buộc |
 |---|---|---|
 | q | string | trim, 2–100 ký tự |
 
-- Response `200`: `[{ id, email, username, displayName, avatarUrl }]`.
+- Response `200`: `[{ id, email, username, displayName, avatarUrl }]`. Với avatar S3, `avatarUrl` được ký mới trong response và sống 15 phút.
 - `400`: query không hợp lệ. `403`: không phải HOST.
 
-### POST /rooms/:roomId/members
-Thêm một người **đã có tài khoản** vào phòng bằng email, với role MEMBER (`invitedBy` = HOST). Quyền: HOST.
+### Yêu cầu vào phòng & lời mời `[phát sinh kỹ thuật]` (ADR-042)
+Bỏ `POST /rooms/:roomId/members` (thêm thẳng). Bản ghi chờ nằm ở `room_requests`, hết hạn sau 3 ngày. Duyệt / chấp nhận chạy trong Mongo transaction, giới hạn 50 thành viên / phòng. `roomId` / `userId` sai định dạng → `400`. "Không còn" (`404`) = đã bị xử lý ở nơi khác hoặc đã hết hạn.
+
+#### POST /rooms/:roomId/invitations
+HOST mời một người **đã có tài khoản** bằng email. Quyền: HOST.
 
 | Body | Kiểu | Ràng buộc |
 |---|---|---|
 | email | string | email hợp lệ; tự trim + chữ thường |
 
-- Response `201`: `{ userId, displayName, avatarUrl, role, joinedAt }` (cùng dạng một phần tử của `GET /members`).
-- `400`: email sai định dạng. `403`: không phải HOST.
-- `404`: email chưa đăng ký tài khoản (không gửi mail mời). `409`: người đó đã ở trong phòng.
+- Response `201`: `{ status: "INVITED" }`; hoặc `{ status: "JOINED" }` nếu người đó đang xin vào (hai bên đã đồng ý → duyệt luôn).
+- `400`: email sai định dạng. `403`: không phải HOST. `404`: email chưa đăng ký tài khoản.
+- `409`: người đó đã ở trong phòng · đã mời, đang chờ chấp nhận · phòng đã có 50 lời mời chờ · (khi duyệt luôn) phòng đủ 50 thành viên.
+
+#### GET /rooms/:roomId/requests
+HOST xem yêu cầu vào phòng + lời mời đang chờ, mới nhất trước. Quyền: HOST.
+Response `200`: `{ items: [{ userId, type, displayName, email, avatarUrl, createdAt }] }`, `type` ∈ `REQUEST` · `INVITE`. `403`: không phải HOST.
+
+#### POST /rooms/:roomId/requests/:userId/approve
+HOST duyệt yêu cầu vào phòng. Quyền: HOST.
+- Response `204`.
+- `403`: không phải HOST. `404`: không còn yêu cầu. `409`: phòng đủ 50 thành viên / phòng không còn hoạt động (yêu cầu được giữ nguyên).
+
+#### DELETE /rooms/:roomId/requests/:userId
+HOST từ chối yêu cầu **hoặc** hủy lời mời đã gửi. Quyền: HOST.
+- Response `204`. `403`: không phải HOST. `404`: không còn bản ghi.
+
+#### POST /rooms/:roomId/invitations/accept
+Người được mời chấp nhận. Quyền: chính người được mời.
+- Response `200`: `{ room }` (room response, `myRole: "MEMBER"`).
+- `404`: không có lời mời (đã hủy / hết hạn). `409`: phòng đủ 50 thành viên / không còn hoạt động.
+
+#### DELETE /rooms/:roomId/invitations/me
+Người được mời từ chối. Response `204`. `404`: không có lời mời.
 
 ### DELETE /rooms/:roomId/members/me
 Tự rời phòng. Quyền: thành viên không phải HOST.
@@ -192,7 +296,7 @@ Lịch sử buổi học, mới nhất trước (buổi đang diễn ra đứng 
 | page | number | 1 | 1–1000 |
 | limit | number | 20 | 1–50 |
 
-Response `200`: `{ items: (MeetingResponse & { hasWhiteboard: boolean })[], page, limit, hasMore }`. `hasWhiteboard` chỉ true khi snapshot có ít nhất một element hiển thị (`elementCount > 0`).
+Response `200`: `{ items: (MeetingResponse & { hasWhiteboard: boolean; whiteboardLastPersistedAt: string | null; onlineParticipants: number })[], page, limit, hasMore }`. `hasWhiteboard` chỉ true khi snapshot có ít nhất một element hiển thị (`elementCount > 0`); `whiteboardLastPersistedAt` là thời điểm snapshot được lưu gần nhất, hoặc `null` nếu chưa có. `onlineParticipants` là số người đang ở trong buổi học, đếm từ set Redis `presence:{meetingId}` (chỉ meeting `ACTIVE`; meeting `ENDED` → `0`). Khi có người vào / rời buổi học server gửi `room:changed`, client gọi lại API này để lấy số mới. `[phát sinh kỹ thuật]` — `totalParticipants` chỉ được ghi khi buổi học kết thúc nên không dùng để hiện số người đang họp được.
 
 ### GET /meetings/me/stats
 [phát sinh kỹ thuật] Thống kê các cuộc họp user đã tham gia trong tuần lịch hiện tại (Thứ Hai–Chủ Nhật, giờ Việt Nam). Chỉ tính meeting đã kết thúc; tổng thời gian là thời lượng tham gia của user đó.
@@ -312,8 +416,27 @@ Sau khi lưu thành công, server phát đúng một `chat:new` vào `room:{room
 ```
 
 `meetingId` được Backend kiểm tra rồi mới lưu; tin nhắn vẫn thuộc luồng Room. Client lọc theo `meetingId` để hiển thị khung chat Meeting. Sự kiện chỉ mang nội dung tin nhắn và metadata, không mang bytes hay URL tải file. Lỗi quyền/validate phát qua event `error` `{ statusCode, error, message }`.
+Khi thành viên rời/bị kick hoặc Room giải tán, server phát `room:access_revoked` (envelope chuẩn, `data.reason` là `LEFT`, `KICKED` hoặc `DISSOLVED`) tới kênh `user:{id}`: rời/kick gửi cho người đó, giải tán gửi cho mọi thành viên. Sau đó server buộc các socket trên mọi Backend instance rời cả `room:{roomId}` lẫn `room-page:{roomId}` qua Redis Adapter. Trang phòng hiện lý do rồi chuyển về `/rooms`.
 
-Khi thành viên rời/bị kick hoặc Room giải tán, server phát `room:access_revoked` (envelope chuẩn, `data.reason` là `LEFT`, `KICKED` hoặc `DISSOLVED`) rồi buộc các socket trên mọi Backend instance rời `room:{roomId}` qua Redis Adapter.
+#### `chat:typing` `[phát sinh kỹ thuật]`
+Chỉ dành cho Room Chat. Client gửi `{ roomId, isTyping }` khi bắt đầu/dừng nhập. Backend validate payload, quyền thành viên và socket đã subscribe `room:{roomId}`; sau đó phát envelope `seq: null`, `data: { displayName, isTyping }` ở chế độ volatile đến các socket khác trong room. Không lưu Mongo/Redis. Client tự hết hạn trạng thái sau 5 giây nếu mất event dừng.
+
+
+#### `room:changed` `[phát sinh kỹ thuật]` (ADR-040)
+Server → Client, envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` là người thao tác, hoặc `null` khi hệ thống tự kết thúc buổi học. Gửi tới `user:{id}` của mọi thành viên hiện tại — và của người liên quan chưa là thành viên (người xin vào / được mời, ADR-042) — (socket tự ở kênh này khi kết nối, không cần subscribe), sau khi ghi DB xong (sau commit transaction), khi:
+
+| Thao tác | REST |
+|---|---|
+| Sửa tên / mô tả phòng | `PATCH /rooms/:roomId` |
+| Có thành viên mới: HOST duyệt / người được mời chấp nhận / nhập mã khi đã được mời (người mới cũng nhận) | `POST .../requests/:userId/approve`, `POST .../invitations/accept`, `POST /rooms/:roomId/invitations` (JOINED), `POST /rooms/join` (JOINED) |
+| Có yêu cầu vào phòng (chỉ HOST nhận) · lời mời bị từ chối (chỉ HOST) | `POST /rooms/join` (PENDING), `DELETE .../invitations/me` |
+| HOST mời / từ chối yêu cầu / hủy lời mời (chỉ người liên quan nhận — chưa là thành viên) | `POST /rooms/:roomId/invitations`, `DELETE .../requests/:userId` |
+| Kick / tự rời (gửi cho thành viên còn lại) | `DELETE /rooms/:roomId/members/:userId`, `DELETE /rooms/:roomId/members/me` |
+| Bắt đầu buổi học | `POST /rooms/:roomId/meetings` |
+| Kết thúc buổi học (HOST hoặc webhook LiveKit; không gửi khi giải tán phòng) | `POST /meetings/:meetingId/end`, webhook |
+| Có người vào / rời buổi học — chỉ khi presence Redis thật sự đổi (`SADD` / `SREM` trả 1; webhook gửi lại, tab thứ 2 không gửi). `actorId: null`. Để trang phòng cập nhật `onlineParticipants` `[phát sinh kỹ thuật]` | webhook `participant_joined` / `participant_left` |
+
+Event không mang dữ liệu: client gọi lại REST (trang phòng: phòng + thành viên + buổi học; `/rooms`: danh sách phòng; dashboard: danh sách phòng + thống kê tuần). Lỗi khi phát chỉ ghi log, không làm REST thất bại.
 
 #### Room-page presence `[phát sinh kỹ thuật]`
 Trang phòng dùng kết nối Socket.IO riêng, không dùng kênh chat hay `meeting:join` để xác định presence. Các event chỉ phản ánh user đang mở trang phòng; chúng không cập nhật attendance của Meeting (attendance vẫn do webhook LiveKit quyết định).
@@ -329,7 +452,7 @@ Trang phòng dùng kết nối Socket.IO riêng, không dùng kênh chat hay `me
 | `room:presence_snapshot` | `{ onlineUserIds[] }`, `seq: null` | Riêng socket vừa subscribe |
 | `room:presence_changed` | `{ userId, online }`, `seq: null` | `room-page:{roomId}` trừ socket gửi |
 
-Heartbeat mỗi 20 giây gia hạn TTL 60 giây cho user trong Redis. Snapshot loại bỏ user có TTL hết hạn; khi disconnect/unsubscribe, chỉ socket cuối cùng của user mới xoá trạng thái online. Reconnect subscribe lại để lấy snapshot mới. `room:access_revoked` làm client đóng presence socket.
+Heartbeat mỗi 20 giây gia hạn TTL 60 giây cho user trong Redis. Snapshot loại bỏ user có TTL hết hạn; khi disconnect/unsubscribe, chỉ socket cuối cùng của user mới xoá trạng thái online. Reconnect subscribe lại để lấy snapshot mới. `room:access_revoked` làm client đóng presence socket; server cũng tự đưa socket của người bị thu hồi ra khỏi `room-page:{roomId}`.
 
 ### Socket.IO whiteboard
 Cùng namespace `/meeting`. Spec: `docs/task/whiteboard/whiteboard_sync_spec.md` §3.
@@ -340,12 +463,16 @@ Cùng namespace `/meeting`. Spec: `docs/task/whiteboard/whiteboard_sync_spec.md`
 | `meeting:leave` | `{ meetingId }` | 400 |
 | `wb:ops` | `{ meetingId, elements[] }` — 1–100 element, ≤ 512 KB; mỗi element có `id`, `type` (rectangle, diamond, ellipse, arrow, line, freedraw, text, frame), `version` ≥ 1, `versionNonce`, `isDeleted` | 400 sai / trùng `id` trong batch / vượt 5.000 đối tượng · 403 chưa join · 409 buổi học đã kết thúc |
 | `wb:pointer` | `{ meetingId, x, y, tool, button }` — x, y ±1e7; `tool` ∈ `pointer` · `laser`; `button` ∈ `down` · `up` | 400 · 403 |
+| `meeting:reaction` | `{ meetingId, emoji }` — `emoji` ∈ 👍 👏 😂 ❤️ 🎉 😮 | 400 · 403 chưa join · 429 quá 5 lần / 10 s |
+| `meeting:hand` | `{ meetingId, raised: boolean }` — chỉ giơ / hạ tay của chính mình | 400 · 403 chưa join · 429 quá 5 lần / 10 s |
 
 | Server → Client | `data` | Gửi tới |
 |---|---|---|
-| `meeting:snapshot` | `{ elements[] }` (gồm tombstone), `seq` hiện tại hoặc `null` | riêng socket vừa join |
+| `meeting:snapshot` | `{ elements[], raisedHands[] }` (gồm tombstone; `raisedHands` = userId đang giơ tay), `seq` hiện tại hoặc `null` | riêng socket vừa join |
 | `wb:ops` | `{ elements[] }` — chỉ element thắng LWW | kênh `meeting:{id}` trừ người gửi |
 | `wb:pointer` | `{ userId, displayName, x, y, tool, button }`, `seq: null`, volatile | kênh `meeting:{id}` trừ người gửi |
+| `meeting:reaction` | `{ userId, displayName, emoji }`, `seq: null`, volatile, không lưu | kênh `meeting:{id}` kể cả người gửi |
+| `meeting:hand` | `{ userId, raised }`, `seq: null` | kênh `meeting:{id}` kể cả người gửi; `meeting:leave` tự hạ tay (mất kết nối thì không) |
 
 Kick / rời phòng / meeting kết thúc → server ép socket rời kênh `meeting:{id}` trên mọi instance; `wb:*` sau đó trả 403.
 
@@ -367,7 +494,7 @@ Envelope `seq: null`. Sơ đồ tới thành viên khác qua `wb:ops` sau khi tr
 Tạo bucket Amazon S3 riêng và đặt `AWS_REGION` cùng `S3_BUCKET` trong `backend/.env` (giá trị thật phụ thuộc AWS account; không dùng các placeholder trong `.env.example`). Bucket phải private. Adapter dùng AWS SDK for JavaScript v3 với credential provider chain mặc định; không cấu hình endpoint hay key/secret trong source.
 
 - **Development:** khi chạy bằng Compose, đặt `AWS_ACCESS_KEY_ID` và `AWS_SECRET_ACCESS_KEY` (cùng `AWS_SESSION_TOKEN` nếu là credentials tạm thời) trong file `.env` ở root repo; Compose chỉ chuyển chúng vào container Backend, không chuyển sang LiveKit. File `.env` bị gitignore, không commit. Chỉ dùng credentials giới hạn quyền trong bucket test.
-- **Production trên AWS:** ưu tiên IAM Role/Task Role gắn với workload, không truyền access key tĩnh. Cấp tối thiểu `s3:PutObject` và `s3:GetObject` trên `arn:aws:s3:::<bucket>/chat/*`; không cấp quyền public hoặc `ListBucket` nếu không cần.
+- **Production trên AWS:** ưu tiên IAM Role/Task Role gắn với workload, không truyền access key tĩnh. Cấp tối thiểu `s3:PutObject` và `s3:GetObject` trên `arn:aws:s3:::<bucket>/chat/*`; avatar lưu dưới prefix `chat/avatars/*`, cùng bucket policy này. Không cấp quyền public hoặc `ListBucket` nếu không cần.
 - Cấu hình CORS của bucket cho đúng Frontend origin, methods `PUT` và `GET`, allowed header `Content-Type`. Ví dụ development dùng `http://localhost:3000`; production thay bằng origin HTTPS thực tế. Không bật public access.
 
 Docker Compose không khởi chạy dịch vụ lưu trữ local; Backend gọi Amazon S3 trực tiếp. File đã upload vào MinIO trước đây không tự được sao chép sang S3, và dữ liệu/bucket cũ không bị xóa bởi thay đổi này. Nếu có file cần giữ, phải lập kế hoạch copy sang bucket S3 và cập nhật metadata trước khi ngừng nguồn cũ.
@@ -386,3 +513,29 @@ socket.on('room:access_revoked', () => leaveRoomView());
 ```
 
 Khi gửi file: gọi API tạo upload → PUT `File` vào `upload.url` với `upload.headers` → gọi API `complete` → gửi `chat:send` kèm `fileId` và `clientMsgId: crypto.randomUUID()`. Khi render ảnh/tải file, gọi `download-url` theo `fileId` rồi dùng `url` trả về; URL hết hạn sau 15 phút nên chỉ yêu cầu khi cần hiển thị/tải.
+
+## Notifications `[phát sinh kỹ thuật]` (ADR-041)
+
+Chuông thông báo, lưu ở Redis (không có collection Mongo). Header `Authorization: Bearer <accessToken>`; chỉ đọc thông báo của chính mình (userId lấy từ JWT). Không có body / query.
+
+### GET /notifications
+`200 { items: { id, type, roomId, text, createdAt }[], unreadCount }`, mới nhất trước, tối đa 20. `type` ∈ `MEETING_STARTED` · `KICKED` · `ROOM_DISSOLVED` · `JOIN_REQUESTED` · `JOIN_APPROVED` · `JOIN_DECLINED` · `INVITED` · `INVITE_ACCEPTED` (`shared/enums.ts`; `MEMBER_ADDED` / `MEMBER_JOINED` đã bỏ theo ADR-042, thông báo cũ còn trong Redis vẫn hiện vì đã lưu sẵn `text`). `unreadCount` là số thông báo tạo sau lần đọc cuối. Thông báo được giữ 7 ngày kể từ thông báo mới nhất. `401` khi không có token.
+
+### POST /notifications/read
+`204`: đánh dấu mọi thông báo hiện có là đã đọc. Frontend gọi khi mở chuông.
+
+### Socket.IO `notification:new`
+Envelope `seq: null`, `meetingId: null`, `data: { notification }`. Gửi tới `user:{id}` của người nhận (socket tự ở kênh này khi kết nối). Người offline không nhận event, nhưng thông báo đã nằm trong Redis nên mở web là `GET /notifications` thấy. Client tải lại danh sách mỗi lần socket kết nối, kể cả kết nối lại sau khi mất mạng.
+
+| Khi | Ai nhận (trừ người thực hiện) |
+|---|---|
+| `POST /rooms/:roomId/meetings` | mọi thành viên — `MEETING_STARTED` |
+| `POST /rooms/join` (tạo yêu cầu mới) | HOST — `JOIN_REQUESTED` |
+| `POST .../requests/:userId/approve`, hoặc HOST mời người đang xin vào | người xin vào — `JOIN_APPROVED` |
+| `DELETE .../requests/:userId` (từ chối yêu cầu) | người xin vào — `JOIN_DECLINED` |
+| `POST /rooms/:roomId/invitations` (tạo lời mời) | người được mời — `INVITED` |
+| `POST .../invitations/accept`, hoặc nhập mã khi đã được mời | HOST đã mời — `INVITE_ACCEPTED` |
+| `DELETE /rooms/:roomId/members/:userId` | người bị kick — `KICKED` |
+| `POST /rooms/:roomId/dissolve` | mọi thành viên — `ROOM_DISSOLVED` |
+
+Lỗi khi lưu hoặc phát thông báo chỉ ghi log, không làm REST gốc thất bại.

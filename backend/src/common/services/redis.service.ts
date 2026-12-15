@@ -30,6 +30,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return this.client;
   }
 
+  // GET /ready kiểm Redis còn trả lời (Redis sập thì lệnh xếp hàng chờ → người gọi tự đặt thời hạn)
+  async ping(): Promise<string> {
+    return this.client.ping();
+  }
+
   async get(key: string): Promise<string | null> {
     return this.client.get(key);
   }
@@ -56,6 +61,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
   async ltrim(key: string, start: number, stop: number): Promise<void> {
     await this.client.lTrim(key, start, stop);
+  }
+
+  // Đọc đoạn [start, stop] của List (dùng cho notifications:{userId})
+  async lrange(key: string, start: number, stop: number): Promise<string[]> {
+    return this.client.lRange(key, start, stop);
   }
 
   async sadd(key: string, ...members: string[]): Promise<number> {

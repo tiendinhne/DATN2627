@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -8,23 +7,30 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+// Connection chỉ dùng làm kiểu (token do @InjectConnection lo): mongoose là CJS, Node ESM không thấy named export Connection
+import type { Connection } from 'mongoose';
 import { Model, Types } from 'mongoose';
 import { randomInt } from 'node:crypto';
 import { Room } from './schemas/room.schema.js';
 import type { RoomDocument } from './schemas/room.schema.js';
+import { RoomRequest } from './schemas/room-request.schema.js';
+import type { RoomRequestDocument } from './schemas/room-request.schema.js';
 import { RoomMember } from '../room-members/schemas/room-member.schema.js';
 import type { RoomMemberDocument } from '../room-members/schemas/room-member.schema.js';
 import { User } from '../users/schemas/user.schema.js';
 import type { UserDocument } from '../users/schemas/user.schema.js';
+import { UsersService } from '../users/users.service.js';
 import { RoomAccessService } from '../room-members/room-access.service.js';
 import { MeetingsService } from '../meetings/meetings.service.js';
 import { RedisService } from '../../common/services/redis.service.js';
-import { MeetingStatus, RoomRole, RoomStatus } from '../../shared/enums.js';
+import { MeetingStatus, NotificationType, RoomRole, RoomStatus } from '../../shared/enums.js';
 import { RoomAction } from '../../shared/permissions.js';
 import { CreateRoomDto } from './dto/create-room.dto.js';
 import { UpdateRoomDto } from './dto/update-room.dto.js';
 import { RealtimePublisher } from '../realtime/realtime-publisher.service.js';
+import { RoomNotifier } from './room-notifier.service.js';
+import { MembershipRequestsService, isDuplicateKey } from './membership-requests.service.js';
 
 // Mã tham gia: 8 ký tự base32, ngẫu nhiên, không tuần tự (§16)
 const JOIN_CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -43,11 +49,6 @@ export function generateJoinCode(): string {
   return code;
 }
 
-// Lỗi trùng unique index của Mongo
-function isDuplicateKey(err: unknown): boolean {
-  return (err as { code?: number })?.code === 11000;
-}
-
 // Room đọc từ Mongo (document hoặc object lean)
 type RoomLike = {
   _id: unknown;
@@ -64,7 +65,13 @@ export type RoomResponse = ReturnType<typeof toRoomResponse>;
 
 // room_members sau khi populate('userId', ...) — userId = null nếu user đã bị xoá
 type PopulatedMember = {
-  userId: { _id: unknown; email?: string; displayName?: string; avatarUrl?: string | null } | null;
+  userId: {
+    _id: unknown;
+    email?: string;
+    displayName?: string;
+    avatarUrl?: string | null;
+    avatarObjectKey?: string | null;
+  } | null;
   role: RoomRole;
   joinedAt: Date;
 };
@@ -97,6 +104,14 @@ export class RoomsService {
     // Kick / rời / giải tán ảnh hưởng meeting đang diễn ra (spec meeting §8)
     private meetings: MeetingsService,
     private realtime: RealtimePublisher,
+    private usersService: UsersService,
+    // room:changed + chuông, dùng chung với MembershipRequestsService
+    private notifier: RoomNotifier,
+    // Transaction cho mọi thay đổi membership (spec membership §3.5) — Mongo replica set
+    @InjectConnection() private connection: Connection,
+    @InjectModel(RoomRequest.name) private requestModel: Model<RoomRequestDocument>,
+    // Người nhập mã chưa là thành viên → gửi yêu cầu / nhận lời mời (spec membership §3.1)
+    private requests: MembershipRequestsService,
   ) {}
 
   // POST /rooms — người tạo thành HOST
@@ -105,7 +120,7 @@ export class RoomsService {
     try {
       await this.memberModel.create({ roomId: room._id, userId, role: RoomRole.HOST });
     } catch (err) {
-      // Không có transaction (Mongo standalone) → tự xoá room để không bỏ lại room không có HOST.
+      // createRoom chưa dùng transaction (ngoài phạm vi spec membership) → tự xoá room để không bỏ lại room không có HOST.
       // Xoá cũng lỗi thì chỉ ghi log roomId mồ côi, vẫn ném lỗi gốc để không mất nguyên nhân.
       await this.roomModel
         .deleteOne({ _id: room._id })
@@ -116,7 +131,8 @@ export class RoomsService {
     return toRoomResponse(room, RoomRole.HOST);
   }
 
-  // POST /rooms/join — idempotent: đã là thành viên thì trả phòng luôn
+  // POST /rooms/join — thành viên thì vào luôn; chưa là thành viên thì gửi yêu cầu chờ HOST duyệt,
+  // hoặc thành thành viên ngay nếu HOST đã mời (spec membership §3.1)
   async joinRoom(userId: string, code: string) {
     await this.checkRateLimit(
       `ratelimit:join:${userId}`,
@@ -133,17 +149,20 @@ export class RoomsService {
       throw new NotFoundException('Mã phòng không đúng hoặc phòng không còn hoạt động');
     }
 
-    try {
-      await this.memberModel.create({ roomId: room._id, userId, role: RoomRole.MEMBER });
-    } catch (err) {
-      if (!isDuplicateKey(err)) throw err;
-      // Unique {roomId, userId} báo trùng → đã là thành viên, không tăng memberCount
-      const member = await this.memberModel.findOne({ roomId: room._id, userId }).lean().exec();
-      return toRoomResponse(room, member?.role ?? RoomRole.MEMBER);
+    const member = await this.memberModel.findOne({ roomId: room._id, userId }).lean().exec();
+    if (member) {
+      return { status: 'JOINED' as const, room: toRoomResponse(room, member.role) };
     }
 
-    await this.roomModel.updateOne({ _id: room._id }, { $inc: { memberCount: 1 } }).exec();
-    return toRoomResponse({ ...room, memberCount: (room.memberCount ?? 0) + 1 }, RoomRole.MEMBER);
+    const result = await this.requests.requestToJoin(userId, String(room._id), String(room.ownerId));
+    if (result === 'PENDING') {
+      // Chưa là thành viên: chỉ cho biết tên phòng, không lộ mã / mô tả
+      return { status: 'PENDING' as const, room: { id: String(room._id), name: room.name } };
+    }
+    return {
+      status: 'JOINED' as const,
+      room: toRoomResponse({ ...room, memberCount: (room.memberCount ?? 0) + 1 }, RoomRole.MEMBER),
+    };
   }
 
   // GET /rooms — phòng của tôi (chỉ phòng ACTIVE), mới tham gia trước
@@ -269,23 +288,29 @@ export class RoomsService {
     if (!room) {
       throw new NotFoundException('Room không tồn tại');
     }
+    await this.notifier.roomChanged(roomId, userId);
     return toRoomResponse(room, member.role);
   }
 
   // GET /rooms/:roomId/members — chỉ thành viên, không phân trang (phòng học nhóm nhỏ)
   async listMembers(userId: string, roomId: string) {
     await this.access.assertRoomAccess(userId, roomId);
-    const members = await this.findMembersWithUser(roomId, 'email displayName avatarUrl');
-    return members
-      .filter((m) => m.userId !== null)
-      .map((m) => ({
-        userId: String(m.userId!._id),
-        email: m.userId!.email ?? '',
-        displayName: m.userId!.displayName ?? '',
-        avatarUrl: m.userId!.avatarUrl ?? null,
-        role: m.role,
-        joinedAt: m.joinedAt,
-      }));
+    const members = (await this.findMembersWithUser(
+      roomId,
+      'email displayName avatarUrl +avatarObjectKey',
+    )).filter((member) => member.userId !== null);
+    const avatarUrls = await this.usersService.resolveAvatarUrls(
+      members.map((member) => member.userId!),
+    );
+
+    return members.map((m, index) => ({
+      userId: String(m.userId!._id),
+      email: m.userId!.email ?? '',
+      displayName: m.userId!.displayName ?? '',
+      avatarUrl: avatarUrls[index],
+      role: m.role,
+      joinedAt: m.joinedAt,
+    }));
   }
 
   // GET /rooms/:roomId/members/search — tìm trong email/username, bỏ user đã ở trong phòng
@@ -310,47 +335,20 @@ export class RoomsService {
           { _id: { $nin: existingMembers.map((member) => member.userId) } },
         ],
       })
-      .select('email username displayName avatarUrl')
+      .select('email username displayName avatarUrl +avatarObjectKey')
       .sort({ username: 1 })
       .limit(10)
       .lean()
       .exec();
 
-    return users.map((user) => ({
+    const avatarUrls = await this.usersService.resolveAvatarUrls(users);
+    return users.map((user, index) => ({
       id: String(user._id),
       email: user.email,
       username: user.username,
       displayName: user.displayName,
-      avatarUrl: user.avatarUrl ?? null,
+      avatarUrl: avatarUrls[index],
     }));
-  }
-
-  // POST /rooms/:roomId/members — chỉ HOST. Thêm 1 người đã có tài khoản vào phòng bằng email
-  async addMember(hostId: string, roomId: string, email: string) {
-    await this.access.assertRoomPermission(hostId, roomId, RoomAction.ADD_MEMBER);
-
-    const user = await this.userModel.findOne({ email }).lean().exec();
-    if (!user) {
-      throw new NotFoundException('Email này chưa đăng ký tài khoản');
-    }
-
-    let member;
-    try {
-      member = await this.memberModel.create({ roomId, userId: user._id, role: RoomRole.MEMBER, invitedBy: hostId });
-    } catch (err) {
-      if (!isDuplicateKey(err)) throw err;
-      // Unique {roomId, userId} báo trùng → đã là thành viên (kể cả khi 2 request thêm cùng lúc)
-      throw new ConflictException('Người này đã ở trong phòng');
-    }
-
-    await this.roomModel.updateOne({ _id: roomId }, { $inc: { memberCount: 1 } }).exec();
-    return {
-      userId: String(user._id),
-      displayName: user.displayName ?? '',
-      avatarUrl: user.avatarUrl ?? null,
-      role: member.role,
-      joinedAt: member.joinedAt,
-    };
   }
 
   // DELETE /rooms/:roomId/members/:userId — chỉ HOST. Kick = xoá bản ghi, không ban (ADR-020)
@@ -373,6 +371,15 @@ export class RoomsService {
     // Đưa ra khỏi cuộc gọi đang diễn ra — hàm không ném lỗi, kick vẫn 204
     await this.meetings.removeFromActiveMeeting(roomId, targetUserId);
     await this.realtime.revokeUser(roomId, targetUserId, hostId, 'KICKED');
+    // Thành viên còn lại tải lại danh sách (người bị kick đã nhận room:access_revoked)
+    await this.notifier.roomChanged(roomId, hostId);
+    await this.notifier.send({
+      roomId,
+      actorId: hostId,
+      userIds: [targetUserId],
+      type: NotificationType.KICKED,
+      text: (roomName) => `Bạn đã bị mời ra khỏi phòng "${roomName}"`,
+    });
   }
 
   // DELETE /rooms/:roomId/members/me — MEMBER tự rời. HOST không rời được, chỉ giải tán (ADR-020)
@@ -386,6 +393,7 @@ export class RoomsService {
     // Rời phòng thì rời luôn cuộc gọi đang diễn ra
     await this.meetings.removeFromActiveMeeting(roomId, userId);
     await this.realtime.revokeUser(roomId, userId, userId, 'LEFT');
+    await this.notifier.roomChanged(roomId, userId);
   }
 
   // POST /rooms/:roomId/dissolve — chỉ HOST. Giữ room_members làm lịch sử.
@@ -399,19 +407,35 @@ export class RoomsService {
         { $set: { status: RoomStatus.DISSOLVED, dissolvedAt: new Date() } },
       )
       .exec();
+    // Bước đổi status ở trên là chốt chặn: mọi transaction thêm thành viên đòi status ACTIVE trên cùng document
+    // → không cần trạng thái DISSOLVING (spec membership §3.5). Yêu cầu / lời mời đang chờ hết ý nghĩa → xoá
+    await this.requestModel.deleteMany({ roomId }).exec();
     // Kết thúc meeting đang diễn ra (ROOM_DISSOLVED) + đóng room LiveKit — hàm không ném lỗi
     await this.meetings.endActiveMeetingOfRoom(roomId);
-    await this.realtime.revokeRoom(roomId, hostId);
+    // room_members được giữ khi giải tán → vẫn lấy được danh sách để báo từng người
+    const memberIds = await this.access.listMemberIds(roomId);
+    await this.realtime.revokeRoom(roomId, hostId, memberIds);
+    await this.notifier.send({
+      roomId,
+      actorId: hostId,
+      userIds: memberIds,
+      type: NotificationType.ROOM_DISSOLVED,
+      text: (roomName) => `Phòng "${roomName}" đã bị giải tán`,
+    });
   }
 
-  // Xoá thành viên; chỉ giảm memberCount khi thật sự xoá được → 2 request cùng lúc không trừ 2 lần
+  // Xoá thành viên + giảm memberCount trong 1 transaction (spec membership §3.5):
+  // crash giữa 2 lệnh không làm lệch memberCount — giới hạn 50 thành viên dựa vào con số này.
+  // Chỉ giảm khi thật sự xoá được → kick và tự rời cùng lúc không trừ 2 lần
   private async removeMember(roomId: string, userId: string) {
-    const result = await this.memberModel.deleteOne({ roomId, userId }).exec();
-    if (result.deletedCount !== 1) {
-      return false;
-    }
-    await this.roomModel.updateOne({ _id: roomId }, { $inc: { memberCount: -1 } }).exec();
-    return true;
+    return this.connection.transaction(async (session) => {
+      const result = await this.memberModel.deleteOne({ roomId, userId }, { session }).exec();
+      if (result.deletedCount !== 1) {
+        return false;
+      }
+      await this.roomModel.updateOne({ _id: roomId }, { $inc: { memberCount: -1 } }, { session }).exec();
+      return true;
+    });
   }
 
   // Thành viên kèm thông tin user. Sort role tăng dần → 'HOST' < 'MEMBER' nên HOST đứng đầu
