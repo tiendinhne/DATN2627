@@ -258,7 +258,7 @@ export function RoomOverviewTab({
             <div>
               <dt>Chủ phòng</dt>
               <dd>
-                <span className="mini-avatar">AN</span>
+                {/* <span className="mini-avatar">AN</span> */}
                 {roomInfo?.ownerName || "Chủ phòng"}
               </dd>
             </div>

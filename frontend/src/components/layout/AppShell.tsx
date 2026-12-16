@@ -1,5 +1,11 @@
 "use client";
 
+import { useTheme } from "@/context/ThemeContext";
+import { useAuth } from "@/context/auth.context";
+import { NotificationBell } from "@/features/notifications/components/NotificationBell";
+import { ConfirmDialog } from "@/features/room/components/ConfirmDialog";
+import { searchMyRooms } from "@/services/room.service";
+import type { RoomSearchResponse } from "@/types/backend";
 import {
   BookOpen,
   ChevronDown,
@@ -14,14 +20,8 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useTheme } from "@/context/ThemeContext";
-import { useAuth } from "@/context/auth.context";
-import { searchMyRooms } from "@/services/room.service";
-import type { RoomSearchResponse } from "@/types/backend";
-import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 
 export type NavPage = "dashboard" | "room" | "profile" | "settings";
 
@@ -54,6 +54,8 @@ export function AppShell({
   // Đang đăng xuất chủ động → để handleLogout tự chuyển về "/", effect bên dưới không đẩy sang /login
   const loggingOutRef = useRef(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Hộp thoại xác nhận trước khi đăng xuất
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] =
     useState<RoomSearchResponse | null>(null);
@@ -209,7 +211,13 @@ export function AppShell({
             </p>
             <button>Tìm hiểu thêm</button>
           </div>
-          <button className="nav-item mt-3" onClick={handleLogout}>
+          <button
+            className="nav-item mt-3"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setConfirmLogout(true);
+            }}
+          >
             <LogOut size={19} />
             <span>Đăng xuất</span>
           </button>
@@ -294,6 +302,16 @@ export function AppShell({
         </header>
         <main className="main-content">{children}</main>
       </div>
+      {confirmLogout && (
+        <ConfirmDialog
+          title="Đăng xuất?"
+          description="Bạn có chắc muốn đăng xuất khỏi RusSra?"
+          notes={["Bạn sẽ cần đăng nhập lại để vào phòng học."]}
+          action="Đăng xuất"
+          onClose={() => setConfirmLogout(false)}
+          onConfirm={handleLogout}
+        />
+      )}
     </div>
   );
 }

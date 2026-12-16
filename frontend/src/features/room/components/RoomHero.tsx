@@ -3,12 +3,12 @@
 import {
   ArrowLeft,
   Edit3,
+  LogOut,
   MoreHorizontal,
   Settings,
   Trash2,
   Users,
-  Video, 
-  LogOut
+  Video
 } from "lucide-react";
 import type { RoomRole } from "../types";
 
@@ -94,7 +94,7 @@ export function RoomHero({
             </button>
             {actionsOpen && (
               <div className="room-actions-menu">
-                <p className="room-actions-title">THAO TÁC PHÒNG</p>
+                {/* <p className="room-actions-title">THAO TÁC PHÒNG</p> */}
 
                 {role === "owner" ? (
                   <>
