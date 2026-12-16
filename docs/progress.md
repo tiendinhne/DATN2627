@@ -1,5 +1,13 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-16 — Chuyển email reset password sang Brevo API HTTPS
+- **Đã làm:** thay adapter Nodemailer/SMTP bằng lời gọi Brevo transactional email API qua HTTPS; giữ nguyên port, nội dung liên kết reset và thời hạn token. Gỡ `nodemailer` và `@types/nodemailer` vì không còn sử dụng.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — người dùng chọn Brevo để chạy trên Render Free; Render Free chặn SMTP outbound, nên adapter dùng API HTTPS. Không đổi endpoint, schema hoặc luồng token.
+- **Cấu hình:** dùng `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`; cập nhật `backend/.env.example`. Trên Render cần thêm hai biến này và deploy backend.
+- **Tài liệu:** cập nhật ADR-040 và phần Auth trong `docs/api/endpoint.md`.
+- **Kiểm tra:** `npm test -- src/modules/auth` 40/40 pass; `npm run build`, `npm run lint` và `git diff --check` pass. Chưa thử gửi email thật vì chưa có API key và sender đã xác minh.
+- **Commit:** chưa commit.
+
 ## 2026-12-14 — Sửa 4 bug: đăng ký tên rỗng, thứ tự chat, returnUrl khi đăng ký, socket ngắt khi refresh token
 - **Bug 1 — `POST /auth/register` với `displayName` toàn khoảng trắng → 500.** Nguyên nhân: `RegisterDto` không trim nên `"    "` qua validate, Mongoose báo `required` → 500. Sửa: thêm `@Transform(trim)` giống `UpdateProfileDto` (giữ 1–20 ký tự) → 400 “Display name không được để trống”. Thêm `register.dto.spec.ts`.
 - **Bug 2 — tin chat gửi nhanh bị đảo thứ tự.** Nguyên nhân: Socket.IO chạy các event của cùng socket song song, `handleChatSend` nhiều `await` nên tin sau có thể lưu / lấy `seq` trước tin trước. Sửa: xếp hàng `chat:send` theo kết nối bằng promise chain trên `socket.data.chatQueue` (state của kết nối như `meetingRoomIds`, không phải Map module-level → không vi phạm ràng buộc stateless); tin trước lỗi thì tin sau vẫn chạy. `[phát sinh kỹ thuật]` — chỉ bảo đảm thứ tự trong một kết nối, giữa các user khác nhau vẫn theo thứ tự server nhận.
@@ -1525,6 +1533,39 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Dữ liệu thử còn trong DB dev:** user `re_*` / `rt_*`, phòng `re *` (đã giải tán), `rt *`.
 - **Commit:** chưa (user tự commit).
 
+## 2026-12-16 — Theme chat ngày/đêm và căn tin nhắn own
+- **Code:** đổi `.chat-context` sang màu sáng mặc định, thêm màu tối theo `.dark-app` / `.meeting-workspace.dark`. Căn bubble own về bên phải và đồng bộ CSS với class `room-message-bubble` đang dùng trong `MeetingChat.tsx`.
+- **Nguyên nhân lệch:** CSS trước đó chỉ nhắm `.chat-message-bubble` trong khi JSX đang dùng `.room-message-bubble`, nên style căn phải không áp dụng.
+- **Kiểm tra:** chưa chạy build.
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Theme ngày/đêm cho nhãn cuộc họp trong chat
+- **Code:** thêm màu nền, viền, chữ, ngày và dấu phân cách cho `.meeting-message-badge` ở chế độ tối; chế độ sáng giữ nguyên.
+- **Kiểm tra:** chưa chạy build (thay đổi CSS).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Theme ngày/đêm cho hàng thông tin chỉ đọc
+- **Code:** thêm màu tối cho `.read-only-row` và biểu tượng / mô tả trong trang hồ sơ; màu sáng giữ nguyên.
+- **Kiểm tra:** chưa chạy build (thay đổi CSS).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Ẩn presence ở màn hình hẹp
+- **Code:** ẩn nhãn `.presence` trong hàng thành viên tại breakpoint `max-width: 760px`; chấm online trên avatar vẫn giữ nguyên.
+- **Kiểm tra:** chưa chạy build (thay đổi CSS).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Đồng bộ giao diện trống với theme ứng dụng
+- **Code:** đổi Tailwind `dark:` variant để theo `.dark-app` của ThemeContext; trạng thái trống ở Dashboard, danh sách phòng và danh sách cuộc họp đồng bộ với lựa chọn day/night trong app, không phụ thuộc theme hệ điều hành.
+- **Điều chỉnh:** dùng nền màu trơn, bỏ gradient; trạng thái trống Dashboard dùng nền night `#1f242e`.
+- **Kiểm tra:** chưa chạy build.
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Chặn render route riêng tư khi chưa đăng nhập
+- **Code:** thêm kiểm tra route tại `frontend/src/providers/AppProviders.tsx`; các trang dashboard, phòng, cuộc họp, hồ sơ, cài đặt và link tham gia chỉ render sau khi AuthContext kiểm tra phiên. Chưa có phiên thì giữ màn hình chờ và chuyển đến `/login`; `/join/:code` giữ `returnUrl`.
+- **Quyết định kỹ thuật [phát sinh kỹ thuật]:** dùng guard phía client thay vì Next.js middleware vì refresh cookie đang giới hạn `Path=/auth`; giữ nguyên phạm vi cookie, không mở rộng cookie sang mọi route.
+- **Kiểm tra:** `npm run build` exit 0. Có các cảnh báo lint `<img>` và ref cleanup ở các file không thuộc thay đổi.
+- **Commit:** chưa (user tự commit).
+
 ## 2026-12-09 — Chuông thông báo qua Redis (nhánh `feature/notification`, ADR-041)
 
 - **Vì sao:** user muốn có thông báo "như các app bình thường, đơn giản". User chốt: **không thêm DB mới**; người offline lúc sự việc xảy ra thì khi online vẫn thấy. Nhánh tách từ `fix/event` `af6558e`, vì dùng lại kênh `user:{id}` và publisher của ADR-040.
@@ -1722,7 +1763,7 @@ Cập nhật lại các role * đọc file rule/role.md
 
 ## 2026-12-16 — Sửa 2 lỗi giao diện frontend
 - **Hộp thoại "Bắt đầu cuộc họp" tràn màn hình:** panel của `Modal` không giới hạn chiều cao, overlay `fixed` → nội dung (input + preview camera 16:10 + nút thiết bị + "Bắt đầu ngay" + "Hủy") cao hơn màn hình laptop bị cắt phần dưới, không cuộn được. Sửa `components/common/Modal.tsx`: `max-h-[calc(100dvh-2rem)] overflow-y-auto` (áp cho mọi modal). Đo bằng trang tĩnh mô phỏng + CSS LiveKit thật, Chrome headless viewport 559 px: trước panel tới 697 px, sau 543 px.
-- **Chưa đăng nhập vẫn thấy khung dashboard trong lúc chờ `/auth/refresh`:** `AppShell` vẽ sidebar/topbar ngay, chỉ nội dung bên trong mới chờ auth. Sửa `AppShell`: `isLoading || !token` → chỉ hiện spinner; chưa đăng nhập → `router.replace('/login?returnUrl=<trang hiện tại>')` (áp cho dashboard, rooms, room detail, profile, settings); dùng cờ `loggingOutRef` để đăng xuất chủ động vẫn về `/`. Gỡ redirect riêng trong `DashboardView` / `RoomListView` (không còn chạy tới). Kiểm: `npm run build` exit 0; HTML prerender của 4 trang tĩnh không còn sidebar; `next start` + Chrome headless không cookie: `/dashboard`, `/rooms/abc123` → form đăng nhập.
+- **Chưa đăng nhập vẫn thấy khung dashboard trong lúc chờ `/auth/refresh`:** trên nhánh test đã sửa ở `AppShell`; khi đưa sang `dev` thì `dev` đã có `AuthRouteGuard` (`providers/AppProviders.tsx`, PR #19/#20) sửa cùng lỗi ở tầng cao hơn → bỏ phần chặn trong `AppShell`, giữ guard làm chỗ chặn duy nhất. Bổ sung cho guard: `returnUrl` cho mọi trang được bảo vệ (kèm query, trước chỉ `/join`); cờ `loggedOut` trong `auth.context` (bật khi tự đăng xuất, tắt khi login/register) → guard đưa về `/` thay vì `/login`. Gỡ redirect riêng trong `DashboardView` / `RoomListView` (guard đã lo).
 - **Xác nhận đăng xuất:** nút "Đăng xuất" ở sidebar mở `ConfirmDialog` (dùng lại component có sẵn của room) → bấm "Đăng xuất" mới gọi `handleLogout`. Kiểm: `tsc` exit 0, lint `AppShell` chỉ còn cảnh báo `<img>` có sẵn.
 - **Lệch:** redirect cũ dùng `?redirect=dashboard|rooms` (LoginForm không đọc tham số này) → nay dùng `returnUrl` mà LoginForm đã hỗ trợ.
 - **Commit:** chưa (user tự commit).

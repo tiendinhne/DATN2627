@@ -66,14 +66,14 @@ export function MeetingsTab({
       </div>
 
       {displayMeetings.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center">
-            <CalendarDays size={28} className="mb-1 text-slate-300" />
+          <div className="flex flex-col items-center justify-center gap-2 pt-10 pb-16 text-center">
+            <CalendarDays size={28} className="mb-1 text-slate-300 dark:text-slate-600" />
 
-            <h3 className="text-base font-semibold text-slate-700">
+            <h3 className="text-base font-semibold text-slate-700 dark:text-slate-100">
               Chưa có cuộc họp nào
             </h3>
 
-            <p className="max-w-sm text-sm text-slate-400">
+            <p className="max-w-sm text-sm text-slate-400 dark:text-slate-400">
               Bắt đầu cuộc họp mới để mọi người cùng tham gia nhé!
             </p>
           </div>

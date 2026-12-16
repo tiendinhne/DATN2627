@@ -36,10 +36,9 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   ) {
     const { id, name, emails, photos } = profile;
     const displayName =
-      `${name?.givenName ?? ''}${name?.familyName ?? ''}` ||
-      emails?.[0]?.value?.split('@')[0] ||
-      'user';
-
+    `${name?.givenName ?? ''} ${name?.familyName ?? ''}`.trim() ||
+    emails?.[0]?.value?.split('@')[0] ||
+    'user';
     const user = await this.authService.validateGoogleUser({
       googleId: id,
       email: emails?.[0]?.value,
