@@ -1,5 +1,13 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-16 — Chuyển email reset password sang Brevo API HTTPS
+- **Đã làm:** thay adapter Nodemailer/SMTP bằng lời gọi Brevo transactional email API qua HTTPS; giữ nguyên port, nội dung liên kết reset và thời hạn token. Gỡ `nodemailer` và `@types/nodemailer` vì không còn sử dụng.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — người dùng chọn Brevo để chạy trên Render Free; Render Free chặn SMTP outbound, nên adapter dùng API HTTPS. Không đổi endpoint, schema hoặc luồng token.
+- **Cấu hình:** dùng `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`; cập nhật `backend/.env.example`. Trên Render cần thêm hai biến này và deploy backend.
+- **Tài liệu:** cập nhật ADR-040 và phần Auth trong `docs/api/endpoint.md`.
+- **Kiểm tra:** `npm test -- src/modules/auth` 40/40 pass; `npm run build`, `npm run lint` và `git diff --check` pass. Chưa thử gửi email thật vì chưa có API key và sender đã xác minh.
+- **Commit:** chưa commit.
+
 ## 2026-12-14 — Sửa 4 bug: đăng ký tên rỗng, thứ tự chat, returnUrl khi đăng ký, socket ngắt khi refresh token
 - **Bug 1 — `POST /auth/register` với `displayName` toàn khoảng trắng → 500.** Nguyên nhân: `RegisterDto` không trim nên `"    "` qua validate, Mongoose báo `required` → 500. Sửa: thêm `@Transform(trim)` giống `UpdateProfileDto` (giữ 1–20 ký tự) → 400 “Display name không được để trống”. Thêm `register.dto.spec.ts`.
 - **Bug 2 — tin chat gửi nhanh bị đảo thứ tự.** Nguyên nhân: Socket.IO chạy các event của cùng socket song song, `handleChatSend` nhiều `await` nên tin sau có thể lưu / lấy `seq` trước tin trước. Sửa: xếp hàng `chat:send` theo kết nối bằng promise chain trên `socket.data.chatQueue` (state của kết nối như `meetingRoomIds`, không phải Map module-level → không vi phạm ràng buộc stateless); tin trước lỗi thì tin sau vẫn chạy. `[phát sinh kỹ thuật]` — chỉ bảo đảm thứ tự trong một kết nối, giữa các user khác nhau vẫn theo thứ tự server nhận.
