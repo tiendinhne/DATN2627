@@ -138,9 +138,6 @@ export function MembersTab({
                 {openMenu === member.name && (
                   <div className="member-actions-popover">
                     <p>THAO TÁC THÀNH VIÊN</p>
-                    <button onClick={() => setOpenMenu(null)} type="button">
-                      <UserRound size={14} /> Xem hồ sơ
-                    </button>
                     <button
                       className="destructive"
                       onClick={() => {

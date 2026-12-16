@@ -1525,6 +1525,39 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Dữ liệu thử còn trong DB dev:** user `re_*` / `rt_*`, phòng `re *` (đã giải tán), `rt *`.
 - **Commit:** chưa (user tự commit).
 
+## 2026-12-16 — Theme chat ngày/đêm và căn tin nhắn own
+- **Code:** đổi `.chat-context` sang màu sáng mặc định, thêm màu tối theo `.dark-app` / `.meeting-workspace.dark`. Căn bubble own về bên phải và đồng bộ CSS với class `room-message-bubble` đang dùng trong `MeetingChat.tsx`.
+- **Nguyên nhân lệch:** CSS trước đó chỉ nhắm `.chat-message-bubble` trong khi JSX đang dùng `.room-message-bubble`, nên style căn phải không áp dụng.
+- **Kiểm tra:** chưa chạy build.
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Theme ngày/đêm cho nhãn cuộc họp trong chat
+- **Code:** thêm màu nền, viền, chữ, ngày và dấu phân cách cho `.meeting-message-badge` ở chế độ tối; chế độ sáng giữ nguyên.
+- **Kiểm tra:** chưa chạy build (thay đổi CSS).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Theme ngày/đêm cho hàng thông tin chỉ đọc
+- **Code:** thêm màu tối cho `.read-only-row` và biểu tượng / mô tả trong trang hồ sơ; màu sáng giữ nguyên.
+- **Kiểm tra:** chưa chạy build (thay đổi CSS).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Ẩn presence ở màn hình hẹp
+- **Code:** ẩn nhãn `.presence` trong hàng thành viên tại breakpoint `max-width: 760px`; chấm online trên avatar vẫn giữ nguyên.
+- **Kiểm tra:** chưa chạy build (thay đổi CSS).
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Đồng bộ giao diện trống với theme ứng dụng
+- **Code:** đổi Tailwind `dark:` variant để theo `.dark-app` của ThemeContext; trạng thái trống ở Dashboard, danh sách phòng và danh sách cuộc họp đồng bộ với lựa chọn day/night trong app, không phụ thuộc theme hệ điều hành.
+- **Điều chỉnh:** dùng nền màu trơn, bỏ gradient; trạng thái trống Dashboard dùng nền night `#1f242e`.
+- **Kiểm tra:** chưa chạy build.
+- **Commit:** chưa (user tự commit).
+
+## 2026-12-16 — Chặn render route riêng tư khi chưa đăng nhập
+- **Code:** thêm kiểm tra route tại `frontend/src/providers/AppProviders.tsx`; các trang dashboard, phòng, cuộc họp, hồ sơ, cài đặt và link tham gia chỉ render sau khi AuthContext kiểm tra phiên. Chưa có phiên thì giữ màn hình chờ và chuyển đến `/login`; `/join/:code` giữ `returnUrl`.
+- **Quyết định kỹ thuật [phát sinh kỹ thuật]:** dùng guard phía client thay vì Next.js middleware vì refresh cookie đang giới hạn `Path=/auth`; giữ nguyên phạm vi cookie, không mở rộng cookie sang mọi route.
+- **Kiểm tra:** `npm run build` exit 0. Có các cảnh báo lint `<img>` và ref cleanup ở các file không thuộc thay đổi.
+- **Commit:** chưa (user tự commit).
+
 ## 2026-12-09 — Chuông thông báo qua Redis (nhánh `feature/notification`, ADR-041)
 
 - **Vì sao:** user muốn có thông báo "như các app bình thường, đơn giản". User chốt: **không thêm DB mới**; người offline lúc sự việc xảy ra thì khi online vẫn thấy. Nhánh tách từ `fix/event` `af6558e`, vì dùng lại kênh `user:{id}` và publisher của ADR-040.

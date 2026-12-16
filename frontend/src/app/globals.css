@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark-app, .dark-app *));
+
 @theme {
   --font-sans: "Inter", "Segoe UI", sans-serif;
 }
@@ -1865,11 +1867,11 @@ button.brand {
   display: flex;
   gap: 8px;
   margin: 12px;
-  border: 1px solid #343c4c;
+  border: 1px solid #e2e8f0;
   border-radius: 9px;
-  background: #262d38;
+  background: #f8fafc;
   padding: 9px;
-  color: #8490a3;
+  color: #64748b;
 }
 
 .chat-context p {
@@ -1879,7 +1881,7 @@ button.brand {
 }
 
 .chat-context strong {
-  color: #aeb8ca
+  color: #334155
 }
 
 .chat-messages {
@@ -1924,7 +1926,7 @@ button.brand {
   font-size: 7px
 }
 
-.message .chat-message-bubble {
+.message .room-message-bubble {
   width: max-content;
   max-width: 100%;
   display: flex;
@@ -1963,10 +1965,6 @@ button.brand {
   flex-direction: column
 }
 
-.message.own .chat-message-bubble {
-  align-self: flex-end
-}
-
 .message.own .chat-file-attachment {
   align-items: flex-end
 }
@@ -1990,21 +1988,22 @@ button.brand {
   margin-left: 35px
 }
 
-.message.own .chat-message-bubble {
+.message.own .room-message-bubble {
+  align-self: flex-end;
   background: #4d5bc4;
   color: #eef0ff;
   border-radius: 9px 3px 9px 9px;
   text-align: left
 }
 
-.message .chat-message-bubble.file-only {
+.message .room-message-bubble.file-only {
   background: transparent;
   padding: 0;
   color: inherit;
   border-radius: 0
 }
 
-.chat-message-bubble.file-only .chat-message-time {
+.room-message-bubble.file-only .chat-message-time {
   color: #788296
 }
 
@@ -3387,7 +3386,7 @@ button.brand {
 }
 
 .room-message.own .room-message-bubble.file-only .chat-message-time,
-.message.own .chat-message-bubble.file-only .chat-message-time {
+.message.own .room-message-bubble.file-only .chat-message-time {
   color: #788296
 }
 
@@ -3431,6 +3430,20 @@ button.brand {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap
+}
+
+.dark-app .meeting-message-badge {
+  border-color: #3a424f;
+  background: linear-gradient(135deg, #30364a, #262c36);
+  color: #cbd1ff;
+}
+
+.dark-app .meeting-message-date {
+  color: #aeb8ca;
+}
+
+.dark-app .meeting-message-separator {
+  color: #8791a3;
 }
 
 .room-chat-input {
@@ -4759,6 +4772,10 @@ button.brand {
   background: #1f242e
 }
 
+.dark-app .brand {
+  color: #e2e6ee;
+}
+
 .dark-app .main-content {
   background: #1a1f28
 }
@@ -4885,8 +4902,56 @@ button.brand {
   background: #292f39
 }
 
+.dark-app .room-actions-menu,
+.dark-app .member-actions-popover {
+  border-color: #383f4c;
+  background: #1f242e;
+}
+
+.dark-app .room-actions-menu p,
+.dark-app .member-actions-popover p {
+  color: #8f99a9;
+}
+
+.dark-app .room-actions-menu button,
+.dark-app .member-actions-popover button {
+  color: #cdd3de;
+}
+
+.dark-app .room-actions-menu button:hover,
+.dark-app .member-actions-popover button:hover {
+  background: #292f39;
+  color: #e2e6ee;
+}
+
+.dark-app .room-actions-menu>span {
+  background: #39404c;
+}
+
+.dark-app .room-actions-menu button.destructive,
+.dark-app .member-actions-popover button.destructive {
+  color: #f08086;
+}
+
+.dark-app .room-actions-menu button.destructive:hover,
+.dark-app .member-actions-popover button.destructive:hover {
+  background: #38282c;
+}
+
 .dark-app .room-message.search-hit .room-message-bubble {
   box-shadow: 0 0 0 2px #e7c55d
+}
+
+.dark-app .chat-context,
+.meeting-workspace.dark .chat-context {
+  border-color: #343c4c;
+  background: #262d38;
+  color: #8490a3;
+}
+
+.dark-app .chat-context strong,
+.meeting-workspace.dark .chat-context strong {
+  color: #aeb8ca;
 }
 
 .dark-app .room-message-bubble,
@@ -4911,6 +4976,20 @@ button.brand {
   border-color: #39404c;
   background: #292f39;
   color: #e0e4eb
+}
+
+.dark-app .read-only-row {
+  border-color: #355346;
+  background: #23332d;
+  color: #9bd3b7;
+}
+
+.dark-app .read-only-row>span {
+  background: #2f4a3e;
+}
+
+.dark-app .read-only-row small {
+  color: #a0b9ad;
 }
 
 .dark-app .profile-avatar {
@@ -5232,9 +5311,7 @@ button.brand {
   }
 
   .member-row .presence {
-    display: flex;
-    grid-column: 2;
-    grid-row: 2;
+    display: none;
   }
 }
 
