@@ -40,11 +40,8 @@ export function RoomListView() {
   const roomEventsKey = useRoomEventsKey(token);
 
   useEffect(() => {
-    if (isAuthLoading) return;
-    if (!token) {
-      router.replace("/login?redirect=rooms");
-      return;
-    }
+    // Chưa đăng nhập thì AppShell đã chuyển về /login
+    if (isAuthLoading || !token) return;
 
     let isActive = true;
 
@@ -78,7 +75,7 @@ export function RoomListView() {
     return () => {
       isActive = false;
     };
-  }, [isAuthLoading, router, token, roomEventsKey]);
+  }, [isAuthLoading, token, roomEventsKey]);
 
   const handleCreateRoom = async (event: React.FormEvent) => {
     event.preventDefault();
