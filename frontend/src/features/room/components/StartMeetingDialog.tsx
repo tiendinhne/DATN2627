@@ -28,7 +28,7 @@ export function StartMeetingDialog({
 
   return (
     <Modal
-      title="Bắt đầu cuộc họp"
+      title="Bắt đầu cuộc họp mới"
       subtitle="Tạo một phiên học mới bên trong Room."
       onClose={onClose}
     >
@@ -44,13 +44,13 @@ export function StartMeetingDialog({
             autoFocus
           />
         </label>
-        <div className="meeting-relationship-note">
+        {/* <div className="meeting-relationship-note">
           <Video size={18} />
           <p>
             <strong>Một bảng vẽ mới sẽ được tạo</strong>
             <span>Chat của phiên học vẫn được lưu trong Room Chat.</span>
           </p>
-        </div>
+        </div> */}
         {/* Ẩn ô username của PreJoin bằng CSS .meeting-prejoin (tên lấy từ tài khoản) */}
         <div className="meeting-prejoin start-prejoin" data-lk-theme="default">
           <PreJoin
@@ -67,7 +67,7 @@ export function StartMeetingDialog({
             camLabel="Camera"
           />
         </div>
-        <div className="dialog-actions">
+        {/* <div className="dialog-actions">
           <button
             type="button"
             className="button secondary"
@@ -75,7 +75,7 @@ export function StartMeetingDialog({
           >
             Hủy
           </button>
-        </div>
+        </div> */}
       </div>
     </Modal>
   );
