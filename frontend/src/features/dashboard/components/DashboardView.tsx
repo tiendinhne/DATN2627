@@ -48,12 +48,6 @@ export function DashboardView({
   // Thông báo sau khi gửi yêu cầu vào phòng (chờ HOST duyệt)
   const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    if (!isLoading && !token) {
-      router.push('/login?redirect=dashboard');
-    }
-  }, [token, isLoading, router]);
-
   // Tăng mỗi khi có phòng thay đổi (room:changed / room:access_revoked) → 2 effect dưới tải lại
   const roomEventsKey = useRoomEventsKey(token);
 

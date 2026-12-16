@@ -13,7 +13,8 @@ interface ModalProps {
 export function Modal({ title, subtitle, children, onClose }: ModalProps) {
   return (
     <div className="common-modal-overlay fixed inset-0 z-[1100] grid place-items-center bg-slate-950/20 p-4">
-      <div className="common-modal-panel w-full max-w-md rounded-3xl border border-white/60 bg-white p-6 shadow-2xl">
+      {/* Giới hạn chiều cao theo màn hình + cuộn bên trong: nội dung dài (vd preview camera khi bắt đầu cuộc họp) không bị cắt mất nút */}
+      <div className="common-modal-panel max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-white/60 bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between">
           <div>
             <h2 className="common-modal-title text-xl font-bold text-slate-900">{title}</h2>
