@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
+  Check,
   Clock3,
   Plus,
   PlusCircle,
@@ -12,6 +13,7 @@ import {
   UserPlus,
   Users,
   Video,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/common/Modal";
@@ -158,6 +160,7 @@ export function DashboardView({
       }
       // Chưa là thành viên → đã gửi yêu cầu, chờ HOST duyệt (spec membership §6)
       setNotice(`Đã gửi yêu cầu vào phòng "${result.room.name}", chờ host duyệt`);
+      window.setTimeout(() => setNotice(""), 2800);
     } catch (err) {
       setModalError(err instanceof Error ? err.message : "Tham gia phòng thất bại");
     } finally {
@@ -168,8 +171,12 @@ export function DashboardView({
   return (
     <div className="content-wrap">
       {notice && (
-        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+        <div className="room-toast" role="status">
+          <span><Check size={16} /></span>
           {notice}
+          <button onClick={() => setNotice("")} type="button" aria-label="Đóng">
+            <X size={15} />
+          </button>
         </div>
       )}
       <section className="welcome-row">
@@ -281,7 +288,7 @@ export function DashboardView({
           ) : isFetchingRooms ? (
             <div className="p-8 text-center text-slate-500">Đang tải danh sách phòng...</div>
           ) : (
-            <div className="col-span-full flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-300 bg-gradient-to-b from-slate-50 to-white px-6 py-12 text-center dark:border-slate-700 dark:from-slate-900 dark:to-slate-950">
+            <div className="col-span-full flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center dark:border-slate-700 dark:bg-[#1f242e]">
               <div
                 aria-hidden="true"
                 className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"

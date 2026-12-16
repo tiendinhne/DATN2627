@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { MessageSquare, Paperclip, Send, Smile } from "lucide-react";
+import { MessageCircle, MessageSquare, Paperclip, Send, Smile } from "lucide-react";
 import { useRoomChat } from "../hooks/useRoomChat";
 import {
   CHAT_FILE_ACCEPT,
@@ -74,7 +74,7 @@ export function MeetingChat({
         <MessageSquare size={16} />
         <p>
           {readOnly
-            ? "Lịch sử tin nhắn trong cuộc họp, chỉ xem."
+            ? "Lịch sử tin nhắn trong cuộc họp."
             : (
                 <>
                   Tin nhắn này cũng sẽ xuất hiện trong <strong>Room Chat</strong>.
@@ -98,11 +98,16 @@ export function MeetingChat({
       )}
       <div className="chat-messages" ref={messageListRef}>
         {messages.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-400">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 py-6 text-center">
+          <MessageCircle size={22} className="text-slate-300" />
+          <p className="text-sm text-slate-400">
             {isLoadingHistory
               ? "Đang tải tin nhắn..."
-              : "Chưa có tin nhắn trong cuộc họp."}
+              : messages.length === 0
+                ? "Chưa có tin nhắn trong cuộc họp."
+                : "Không có tin nhắn phù hợp với bộ lọc."}
           </p>
+        </div>
         ) : (
           messages.map((message, index) => {
             const previousMessage = messages[index - 1];
@@ -150,7 +155,7 @@ export function MeetingChat({
                       </p>
                     )}
                     <div
-                      className={`chat-message-bubble${message.file && !message.text ? " file-only" : ""}`}
+                      className={`room-message-bubble${message.file && !message.text ? " file-only" : ""}`}
                     >
                       {message.text && (
                         <span className="chat-message-text">{message.text}</span>

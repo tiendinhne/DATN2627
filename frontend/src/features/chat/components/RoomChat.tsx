@@ -342,7 +342,7 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
       </div>
       <div className="room-chat-list" ref={messageListRef}>
         {visibleMessages.length === 0 ? (
-         <div className="flex h-full w-full flex-col items-center justify-center gap-2 py-6 text-center">
+         <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-16 text-center">
           <MessageCircle size={22} className="text-slate-300" />
           <p className="text-sm text-slate-400">
             {messages.length === 0
