@@ -15,7 +15,7 @@ import {
   PasswordResetToken,
   PasswordResetTokenSchema,
 } from './schemas/password-reset-token.schema.js';
-import { SmtpPasswordResetMailAdapter } from './adapters/smtp-password-reset-mail.adapter.js';
+import { BrevoPasswordResetMailAdapter } from './adapters/brevo-password-reset-mail.adapter.js';
 import {
   PASSWORD_RESET_MAIL,
   type PasswordResetMailPort,
@@ -50,10 +50,10 @@ import { File, FileSchema } from '../rooms/schemas/file.schema.js';
     AuthService,
     LocalStrategy,
     JwtStrategy,
-    SmtpPasswordResetMailAdapter,
+    BrevoPasswordResetMailAdapter,
     {
       provide: PASSWORD_RESET_MAIL,
-      inject: [SmtpPasswordResetMailAdapter],
+      inject: [BrevoPasswordResetMailAdapter],
       useFactory: (mail: PasswordResetMailPort) => mail,
     },
     // Chỉ đăng ký GoogleStrategy khi có đủ credentials, tránh crash toàn app

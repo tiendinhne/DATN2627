@@ -263,12 +263,12 @@ Phần này không nằm trong scope hiện tại
 **Rejected because:** meeting search không cần thiết với nhu cầu hiện tại.
 **Status:** CONFIRMED — thay thế phần tìm meeting trong ADR-037; API trả tối đa 5 phòng tại `docs/api/endpoint.md` mục GET /rooms/search.
 
-## ADR-040 — Quên mật khẩu bằng reset-link SMTP, token hash một lần `[phát sinh kỹ thuật]`
-**Decision:** `POST /auth/forgot-password` trả `404 Email chưa được đăng ký` khi email không tồn tại. Khi tài khoản tồn tại, backend tạo reset token ngẫu nhiên 32 byte, lưu SHA-256 hash + hạn 15 phút trong Mongo, gửi token qua Nodemailer SMTP. `POST /auth/validate-reset-password` cho frontend kiểm tra token khi mở trang; `POST /auth/reset-password` dùng atomic update để claim token, đổi mật khẩu rồi thu hồi mọi refresh token.
+## ADR-040 — Quên mật khẩu bằng reset-link Brevo API, token hash một lần `[phát sinh kỹ thuật]`
+**Decision:** `POST /auth/forgot-password` trả `404 Email chưa được đăng ký` khi email không tồn tại. Khi tài khoản tồn tại, backend tạo reset token ngẫu nhiên 32 byte, lưu SHA-256 hash + hạn 15 phút trong Mongo, gửi token qua Brevo transactional email API trên HTTPS. Cấu hình bằng `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`. `POST /auth/validate-reset-password` cho frontend kiểm tra token khi mở trang; `POST /auth/reset-password` dùng atomic update để claim token, đổi mật khẩu rồi thu hồi mọi refresh token.
 **Reason:** Chức năng quên mật khẩu được thêm theo nhu cầu thực tế của tài khoản. Email không tồn tại phải được xác nhận rõ cho người dùng thay vì tráo response giả. Reset token không lưu plaintext, dùng một lần và thu hồi phiên đăng nhập cũ khi đổi mật khẩu.
 **Alternatives:** OTP email; trả reset-link trực tiếp trong API; localStorage giữ phiên đăng nhập cũ.
 **Rejected because:** OTP không có ở yêu cầu UI hiện tại (dự án đã có copy “liên kết”), trả token trong API làm rò rỉ qua log/history, và giữ phiên cũ sau đổi mật khẩu làm tài khoản bị truy cập tiếp.
-**Status:** CONFIRMED — implement bằng Nodemailer + biến `SMTP_*`; API ở `docs/api/endpoint.md` mục Auth.
+**Status:** CONFIRMED — gửi bằng Brevo API HTTPS để chạy được trên Render Free (không hỗ trợ SMTP outbound); API ở `docs/api/endpoint.md` mục Auth.
 
 ## ADR-041 — Trạng thái đang nhập chỉ ở Room Chat `[phát sinh kỹ thuật]`
 **Decision:** Room Chat gửi `chat:typing { roomId, isTyping }`; Backend kiểm tra quyền Room + socket đã subscribe rồi phát envelope volatile tới các socket khác trong `room:{roomId}`. Event không có `seq`, không lưu Mongo/Redis. Frontend gửi trạng thái bắt đầu tối đa mỗi 2 giây, phát dừng sau 2 giây không nhập/gửi tin/rời ô; trạng thái nhận tự hết hạn sau 5 giây. Meeting Chat không dùng event này.

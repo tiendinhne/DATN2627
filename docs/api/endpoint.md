@@ -79,7 +79,7 @@ Yêu cầu gửi liên kết đặt lại mật khẩu qua email.
 - `200`: đã gửi liên kết đến email đăng ký.
 - `404`: email chưa được đăng ký (`Email chưa được đăng ký`), không tạo token hoặc gửi mail.
 - `400`: email sai định dạng.
-- Gửi qua SMTP khi SMTP đã được cấu hình bằng `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`.
+- Backend gửi qua Brevo API HTTPS khi `BREVO_API_KEY` và `BREVO_SENDER_EMAIL` được cấu hình.
 
 ### POST /auth/reset-password
 Đặt mật khẩu mới bằng reset token lấy từ liên kết trong email.
