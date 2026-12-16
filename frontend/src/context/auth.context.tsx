@@ -15,6 +15,8 @@ export interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
+  // true sau khi người dùng tự bấm đăng xuất → guard đưa về trang chủ thay vì /login
+  loggedOut: boolean;
   updateDisplayName: (displayName: string) => Promise<void>;
   updateAvatar: (file: File) => Promise<void>;
   login: (identifier: string, password: string) => Promise<void>;
@@ -58,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loggedOut, setLoggedOut] = useState(false);
 
   // Áp kết quả làm mới vào state; null → coi như chưa đăng nhập
   const applySession = useCallback((session: Session | null) => {
@@ -158,6 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { accessToken, user } = await res.json();
     setToken(accessToken);
     setUser(user);
+    setLoggedOut(false);
   };
 
   const register = async (email: string, username: string, displayName: string, password: string) => {
@@ -175,12 +179,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { accessToken, user } = await res.json();
     setToken(accessToken);
     setUser(user);
+    setLoggedOut(false);
   };
 
   // Backend thu hồi refresh token + xoá cookie (JS không xoá được cookie httpOnly).
   // Lỗi mạng vẫn đăng xuất phía trình duyệt.
   const logout = async () => {
     await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
+    setLoggedOut(true);
     setToken(null);
     setUser(null);
   };
@@ -191,7 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, token, isLoading, updateDisplayName, updateAvatar, login, register, logout, loginWithGoogle }}
+      value={{ user, token, isLoading, loggedOut, updateDisplayName, updateAvatar, login, register, logout, loginWithGoogle }}
     >
       {children}
     </AuthContext.Provider>

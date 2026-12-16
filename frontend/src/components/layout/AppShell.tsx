@@ -50,9 +50,7 @@ export function AppShell({
   const router = useRouter();
   const pathname = usePathname();
   const { dark: contextDark, toggleTheme } = useTheme();
-  const { user, logout, token, isLoading } = useAuth();
-  // Đang đăng xuất chủ động → để handleLogout tự chuyển về "/", effect bên dưới không đẩy sang /login
-  const loggingOutRef = useRef(false);
+  const { user, logout, token } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Hộp thoại xác nhận trước khi đăng xuất
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -88,7 +86,6 @@ export function AppShell({
 
   const handleLogout = async () => {
     setMobileMenuOpen(false);
-    loggingOutRef.current = true;
     await logout();
 
     if (onNavigate) {
@@ -148,27 +145,10 @@ export function AppShell({
     };
   }, [searchQuery, token]);
 
-  // Chưa đăng nhập → về /login, đăng nhập xong quay lại đúng trang đang mở
-  useEffect(() => {
-    if (!isLoading && !token && !loggingOutRef.current) {
-      router.replace(`/login?returnUrl=${encodeURIComponent(pathname)}`);
-    }
-  }, [isLoading, token, pathname, router]);
-
   const openRoom = (roomId: string) => {
     setSearchQuery("");
     router.push(`/rooms/${roomId}`);
   };
-
-  // Chưa biết đã đăng nhập hay chưa (đang gọi /auth/refresh) hoặc chưa đăng nhập → không vẽ khung app,
-  // tránh lộ giao diện dashboard trong lúc chờ bị chuyển về /login
-  if (isLoading || !token) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-purple-600 border-t-transparent" />
-      </div>
-    );
-  }
 
   return (
     <div className={isDark ? "app-shell dark-app" : "app-shell"}>
