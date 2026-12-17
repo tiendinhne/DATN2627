@@ -119,7 +119,7 @@ Webhook chỉ tới **một** instance. Mọi side effect phải đi qua Mongo h
 
 ### 7.5 Scheduled job
 
-`@nestjs/schedule` chạy trên mọi replica. Job định kỳ (nếu có) phải bọc distributed lock. **Auto-end meeting không dùng job** — dùng timeout của LiveKit + webhook `room_finished` (ADR-022). Quy tắc lock dưới đây giữ cho job khác sau này:
+`@nestjs/schedule` chạy trên mọi replica. Job kiểm tra hạn quay lại của HOST dùng `findOneAndUpdate` trên Mongo để mỗi lần chỉ một replica giữ quyền xử lý một meeting trong 15 giây. Phòng trống vẫn có timeout của LiveKit và webhook `room_finished` (ADR-022). Các job khác có thể dùng khoá Redis như sau.
 
 ```
 SET lock:<tên-job> <instanceId> NX PX 30000

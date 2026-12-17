@@ -12,11 +12,11 @@ Ngày chốt: 2026-10-05. Plan: `meeting_module_plan.md` (cùng thư mục, vi�
 
 | # | Câu hỏi | Chốt | Lý do |
 |---|---|---|---|
-| 1 | `ACTING_HOST` trong `architecture.md` §6 ("host disconnect: grace 120s, participant sớm nhất thành ACTING_HOST") | **Bỏ**, sửa lại `architecture.md`. HOST rời call thì meeting vẫn chạy; trống thì tự kết thúc (câu 5). | Trái ADR-020 (mỗi room 1 HOST cố định, không chuyển host), `role.md` (chỉ host + member), commit `6fc3663` (bỏ CO_HOST). Đề cương không có. User chốt 2026-10-04. |
+| 1 | HOST rời cuộc gọi | HOST cố định, không chuyển quyền. Chờ HOST quay lại trong `MEETING_AUTO_END_AFTER_MIN` phút rồi kết thúc cho tất cả nếu HOST vẫn vắng. | Chốt 2026-12-18, ADR-020 và ADR-022. |
 | 2 | Bị kick / tự rời phòng khi meeting đang diễn ra | **Đưa ra khỏi call** (`removeParticipant`) + webhook `participant_joined` kiểm lại membership, người không còn là thành viên vào lại bằng token cũ thì bị đưa ra ngay. | LiveKit **tự host không thu hồi token** khi `RemoveParticipant` (docs LiveKit: chỉ bản Cloud thu hồi). Token TTL 6h giữ nguyên như `webrtc.md`. User chốt 2026-10-04. |
 | 3 | TURN | **Để bước deploy.** Module này chỉ dựng LiveKit dev trên localhost (UDP 7882 + TCP 7881). | TURN/TLS (5349) cần domain + chứng chỉ thật; trình duyệt từ chối TURN/TLS với cert tự ký. Chưa chứng minh được "mạng chặn UDP" ở module này. User chốt 2026-10-04. |
 | 4 | Dependency mới | **Đồng ý 4 package:** backend `livekit-server-sdk`; frontend `livekit-client`, `@livekit/components-react`, `@livekit/components-styles`. | CLAUDE.md: dependency mới phải hỏi. User chốt 2026-10-04. |
-| 5 | Tự kết thúc meeting khi trống 3 phút | **Timeout có sẵn của LiveKit + webhook `room_finished`** (không cron, không distributed lock), kèm các đường tự hồi phục ở §9. ADR-022. `[phát sinh kỹ thuật]` | Lệch PROJECT_CONTEXT §7.5 (job cron + lock). Ít code nhất mà vẫn đúng đa instance (webhook tới 1 instance, side effect nằm trong Mongo — §7.4). Đề cương §6.6 chỉ nói "chủ phòng thực hiện kết thúc phiên"; tự kết thúc là phát sinh kỹ thuật để meeting không treo ACTIVE mãi. User chốt 2026-10-04. |
+| 5 | Tự kết thúc | LiveKit xử lý phòng trống. Backend đếm thời gian HOST vắng dù còn người bằng lịch lưu trong Mongo. | ADR-022, §6.3. |
 | 6 | ADR ghi ở đâu | **`docs/decisions.md`** (nối tiếp ADR-021). Sửa dòng 3 bảng "Nguồn sự thật" trong `CLAUDE.md` (đang trỏ `docs/adr/*.md` — thư mục không tồn tại) về `docs/decisions.md`. | CLAUDE.md tự mâu thuẫn: bảng nguồn ghi `docs/adr/`, mục "Sau mỗi task" ghi `docs/decisions.md`; repo chỉ có `decisions.md` chứa ADR-001..021. User chốt 2026-10-04. |
 | 7 | Grant LiveKit theo role (§15 "role map thẳng sang token grant") | **Một hằng số `MEMBER_GRANT` trong adapter**, không làm bảng theo role, không sửa `shared/permissions.ts`. | HOST và MEMBER có grant giống hệt nhau (`role.md`: cả hai publish media / screen share). Bảng theo role không mang thông tin gì và trái quy ước room spec §3.3 ("media: mọi thành viên, không đưa vào bảng"). Khi có role VIEWER (`role.md` mục MỞ RỘNG — ngoài scope) mới cần bảng. |
 | 8 | Đỉnh số người (`peakParticipants`) | **Ghi thẳng Mongo bằng `$max`** mỗi lần có người vào; bỏ key Redis `presence:peak:{meetingId}`. `[phát sinh kỹ thuật]` | `$max` atomic, không cần Lua script trong Redis. Số người đang online vẫn ở Redis; Mongo chỉ ghi thêm khi có người vào — cùng tần suất với lần ghi session vốn đã có. |
@@ -68,7 +68,7 @@ Ngày chốt: 2026-10-05. Plan: `meeting_module_plan.md` (cùng thư mục, vi�
 ### 3.2 Biến môi trường backend
 - `docker-compose.yml` dòng 44: **sửa** `LIVEKIT_URL: ws://livekit:7880` → `http://livekit:7880` (mục `environment:` đè `env_file`; giữ ở đây giống `MONGO_URI`, `REDIS_URL` vì là địa chỉ nội bộ compose).
 - `backend/.env` (giá trị khi chạy native): `LIVEKIT_URL=http://localhost:7880` (đang là `ws://localhost:7880`), **thêm** `LIVEKIT_PUBLIC_URL=ws://localhost:7880`. `.env.example` thêm đủ các biến dưới.
-- **Dùng lại 2 biến đã có** trong `.env`: `LIVEKIT_TOKEN_TTL_HOURS=6`, `MEETING_AUTO_END_AFTER_MIN=3`. Không đặt hằng số mới.
+- **Dùng lại 2 biến đã có** trong `.env`: `LIVEKIT_TOKEN_TTL_HOURS=6`, `MEETING_AUTO_END_AFTER_MIN=1`. Không đặt hằng số mới.
 - **Zod kiểm lúc khởi động** (ràng buộc 3, PROJECT_CONTEXT §14 "Env — Zod fail-fast"), schema nằm trong adapter vì chỉ adapter dùng:
 
 | Biến | Ràng buộc | Dùng cho |
@@ -78,7 +78,7 @@ Ngày chốt: 2026-10-05. Plan: `meeting_module_plan.md` (cùng thư mục, vi�
 | `LIVEKIT_API_KEY` | không rỗng | ký token, verify webhook |
 | `LIVEKIT_API_SECRET` | ≥ 32 ký tự | ký token, verify webhook |
 | `LIVEKIT_TOKEN_TTL_HOURS` | số nguyên 1–24 | TTL token |
-| `MEETING_AUTO_END_AFTER_MIN` | số nguyên 1–60 | `emptyTimeout` = `departureTimeout` = giá trị × 60 giây |
+| `MEETING_AUTO_END_AFTER_MIN` | số nguyên 1–60 | Thời gian chờ HOST quay lại, `emptyTimeout` và `departureTimeout`. Staging dùng 1 phút. |
 
 Thiếu / sai → app không khởi động. (Schema env toàn app `config/env.schema.ts` trong `architecture.md` §4 chưa làm — ngoài phạm vi.)
 
@@ -135,7 +135,8 @@ backend/src/modules/rooms/                   (sửa) gọi MeetingsService khi k
 export const MEDIA_PORT = Symbol('MEDIA_PORT');
 
 export interface MediaPort {
-  // emptyTimeout = departureTimeout = MEETING_AUTO_END_AFTER_MIN × 60 (adapter tự đọc env)
+  readonly timeoutSec: number;
+  getRoomAttendance(roomName: string, hostId: string): Promise<{ empty: boolean; hostJoinedAt: Date | null }>;
   createRoom(roomName: string): Promise<void>;
   // true / false CHỈ khi hỏi được LiveKit. Không hỏi được (timeout, lỗi mạng, 5xx, 401) → NÉM LỖI, không bao giờ trả false
   roomExists(roomName: string): Promise<boolean>;
@@ -269,6 +270,13 @@ Mọi route REST cần JWT (ADR-008). Response trả `id`, không `_id`. `roomId
 3. User không còn session nào `leftAt: null` → `SREM presence:{meetingId} userId`. (Tab mới vào trước khi tab cũ báo rời → user vẫn còn session mở → không bị xoá khỏi presence.)
 - Số lần aborted chỉ thấy trong log, không lưu.
 
+**HOST rời cuộc gọi** (ADR-022, cập nhật 2026-12-18)
+
+- HOST là `meeting.createdBy`. Khi kết nối cuối của HOST đã rời, đặt `hostReturnDeadline` và `hostCheckAt` bằng thời điểm rời đã lưu cộng `MEETING_AUTO_END_AFTER_MIN` phút. Bỏ qua kết nối chưa có session. Webhook trùng không gia hạn.
+- Khi HOST kết nối thành công trước hạn, huỷ hẹn. Cấp token, mở trang và thành viên khác vào không huỷ hẹn.
+- Mỗi 2 giây, backend nhận từng lịch đã tới hạn bằng `findOneAndUpdate`, lùi `hostCheckAt` 15 giây để tránh hai replica xử lý cùng lúc và hỗ trợ thử lại. Kiểm tra lại người đang kết nối qua LiveKit trước khi chốt. Nếu API lỗi, giữ lịch để thử lại.
+- Khi HOST vắng quá hạn và còn thành viên, cập nhật có điều kiện theo trạng thái `ACTIVE` và đúng `hostReturnDeadline`, ghi `HOST_TIMEOUT` với `endedAt` bằng hạn chờ. Chốt bảng, thống kê và đóng phòng LiveKit cho tất cả. Nếu việc đóng thất bại, backend thử lại kể cả sau khi đã ghi `ENDED`. Khi phòng trống, dùng `AUTO_EMPTY` và tính thời lượng đến lúc người cuối rời.
+
 **`room_finished`**
 1. Không có meeting → `200`.
 2. `endMeeting(meetingId, lý do hệ thống, endedAt = event.endedAt)`.
@@ -299,8 +307,8 @@ Dùng chung cho 4 đường: HOST kết thúc, giải tán phòng, `room_finishe
 | `ROOM_END_IDLE_TIMEOUT` | `event.createdAt − departureTimeout` = lúc người cuối rời. Chưa ai từng vào → `emptyTimeout` cùng giá trị → ≈ `startedAt`, thời lượng ≈ 0. |
 | khác (`API_DELETE`, `SERVER_SHUTDOWN`, `UNKNOWN`…) | `event.createdAt` |
 
-- Enum LiveKit và giá trị timeout chỉ nằm trong adapter; service dùng `event.endedAt`.
-- Đúng cả khi mất `participant_left` (khác cách "lấy `leftAt` muộn nhất"); không dư 3 phút (khác cách "lấy giờ nhận `room_finished`").
+- Adapter tính `event.endedAt` cho `room_finished` và cung cấp `timeoutSec` cho bộ đếm HOST.
+- Khi LiveKit báo `IDLE_TIMEOUT`, trừ thời gian chờ để tránh tính dư sau khi mọi người đã rời.
 - `computeEndedAt(reason, createdAt, timeoutSec)` là hàm thuần, test riêng.
 - **Rủi ro:** nếu bản LiveKit ghim không gửi `roomEndReason` hoặc SDK không đọc được (kiểm ở Task 1) → adapter rơi về `event.createdAt`, ghi giới hạn "dư `departureTimeout`".
 - `SERVER_SHUTDOWN` (LiveKit tắt / khởi động lại): room chưa giải tán → `AUTO_EMPTY`, `endedAt = event.createdAt`. LiveKit bị tắt cứng không kịp gửi webhook → tự hồi phục (§9.1) → cũng `AUTO_EMPTY`. Không thêm giá trị enum mới (đổi schema chỉ để phân biệt một trường hợp hiếm). **`AUTO_EMPTY` nghĩa là "hệ thống tự kết thúc" — phòng trống hoặc media server dừng.**
@@ -344,7 +352,7 @@ Dùng chung cho 4 đường: HOST kết thúc, giải tán phòng, `room_finishe
 - `meeting_participants.sessions[]`: `ParticipantSession` **thêm `sid: string` (bắt buộc)** — khoá idempotent (§6.1). Đổi schema → sửa DB_DESIGN C.6.
 - `meetings.peakParticipants`: ghi bằng `$max` mỗi `participant_joined` (câu 8), không chờ meeting kết thúc. `totalParticipants`, `durationSeconds`, `endedAt`, `endedBy`, `endReason` ghi khi kết thúc. `messageCount` giữ 0.
 - `rooms.meetingCount`: `$inc 1` khi tạo meeting.
-- Index `meetings { status: 1, startedAt: 1 }` (ghi chú cũ "job auto-end quét meeting ACTIVE"): **giữ nguyên index** để không đổi schema; sửa ghi chú — hiện không job nào dùng (ADR-022).
+- Giữ index `meetings { status: 1, startedAt: 1 }`. Job xử lý hạn HOST dùng index sparse `{ hostCheckAt: 1 }` (ADR-022).
 
 ### 10.2 Redis
 | Key | Kiểu | TTL | Ghi bởi |
@@ -367,7 +375,7 @@ Gắn vào `app/rooms/[roomId]/page.tsx` (đã 267 dòng → tách component). N
 - `items[0]` ACTIVE → tên buổi học + **Tham gia** (link `/meetings/[id]`). HOST thêm **Kết thúc** (dùng được cho cả meeting bị kẹt).
 - Không có meeting ACTIVE, HOST → ô tên **không bắt buộc** (để trống, có gợi ý) + **Bắt đầu** → thành công thì chuyển thẳng vào trang meeting. `409` → hiện lỗi + tải lại danh sách (thấy meeting đang chạy).
   - Bỏ trống (hoặc chỉ gõ dấu cách) → tên "Buổi học dd/MM HH:mm" tính theo giờ trình duyệt **lúc bấm**, không phải lúc mở trang. `[user chốt 2026-10-07]` — bản đầu điền sẵn giờ lúc mở trang, để trang mở lâu rồi mới bấm thì tên mang giờ cũ.
-- Lịch sử: 20 buổi gần nhất — tên, giờ bắt đầu, thời lượng, số người tối đa / tổng số người, lý do kết thúc (`HOST_ENDED` "Host kết thúc", `AUTO_EMPTY` "Tự kết thúc", `ROOM_DISSOLVED` "Phòng giải tán"). Không phân trang.
+- Lịch sử: 20 buổi gần nhất — tên, giờ bắt đầu, thời lượng, số người tối đa / tổng số người, lý do kết thúc (`HOST_ENDED` "Host kết thúc", `HOST_TIMEOUT` "Host không quay lại kịp", `AUTO_EMPTY` "Tự kết thúc", `ROOM_DISSOLVED` "Phòng giải tán"). Không phân trang.
 
 ### 11.3 Trang meeting
 Hai file (`useTracks` cần `RoomContext` — dòng đầu `useEnsureRoom(options.room)`, gọi ngoài `<LiveKitRoom>` thì ném lỗi):
@@ -461,7 +469,9 @@ Hai trình duyệt cùng máy, hai tài khoản. Hai trình duyệt không dùng
 | 2 | MEMBER bấm Rời | Session có `leftAt`; user bị `SREM` khỏi presence. |
 | 3 | HOST kick MEMBER đang trong call | MEMBER bị ngắt + thông báo; mở lại URL → `403`. |
 | 4 | HOST kết thúc | Cả hai bị ngắt. `HOST_ENDED`, `durationSeconds` / `totalParticipants` đúng, session đóng hết, key presence đã xoá. |
-| 5 | Mọi người rời, chờ 3 phút | `AUTO_EMPTY`, `endedAt` ≈ `leftAt` muộn nhất (kiểm `roomEndReason` thật). |
+| 5 | Mọi người rời, chờ 1 phút trên staging | `AUTO_EMPTY`, `endedAt` ≈ `leftAt` muộn nhất. |
+| 5a | HOST rời khi MEMBER còn trong cuộc gọi | Sau 1 phút và lượt kiểm tra kế tiếp, MEMBER bị ngắt, `HOST_TIMEOUT`. |
+| 5b | HOST kết nối lại sau 45 giây | Sau mốc 1 phút cuộc gọi vẫn tiếp tục. |
 | 6 | Giải tán khi meeting đang chạy | Call kết thúc, `ROOM_DISSOLVED`. |
 | 7 | Dừng backend → mọi người rời → chờ **gấp đôi khoảng gửi lại đo ở Task 1** sau khi room đóng → bật backend → HOST bắt đầu meeting mới | Meeting cũ tự hồi phục thành `AUTO_EMPTY`, meeting mới tạo được. |
 | 8 | `curl POST /webhooks/livekit` không chữ ký | `401`. |
@@ -501,9 +511,9 @@ Dự phòng: `lk room join --identity <userId đã bị kick> <meetingId>` (toke
 | File | Sửa |
 |---|---|
 | `CLAUDE.md` | Dòng 3 bảng "Nguồn sự thật": `docs/adr/*.md` → `docs/decisions.md` (câu 6). |
-| `docs/decisions.md` | Thêm **ADR-022**: tự kết thúc meeting bằng timeout LiveKit + `room_finished` + các đường tự hồi phục §9, `[phát sinh kỹ thuật]`, alternative cron + lock (§7.5) bị loại vì sao. |
-| `docs/architecture/architecture.md` | §6: bỏ dòng ACTING_HOST; "auto khi 0 participant 3 phút" trỏ ADR-022. §5 dòng 98: `participant.left → check rỗng → auto-end` → `room_finished → AUTO_EMPTY`; ghi chú `room.dissolved` hiện gọi thẳng service `[phát sinh kỹ thuật]`. §4: `ports/media-server, adapters/livekit` → `ports/media.port.ts`, `adapters/livekit-media.adapter.ts`. |
-| `docs/PROJECT_CONTEXT.md` | §7.5: auto-end không dùng job (ADR-022); giữ quy tắc lock cho job khác sau này. §15: hai role dùng chung một grant (`MEMBER_GRANT`). |
+| `docs/decisions.md` | ADR-022 mô tả thời hạn phòng trống và HOST rời. |
+| `docs/architecture/architecture.md` | §6: bỏ dòng ACTING_HOST; "tự kết thúc khi phòng trống hoặc HOST vắng quá hạn" trỏ ADR-022. §5 dòng 98: `participant.left → check rỗng → auto-end` → `room_finished → AUTO_EMPTY`; ghi chú `room.dissolved` hiện gọi thẳng service `[phát sinh kỹ thuật]`. §4: `ports/media-server, adapters/livekit` → `ports/media.port.ts`, `adapters/livekit-media.adapter.ts`. |
+| `docs/PROJECT_CONTEXT.md` | §7.5 ghi cách phân phối job chờ HOST giữa các replica (ADR-022). §15 ghi hai role dùng chung một grant (`MEMBER_GRANT`). |
 | `docs/architecture/webrtc.md` | §2: `toLiveKitGrant(role)` → `MEMBER_GRANT`. §3: thêm `participant_connection_aborted`; peak ghi `$max` Mongo; "broadcast realtime" chuyển sang bước gateway. §4: ghi chú dev (`node_ip`, không `network_mode: host` trên Windows). §5: đánh dấu đã làm / chưa làm (audio-only). |
 | `docs/database/DB_DESIGN.md` | Dòng 46 (peak). C.6: `sessions.sid`. Dòng 254 + 506: ghi chú index `{status, startedAt}`. Phần E: bỏ `presence:peak`. |
 | `docs/api/endpoint.md` | Thêm nhóm **Meetings** (5 endpoint). Rooms: bỏ dòng "Chưa làm: kết thúc meeting đang diễn ra"; kick / rời ghi chú đưa ra khỏi call. |

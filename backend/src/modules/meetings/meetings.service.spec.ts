@@ -60,11 +60,13 @@ function build() {
   const meetingModel = {
     create: vi.fn(),
     findOne: q(null),
+    findOneAndUpdate: q(null),
     findById: q(null),
     find: q([]),
     updateOne: q({ modifiedCount: 1 }),
   };
   const participantModel = {
+    findOne: q(null),
     aggregate: q([]),
     find: q([]),
     updateOne: q({ modifiedCount: 1 }),
@@ -91,6 +93,8 @@ function build() {
   };
   // MediaPort giả — không cần LiveKit thật. Mặc định room LiveKit còn tồn tại
   const media = {
+    timeoutSec: 60,
+    getRoomAttendance: vi.fn().mockResolvedValue({ empty: false, hostJoinedAt: null }),
     createRoom: vi.fn().mockResolvedValue(undefined),
     roomExists: vi.fn().mockResolvedValue(true),
     closeRoom: vi.fn().mockResolvedValue(undefined),
@@ -340,6 +344,99 @@ describe('getMyStats', () => {
       $match: { 'meeting.status': MeetingStatus.ENDED },
     });
     expect(stats).toEqual({ meetingCount: 5, totalDurationSeconds: 10800 });
+  });
+});
+
+describe('checkHostTimeouts', () => {
+  const deadline = new Date('2026-10-05T07:16:00Z');
+  const due = fakeMeeting({ hostReturnDeadline: deadline, hostCheckAt: deadline });
+  const ended = { ...due, status: MeetingStatus.ENDED, endReason: EndReason.HOST_TIMEOUT, endedAt: deadline };
+
+  function pending() {
+    const ctx = build();
+    ctx.meetingModel.findOneAndUpdate.mockReturnValueOnce(query(due));
+    ctx.meetingModel.findById.mockReturnValueOnce(query(due)).mockReturnValue(query(ended));
+    return ctx;
+  }
+
+  it('chỉ lấy hạn đã đến, chốt đúng lúc hết hạn và ngắt cả phòng còn người', async () => {
+    const { service, meetingModel, media, realtime, participantModel } = pending();
+    await service.checkHostTimeouts();
+    expect(meetingModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { hostCheckAt: { $lte: expect.any(Date) } },
+      { $set: { hostCheckAt: expect.any(Date) } },
+      expect.objectContaining({ sort: { hostCheckAt: 1 } }),
+    );
+    expect(media.getRoomAttendance).toHaveBeenCalledWith(meetingId, userId);
+    expect(meetingModel.updateOne).toHaveBeenCalledWith(
+      { _id: meetingId, status: MeetingStatus.ACTIVE, hostReturnDeadline: deadline },
+      { $set: { status: MeetingStatus.ENDED, endedAt: deadline, endedBy: null, endReason: EndReason.HOST_TIMEOUT } },
+    );
+    expect(participantModel.updateMany).toHaveBeenCalled();
+    expect(realtime.closeMeetingChannel).toHaveBeenCalledWith(meetingId);
+    expect(media.closeRoom).toHaveBeenCalledWith(meetingId);
+    expect(realtime.publishRoomChanged).toHaveBeenCalledTimes(1);
+    expect(meetingModel.updateOne).toHaveBeenLastCalledWith(
+      { _id: meetingId, status: MeetingStatus.ENDED, hostReturnDeadline: deadline },
+      { $unset: { hostReturnDeadline: 1, hostCheckAt: 1 } },
+    );
+  });
+
+  it('HOST trở lại trước hạn nhưng webhook chậm → huỷ theo dữ liệu LiveKit', async () => {
+    const { service, meetingModel, media } = pending();
+    media.getRoomAttendance.mockResolvedValue({ empty: false, hostJoinedAt: new Date(deadline.getTime() - 1) });
+    await service.checkHostTimeouts();
+    expect(media.closeRoom).not.toHaveBeenCalled();
+    expect(meetingModel.updateOne).toHaveBeenCalledWith(
+      { _id: meetingId, status: MeetingStatus.ACTIVE, hostReturnDeadline: deadline },
+      { $unset: { hostReturnDeadline: 1, hostCheckAt: 1 } },
+    );
+  });
+
+  it('HOST vào lại quá hạn → vẫn kết thúc', async () => {
+    const { service, media } = pending();
+    media.getRoomAttendance.mockResolvedValue({ empty: false, hostJoinedAt: new Date(deadline.getTime() + 1) });
+    await service.checkHostTimeouts();
+    expect(media.closeRoom).toHaveBeenCalledWith(meetingId);
+  });
+
+  it('webhook đã huỷ hạn ngay trước khi ghi → không đóng bảng hay ngắt cuộc gọi', async () => {
+    const { service, meetingModel, media, whiteboard } = pending();
+    meetingModel.updateOne.mockReturnValueOnce(query({ modifiedCount: 0 }));
+    await service.checkHostTimeouts();
+    expect(whiteboard.finalizeBoard).not.toHaveBeenCalled();
+    expect(media.closeRoom).not.toHaveBeenCalled();
+  });
+
+  it('phòng trống → giữ cách tính thời lượng tới lúc người cuối cùng rời', async () => {
+    const { service, meetingModel, media, participantModel } = pending();
+    const leftAt = new Date(deadline.getTime() - 60_000);
+    media.getRoomAttendance.mockResolvedValue({ empty: true, hostJoinedAt: null });
+    participantModel.findOne.mockReturnValue(query({ sessions: [{ leftAt }] }));
+    await service.checkHostTimeouts();
+    expect(meetingModel.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $set: expect.objectContaining({ endReason: EndReason.AUTO_EMPTY, endedAt: leftAt }),
+    });
+  });
+
+  it('không đọc được LiveKit → giữ hạn và không chốt', async () => {
+    const { service, media, meetingModel } = pending();
+    media.getRoomAttendance.mockRejectedValue(new Error('offline'));
+    await service.checkHostTimeouts();
+    expect(meetingModel.updateOne).not.toHaveBeenCalled();
+    expect(media.closeRoom).not.toHaveBeenCalled();
+  });
+
+  it('đóng LiveKit thất bại sau khi ghi ENDED → thử lại, không phát thông báo lần hai', async () => {
+    const { service, meetingModel, media, realtime } = pending();
+    media.closeRoom.mockRejectedValueOnce(new Error('offline'));
+    await service.checkHostTimeouts();
+    expect(meetingModel.updateOne.mock.calls.some(([, op]) => op.$unset)).toBe(false);
+    meetingModel.findOneAndUpdate.mockReturnValueOnce(query(ended));
+    await service.checkHostTimeouts();
+    expect(media.closeRoom).toHaveBeenCalledTimes(2);
+    expect(realtime.publishRoomChanged).toHaveBeenCalledTimes(1);
+    expect(meetingModel.updateOne.mock.calls.some(([, op]) => op.$unset)).toBe(true);
   });
 });
 
@@ -687,6 +784,51 @@ describe('handleMediaEvent', () => {
     await service.handleMediaEvent(joined());
 
     expect(participantModel.updateOne).toHaveBeenCalledTimes(2);
+  });
+
+  const deadline = new Date(leftAt.getTime() + 60_000);
+
+  it('HOST rời khi còn thành viên → hẹn từ thời điểm rời đã lưu, webhook trùng không gia hạn', async () => {
+    const { service, meetingModel, participantModel, media } = build();
+    meetingModel.findById.mockReturnValue(query(fakeMeeting()));
+    participantModel.findOne.mockReturnValue(query({ sessions: [{ sid, joinedAt, leftAt }] }));
+    await service.handleMediaEvent(left());
+    await service.handleMediaEvent(left({ at: new Date(leftAt.getTime() + 5000) }));
+    expect(meetingModel.updateOne).toHaveBeenCalledTimes(2);
+    expect(meetingModel.updateOne).toHaveBeenLastCalledWith(
+      { _id: meetingId, status: MeetingStatus.ACTIVE, hostReturnDeadline: null },
+      { $set: { hostReturnDeadline: deadline, hostCheckAt: deadline } },
+    );
+    expect(media.closeRoom).not.toHaveBeenCalled();
+  });
+
+  it('thành viên rời, HOST đổi tab hoặc chưa kết nối xong → không hẹn', async () => {
+    const { service, meetingModel, participantModel } = build();
+    meetingModel.findById.mockReturnValue(query(fakeMeeting()));
+    await service.handleMediaEvent(left({ userId: new Types.ObjectId().toString() }));
+    expect(participantModel.findOne).not.toHaveBeenCalled();
+    participantModel.exists.mockReturnValueOnce(query({ _id: userId }));
+    await service.handleMediaEvent(left());
+    expect(participantModel.findOne).not.toHaveBeenCalled();
+    await service.handleMediaEvent(left({ sid: 'aborted' }));
+    expect(meetingModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('chỉ HOST thực sự vào lại trước hạn mới huỷ hẹn', async () => {
+    const { service, meetingModel, participantModel } = build();
+    meetingModel.findById.mockReturnValue(query(fakeMeeting({ hostReturnDeadline: deadline })));
+    const at = new Date(deadline.getTime() - 1000);
+    await service.joinMeeting(userId, 'An', meetingId);
+    await service.handleMediaEvent(joined({ at, userId: new Types.ObjectId().toString() }));
+    await service.handleMediaEvent(joined());
+    participantModel.exists.mockReturnValue(query({ _id: userId }));
+    await service.handleMediaEvent(joined({ at: deadline, sid: 'late' }));
+    expect(meetingModel.updateOne.mock.calls.some(([, op]) => op.$unset)).toBe(false);
+    await service.handleMediaEvent(joined({ at, sid: 'new' }));
+    expect(meetingModel.updateOne).toHaveBeenCalledWith(
+      { _id: meetingId, status: MeetingStatus.ACTIVE, hostReturnDeadline: deadline },
+      { $unset: { hostReturnDeadline: 1, hostCheckAt: 1 } },
+    );
   });
 
   it('left: đóng đúng session theo sid; hết session mở → SREM presence', async () => {

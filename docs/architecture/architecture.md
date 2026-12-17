@@ -121,6 +121,6 @@ User
 
 **Lifecycle:**
 - Room: `ACTIVE → DISSOLVED` (chỉ HOST, soft delete)
-- Meeting: `ACTIVE → ENDED` (HOST chủ động, giải tán phòng, hoặc tự kết thúc khi room LiveKit trống 3 phút — ADR-022)
+- Meeting chuyển từ `ACTIVE` sang `ENDED` khi HOST chủ động kết thúc, giải tán phòng, phòng trống quá hạn hoặc HOST rời quá hạn dù còn thành viên. Staging đặt `MEETING_AUTO_END_AFTER_MIN=1` (ADR-022).
 - Một room tối đa 1 meeting ACTIVE (enforce bằng unique partial index)
 - Chỉ HOST được tạo và kết thúc meeting

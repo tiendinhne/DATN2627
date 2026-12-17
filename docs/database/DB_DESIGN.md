@@ -63,7 +63,7 @@ rooms ──1:N──► meetings
 export enum RoomStatus    { ACTIVE = 'ACTIVE', DISSOLVED = 'DISSOLVED' }
 export enum RoomRole      { HOST = 'HOST', MEMBER = 'MEMBER' }   // chỉ 2 role, xem docs/rule/role.md
 export enum MeetingStatus { ACTIVE = 'ACTIVE', ENDED = 'ENDED' }
-export enum EndReason     { HOST_ENDED = 'HOST_ENDED', AUTO_EMPTY = 'AUTO_EMPTY', ROOM_DISSOLVED = 'ROOM_DISSOLVED' }
+export enum EndReason     { HOST_ENDED = 'HOST_ENDED', HOST_TIMEOUT = 'HOST_TIMEOUT', AUTO_EMPTY = 'AUTO_EMPTY', ROOM_DISSOLVED = 'ROOM_DISSOLVED' }
 export enum MessageType   { TEXT = 'TEXT', FILE = 'FILE', SYSTEM = 'SYSTEM' }
 export enum FilePurpose   { CHAT_ATTACHMENT = 'CHAT_ATTACHMENT', AVATAR = 'AVATAR', WHITEBOARD_IMAGE = 'WHITEBOARD_IMAGE' }
 export enum AiRequestKind   { DIAGRAM = 'DIAGRAM', MINDMAP = 'MINDMAP', FLOWCHART = 'FLOWCHART' }   // đề cương §4.2
@@ -237,6 +237,9 @@ export class Meeting {
   @Prop({ type: String, enum: EndReason, default: null })
   endReason: EndReason | null;
 
+  @Prop({ type: Date }) hostReturnDeadline?: Date; // Hạn HOST quay lại
+  @Prop({ type: Date }) hostCheckAt?: Date; // Lần kiểm tra hoặc thử lại kế tiếp
+
   // --- thống kê: peakParticipants cập nhật bằng $max khi có người vào; còn lại ghi khi kết thúc (finalize) ---
   @Prop({ default: 0 })  peakParticipants: number;
   @Prop({ default: 0 })  totalParticipants: number;   // số user DISTINCT từng vào
@@ -247,6 +250,7 @@ export class Meeting {
 
 **Index:**
 - `{ roomId: 1, startedAt: -1 }` ← lịch sử meeting của room
+- `{ hostCheckAt: 1 }` sparse để tìm các meeting đã đến hạn xử lý (ADR-022)
 - **`{ roomId: 1 }` unique + partialFilterExpression `{ status: 'ACTIVE' }`** ← enforce "1 room chỉ 1 meeting ACTIVE" ở tầng DB, không phụ thuộc application logic
 
 ```ts
