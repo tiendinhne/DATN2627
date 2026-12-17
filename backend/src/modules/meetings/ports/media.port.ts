@@ -3,6 +3,9 @@
 export const MEDIA_PORT = Symbol('MEDIA_PORT');
 
 export interface MediaPort {
+  readonly timeoutSec: number;
+  // Kiểm tra lúc hết hạn, kể cả khi webhook vào lại đến chậm.
+  getRoomAttendance(roomName: string, hostId: string): Promise<{ empty: boolean; hostJoinedAt: Date | null }>;
   // emptyTimeout = departureTimeout = MEETING_AUTO_END_AFTER_MIN × 60 (adapter tự đọc env)
   createRoom(roomName: string): Promise<void>;
   // true / false CHỈ khi hỏi được LiveKit. Không hỏi được (timeout, lỗi mạng, 5xx, 401) → NÉM LỖI, không bao giờ trả false

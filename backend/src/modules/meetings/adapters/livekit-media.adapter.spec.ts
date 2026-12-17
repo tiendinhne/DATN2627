@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { computeEndedAt, isNotFound, livekitEnvSchema, toMediaEvent } from './livekit-media.adapter.js';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { ParticipantInfo, ParticipantInfo_State, RoomServiceClient } from 'livekit-server-sdk';
+import { computeEndedAt, isNotFound, LivekitMediaAdapter, livekitEnvSchema, toMediaEvent } from './livekit-media.adapter.js';
 
 // Object tự dựng — test KHÔNG đọc process.env (spec §3.2: npm test chạy được trên máy không có biến LiveKit)
 const validEnv = {
@@ -32,6 +33,38 @@ describe('livekitEnvSchema', () => {
 
   it('TTL 0 giờ → lỗi', () => {
     expect(livekitEnvSchema.safeParse({ ...validEnv, LIVEKIT_TOKEN_TTL_HOURS: '0' }).success).toBe(false);
+  });
+});
+
+describe('getRoomAttendance', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  function adapter() {
+    for (const [key, value] of Object.entries(validEnv)) vi.stubEnv(key, value);
+    return new LivekitMediaAdapter();
+  }
+
+  it('dùng thời gian vào của HOST đã ACTIVE, bỏ qua MEMBER và HOST đang kết nối', async () => {
+    const list = vi.spyOn(RoomServiceClient.prototype, 'listParticipants');
+    const media = adapter();
+    expect(media.timeoutSec).toBe(180);
+    const host = new ParticipantInfo({ identity: 'host', state: ParticipantInfo_State.JOINING, joinedAtMs: 12034n });
+    const member = new ParticipantInfo({ identity: 'member', state: ParticipantInfo_State.ACTIVE, joinedAt: 1n });
+    list.mockResolvedValue([member, host]);
+    expect(await media.getRoomAttendance('room', 'host')).toEqual({ empty: false, hostJoinedAt: null });
+    host.state = ParticipantInfo_State.ACTIVE;
+    expect(await media.getRoomAttendance('room', 'host')).toEqual({ empty: false, hostJoinedAt: new Date(12034) });
+  });
+
+  it('phân biệt phòng không còn tồn tại với lỗi kết nối', async () => {
+    const list = vi.spyOn(RoomServiceClient.prototype, 'listParticipants');
+    const media = adapter();
+    list.mockRejectedValueOnce({ code: 'not_found' }).mockRejectedValueOnce(new Error('timeout'));
+    expect(await media.getRoomAttendance('room', 'host')).toEqual({ empty: true, hostJoinedAt: null });
+    await expect(media.getRoomAttendance('room', 'host')).rejects.toThrow('timeout');
   });
 });
 

@@ -275,7 +275,9 @@ Giải tán phòng: `status = DISSOLVED`, `dissolvedAt = now`. Quyền: HOST.
 
 Mọi endpoint REST cần header `Authorization: Bearer <accessToken>`. `roomId` / `meetingId` sai định dạng → `400`. Không gọi được LiveKit → `502` "Không kết nối được máy chủ media" (không đổi trạng thái gì).
 
-**Meeting response:** `{ id, roomId, title, status, createdBy, startedAt, endedAt, endReason, peakParticipants, totalParticipants, messageCount, durationSeconds }` — `status`: `ACTIVE` | `ENDED`; `endReason`: `HOST_ENDED` | `AUTO_EMPTY` (hệ thống tự kết thúc: phòng trống 3 phút hoặc media server dừng) | `ROOM_DISSOLVED` | `null`.
+**Meeting response** `{ id, roomId, title, status, createdBy, startedAt, endedAt, endReason, peakParticipants, totalParticipants, messageCount, durationSeconds }`. Trường `status` nhận `ACTIVE` hoặc `ENDED`. Trường `endReason` nhận `HOST_ENDED`, `HOST_TIMEOUT` (HOST rời quá hạn khi còn thành viên), `AUTO_EMPTY` (phòng trống hoặc media server dừng), `ROOM_DISSOLVED` hoặc `null`.
+
+Backend dùng `MEETING_AUTO_END_AFTER_MIN` cho cả hạn chờ HOST và phòng trống. Staging đặt 1 phút. Chỉ việc kết nối lại thành công trước hạn mới huỷ đếm ngược. Gọi API lấy token chưa đủ.
 
 ### POST /rooms/:roomId/meetings
 Bắt đầu buổi học. Quyền: HOST.

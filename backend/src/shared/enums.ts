@@ -22,6 +22,7 @@ export enum MeetingStatus {
 export enum EndReason {
   HOST_ENDED = 'HOST_ENDED',
   AUTO_EMPTY = 'AUTO_EMPTY',
+  HOST_TIMEOUT = 'HOST_TIMEOUT',
   ROOM_DISSOLVED = 'ROOM_DISSOLVED',
 }
 

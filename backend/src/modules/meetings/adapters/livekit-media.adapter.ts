@@ -1,5 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { AccessToken, RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk';
+import { AccessToken, ParticipantInfo_State, RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk';
 import { z } from 'zod';
 import type { MediaEvent, MediaPort } from '../ports/media.port.js';
 
@@ -81,7 +81,7 @@ export class LivekitMediaAdapter implements MediaPort {
   private readonly env: z.infer<typeof livekitEnvSchema>;
   private readonly rooms: RoomServiceClient;
   private readonly webhooks: WebhookReceiver;
-  private readonly timeoutSec: number;
+  readonly timeoutSec: number;
 
   constructor() {
     const parsed = livekitEnvSchema.safeParse(process.env);
@@ -107,6 +107,20 @@ export class LivekitMediaAdapter implements MediaPort {
     // Lỗi KHÔNG đổi thành false — ném ra để service trả 502, không chốt nhầm meeting đang chạy (spec §4.2)
     const rooms = await this.rooms.listRooms([roomName]);
     return rooms.length > 0;
+  }
+
+  async getRoomAttendance(roomName: string, hostId: string) {
+    try {
+      const participants = await this.rooms.listParticipants(roomName);
+      const host = participants.find((p) => p.identity === hostId && p.state === ParticipantInfo_State.ACTIVE);
+      return {
+        empty: participants.length === 0,
+        hostJoinedAt: host ? new Date(Number(host.joinedAtMs || host.joinedAt * 1000n)) : null,
+      };
+    } catch (err) {
+      if (!isNotFound(err)) throw err;
+      return { empty: true, hostJoinedAt: null };
+    }
   }
 
   async closeRoom(roomName: string) {
