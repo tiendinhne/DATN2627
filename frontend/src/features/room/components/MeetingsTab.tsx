@@ -18,6 +18,7 @@ interface MeetingsTabProps {
 const END_REASON_LABEL: Record<string, string> = {
   HOST_ENDED: "Host kết thúc",
   AUTO_EMPTY: "Tự kết thúc",
+  HOST_TIMEOUT: "Host không quay lại kịp",
   ROOM_DISSOLVED: "Phòng giải tán",
 };
 

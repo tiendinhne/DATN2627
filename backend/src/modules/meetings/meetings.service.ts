@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { Cron } from '@nestjs/schedule';
 import { Model, Types } from 'mongoose';
 import { Meeting } from './schemas/meeting.schema.js';
 import type { MeetingDocument } from './schemas/meeting.schema.js';
@@ -54,6 +55,7 @@ type MeetingLike = {
   title: string;
   status: MeetingStatus;
   createdBy: unknown;
+  hostReturnDeadline?: Date;
   startedAt?: Date;
   endedAt?: Date | null;
   endReason?: EndReason | null;
@@ -284,7 +286,7 @@ export class MeetingsService {
     if (event.type === 'participant_joined') {
       await this.onParticipantJoined(meeting, event);
     } else {
-      await this.onParticipantLeft(event.roomName, String(meeting.roomId), event);
+      await this.onParticipantLeft(meeting, event);
     }
   }
 
@@ -336,9 +338,90 @@ export class MeetingsService {
     }
   }
 
+  // Mỗi lần chỉ một replica lấy được một hạn. Nếu process dừng hoặc API lỗi,
+  // sau 15 giây replica khác có thể làm tiếp, kể cả khi Mongo đã ghi ENDED.
+  @Cron('*/2 * * * * *', { waitForCompletion: true })
+  async checkHostTimeouts() {
+    for (let i = 0; i < 20; i++) {
+      const now = new Date();
+      const meeting = await this.meetingModel
+        .findOneAndUpdate(
+          { hostCheckAt: { $lte: now } },
+          { $set: { hostCheckAt: new Date(now.getTime() + 15_000) } },
+          { sort: { hostCheckAt: 1 }, timestamps: false },
+        )
+        .lean()
+        .exec();
+      if (!meeting) return;
+      const meetingId = String(meeting._id);
+      try {
+        await this.processHostTimeout(meeting);
+      } catch (err) {
+        this.logger.error(`Sẽ thử lại khi xử lý hạn chờ HOST của meeting ${meetingId}: ${err}`);
+      }
+    }
+  }
+
+  private async processHostTimeout(meeting: MeetingLike) {
+    const meetingId = String(meeting._id);
+    const deadline = meeting.hostReturnDeadline;
+    if (!deadline) return;
+    if (meeting.status === MeetingStatus.ENDED) {
+      // Lần trước có thể đã ghi ENDED nhưng chưa kịp chốt dữ liệu hoặc ngắt cuộc gọi.
+      await this.finishMeeting(meetingId, null, null, deadline);
+      return;
+    }
+
+    const { empty, hostJoinedAt } = await this.media.getRoomAttendance(meetingId, String(meeting.createdBy));
+    if (hostJoinedAt && hostJoinedAt < deadline) {
+      await this.clearHostTimeout(meetingId, deadline);
+      return;
+    }
+    let endedAt = deadline;
+    if (empty) {
+      // Như room_finished, không cộng thời gian phòng trống vào thống kê.
+      const last = await this.participantModel
+        .findOne({ meetingId })
+        .sort({ 'sessions.leftAt': -1 })
+        .select('sessions')
+        .lean()
+        .exec();
+      const latest = Math.max(...(last?.sessions ?? []).map((s) => s.leftAt?.getTime() ?? 0));
+      if (latest > 0 && latest < deadline.getTime()) endedAt = new Date(latest);
+    }
+    await this.endMeeting(meetingId, empty ? EndReason.AUTO_EMPTY : EndReason.HOST_TIMEOUT, endedAt, null, deadline);
+  }
+
+  private async finishMeeting(meetingId: string, notifyRoomId: string | null, endedBy: string | null, deadline?: Date) {
+    try {
+      await this.closeBoard(meetingId);
+      await this.finalize(meetingId);
+      if (notifyRoomId) await this.notifyRoomChanged(notifyRoomId, endedBy);
+    } finally {
+      // Lỗi ghi thống kê không được giữ mọi người trong cuộc gọi đã hết hạn.
+      if (deadline) await this.media.closeRoom(meetingId);
+    }
+    if (deadline) await this.clearHostTimeout(meetingId, deadline, MeetingStatus.ENDED);
+  }
+
+  private async clearHostTimeout(meetingId: string, deadline: Date, status = MeetingStatus.ACTIVE) {
+    await this.meetingModel
+      .updateOne(
+        { _id: meetingId, status, hostReturnDeadline: deadline },
+        { $unset: { hostReturnDeadline: 1, hostCheckAt: 1 } },
+      )
+      .exec();
+  }
+
   // Kết thúc meeting — dùng chung cho HOST kết thúc, giải tán phòng, room_finished, tự hồi phục (spec §7.1).
   // Chạy lại bao nhiêu lần cũng ra cùng kết quả
-  async endMeeting(meetingId: string, reason: EndReason, endedAt: Date, endedBy: string | null = null) {
+  async endMeeting(
+    meetingId: string,
+    reason: EndReason,
+    endedAt: Date,
+    endedBy: string | null = null,
+    expectedDeadline?: Date,
+  ) {
     const meeting = await this.meetingModel.findById(meetingId).lean().exec();
     if (!meeting) return;
 
@@ -349,22 +432,17 @@ export class MeetingsService {
     // Điều kiện status ACTIVE: meeting đã kết thúc thì KHÔNG ghi đè endedAt / endReason
     const ended = await this.meetingModel
       .updateOne(
-        { _id: meetingId, status: MeetingStatus.ACTIVE },
+        { _id: meetingId, status: MeetingStatus.ACTIVE, ...(expectedDeadline && { hostReturnDeadline: expectedDeadline }) },
         { $set: { status: MeetingStatus.ENDED, endedAt: at, endedBy, endReason: reason } },
       )
       .exec();
-
-    // Whiteboard: đuổi socket khỏi kênh (bất đồng bộ — chặn cứng là key wb:closed do finalizeBoard đặt) rồi lưu bản cuối (spec whiteboard §3.3, §5). Không bao giờ ném
-    await this.closeBoard(meetingId);
-
-    // Vẫn chạy kể cả khi update không khớp → sửa được lần finalize trước bị dở
-    await this.finalize(meetingId);
+    // HOST đã quay lại hoặc một luồng khác đã kết thúc trước khi job ghi Mongo.
+    if (expectedDeadline && !ended.modifiedCount) return;
 
     // Báo thành viên phòng SAU finalize (số liệu đã chốt), chỉ lần thật sự ACTIVE → ENDED.
     // Giải tán phòng thì bỏ qua: ngay sau đó RoomsService phát room:access_revoked DISSOLVED
-    if (ended.modifiedCount === 1 && reason !== EndReason.ROOM_DISSOLVED) {
-      await this.notifyRoomChanged(String(meeting.roomId), endedBy);
-    }
+    const notify = ended.modifiedCount === 1 && reason !== EndReason.ROOM_DISSOLVED;
+    await this.finishMeeting(meetingId, notify ? String(meeting.roomId) : null, endedBy, expectedDeadline);
   }
 
   // Chuông thông báo "buổi học bắt đầu" cho mọi thành viên (notify tự bỏ người bắt đầu).
@@ -443,7 +521,7 @@ export class MeetingsService {
     await this.redis.del(`presence:${meetingId}`);
   }
 
-  private async onParticipantJoined(meeting: { _id: unknown; roomId: unknown; status: MeetingStatus }, e: JoinedEvent) {
+  private async onParticipantJoined(meeting: MeetingLike, e: JoinedEvent) {
     const meetingId = String(meeting._id);
 
     // Meeting đã kết thúc nhưng room LiveKit chưa kịp đóng → không cho ở lại
@@ -491,6 +569,15 @@ export class MeetingsService {
       )
       .exec();
 
+    const deadline = meeting.hostReturnDeadline;
+    if (e.userId === String(meeting.createdBy) && deadline && e.at < deadline) {
+      // Webhook gửi lại cho một sid đã đóng không được huỷ hạn.
+      const connected = await this.participantModel
+        .exists({ meetingId, userId: e.userId, sessions: { $elemMatch: { sid: e.sid, leftAt: null } } })
+        .exec();
+      if (connected) await this.clearHostTimeout(meetingId, deadline);
+    }
+
     // Presence ở Redis; đỉnh số người ghi Mongo bằng $max — atomic, event trùng không làm sai (spec §10)
     const key = `presence:${meetingId}`;
     const added = await this.redis.sadd(key, e.userId);
@@ -502,7 +589,8 @@ export class MeetingsService {
   }
 
   // participant_left và participant_connection_aborted xử lý y hệt nhau (spec §6.3)
-  private async onParticipantLeft(meetingId: string, roomId: string, e: LeftEvent) {
+  private async onParticipantLeft(meeting: MeetingLike, e: LeftEvent) {
+    const meetingId = String(meeting._id);
     // Đóng đúng session theo sid. Gửi lại / aborted chưa từng có session → không khớp → không làm gì
     await this.participantModel
       .updateOne(
@@ -517,9 +605,24 @@ export class MeetingsService {
       .exists({ meetingId, userId: e.userId, sessions: { $elemMatch: { leftAt: null } } })
       .exec();
     if (!stillIn) {
+      if (e.userId === String(meeting.createdBy) && meeting.status === MeetingStatus.ACTIVE) {
+        // Đọc lại giờ rời đã lưu để retry không gia hạn và bỏ qua kết nối chưa từng vào.
+        const host = await this.participantModel.findOne({ meetingId, userId: e.userId }).select('sessions').lean().exec();
+        const sessions = host?.sessions ?? [];
+        if (sessions.some((s) => s.sid === e.sid) && sessions.every((s) => s.leftAt)) {
+          const leftAt = Math.max(...sessions.map((s) => s.leftAt!.getTime()));
+          const deadline = new Date(leftAt + this.media.timeoutSec * 1000);
+          await this.meetingModel
+            .updateOne(
+              { _id: meetingId, status: MeetingStatus.ACTIVE, hostReturnDeadline: null },
+              { $set: { hostReturnDeadline: deadline, hostCheckAt: deadline } },
+            )
+            .exec();
+        }
+      }
       const removed = await this.redis.srem(`presence:${meetingId}`, e.userId);
       // SREM trả 1 = người này vừa ra khỏi buổi học → trang phòng cập nhật số người
-      if (removed) await this.notifyRoomChanged(roomId, null);
+      if (removed) await this.notifyRoomChanged(String(meeting.roomId), null);
     }
   }
 

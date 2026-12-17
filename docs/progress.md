@@ -1,5 +1,13 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-18 — Kết thúc buổi học khi HOST vắng quá hạn
+
+- Nhánh `fix/meeting-host-timeout` dùng `MEETING_AUTO_END_AFTER_MIN=1` cho cả thời gian chờ HOST quay lại và thời gian phòng trống. Quy tắc mới áp dụng từ webhook ghi nhận HOST rời kết nối cuối. Khi còn thành viên, lịch sử hiển thị lý do `HOST_TIMEOUT`.
+- Hạn và lịch thử lại lưu trên MongoDB. Job kiểm tra mỗi 2 giây, đối chiếu LiveKit và so khớp hạn khi chốt. HOST kết nối lại trước hạn sẽ huỷ hẹn. Cập nhật ADR-022, đặc tả, tài liệu API và schema.
+- Đã thử bằng hai ngữ cảnh Nest trong cùng tiến trình với MongoDB tạm và LiveKit giả lập. Phòng còn thành viên nhận đúng một lệnh đóng sau 61,4 giây. Phòng có HOST quay lại vẫn mở. Cần xác nhận trên Render và EC2 sau khi triển khai bản sửa.
+
+- Kiểm tra local đạt 512/512 test backend, build và lint backend, TypeScript frontend.
+
 ## 2026-12-16 — Chuyển email reset password sang Brevo API HTTPS
 - **Đã làm:** thay adapter Nodemailer/SMTP bằng lời gọi Brevo transactional email API qua HTTPS; giữ nguyên port, nội dung liên kết reset và thời hạn token. Gỡ `nodemailer` và `@types/nodemailer` vì không còn sử dụng.
 - **Nguồn gốc:** `[phát sinh kỹ thuật]` — người dùng chọn Brevo để chạy trên Render Free; Render Free chặn SMTP outbound, nên adapter dùng API HTTPS. Không đổi endpoint, schema hoặc luồng token.

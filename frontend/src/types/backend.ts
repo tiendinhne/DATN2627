@@ -68,7 +68,7 @@ export interface RoomUserSearchResult {
 }
 
 export type MeetingStatus = 'ACTIVE' | 'ENDED';
-export type EndReason = 'HOST_ENDED' | 'AUTO_EMPTY' | 'ROOM_DISSOLVED';
+export type EndReason = 'HOST_ENDED' | 'HOST_TIMEOUT' | 'AUTO_EMPTY' | 'ROOM_DISSOLVED';
 
 export interface Meeting {
   id: string;

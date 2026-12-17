@@ -31,6 +31,13 @@ export class Meeting {
   @Prop({ type: String, enum: EndReason, required: false, default: null })
   endReason?: EndReason | null;
 
+  @Prop({ type: Date })
+  hostReturnDeadline?: Date;
+
+  // Lần xử lý tiếp theo, bao gồm thử lại nếu chưa đóng được phòng LiveKit.
+  @Prop({ type: Date })
+  hostCheckAt?: Date;
+
   @Prop({ default: 0 })
   peakParticipants?: number;
 
@@ -52,3 +59,4 @@ MeetingSchema.index(
   { unique: true, partialFilterExpression: { status: MeetingStatus.ACTIVE } },
 );
 MeetingSchema.index({ status: 1, startedAt: 1 });
+MeetingSchema.index({ hostCheckAt: 1 }, { sparse: true });
