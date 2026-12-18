@@ -1,0 +1,36 @@
+name: datn-livekit-staging
+services:
+  livekit:
+    image: livekit/livekit-server:v1.13.7
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          use_external_ip: true
+          tcp_port: 7881
+          udp_port: 7882
+        room:
+          auto_create: false
+        keys:
+          "${LIVEKIT_API_KEY:?missing LIVEKIT_API_KEY}": "${LIVEKIT_API_SECRET:?missing LIVEKIT_API_SECRET}"
+        webhook:
+          api_key: "${LIVEKIT_API_KEY:?missing LIVEKIT_API_KEY}"
+          urls:
+            - "${BACKEND_ORIGIN:?missing BACKEND_ORIGIN}/webhooks/livekit"
+        turn:
+          enabled: true
+          domain: "${TURN_HOST:?missing TURN_HOST}"
+          udp_port: 3478
+          tls_port: 5349
+          cert_file: /etc/letsencrypt/live/datn-media/fullchain.pem
+          key_file: /etc/letsencrypt/live/datn-media/privkey.pem
+    volumes:
+      # Các symlink trong live/ trỏ sang archive/ sau mỗi lần gia hạn.
+      - /etc/letsencrypt/live/datn-media:/etc/letsencrypt/live/datn-media:ro
+      - /etc/letsencrypt/archive/datn-media:/etc/letsencrypt/archive/datn-media:ro
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"

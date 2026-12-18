@@ -8,6 +8,13 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 
 - Kiểm tra local đạt 512/512 test backend, build và lint backend, TypeScript frontend.
 
+## 2026-12-18 — LiveKit staging trên EC2
+
+- Nhánh `staging-ec2` có cấu hình cho một node EC2, Nginx, TURN tích hợp và webhook của backend Render tại `infrastructure/livekit/staging-ec2/`. LiveKit v1.13.7 quảng bá TURN/TLS trên 443. Staging dùng Nginx stream định tuyến theo SNI đến 5349 nội bộ cho TURN và 8443 cho HTTPS/WSS.
+- Đã chạy LiveKit v1.13.7 trên EC2 `t3.micro` ở Sydney (`ap-southeast-2`). Certbot cấp chứng chỉ cho `datn2627-rtc.duckdns.org` và `datn2627-turn.duckdns.org`. Nginx trả HTTP 200 qua HTTPS. Đã bật timer gia hạn và hook nạp lại chứng chỉ.
+- Chrome trên máy phát triển đã kết nối hai client qua WSS, phát video canvas và giải mã thành công ở bên nhận qua cả TURN/UDP và TURN/TLS. Đã đóng các phòng thử. Certbot đã chạy thử gia hạn thành công.
+- Sau khi deploy lại backend Render trên `test/deploy_free_all`, cả `/ready` và HTTPS LiveKit trả 200. Đã thử lại với hai client Chrome qua TURN/TLS. Render trả 200 cho cả 8 webhook của phòng thử, gồm mở/đóng phòng, hai lượt vào/rời và phát/dừng video. Phòng này được tạo trực tiếp trên LiveKit. Còn cần thử tạo và tham gia buổi học từ giao diện Vercel để xác nhận luồng cấp token và cập nhật dữ liệu meeting.
+
 ## 2026-12-16 — Chuyển email reset password sang Brevo API HTTPS
 - **Đã làm:** thay adapter Nodemailer/SMTP bằng lời gọi Brevo transactional email API qua HTTPS; giữ nguyên port, nội dung liên kết reset và thời hạn token. Gỡ `nodemailer` và `@types/nodemailer` vì không còn sử dụng.
 - **Nguồn gốc:** `[phát sinh kỹ thuật]` — người dùng chọn Brevo để chạy trên Render Free; Render Free chặn SMTP outbound, nên adapter dùng API HTTPS. Không đổi endpoint, schema hoặc luồng token.
