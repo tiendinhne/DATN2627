@@ -1,6 +1,6 @@
 # LiveKit staging trên EC2
 
-AWS đã cấp region Asia Pacific (Sydney), `ap-southeast-2`, cho project staging. Một EC2 Ubuntu 24.04 chạy LiveKit và TURN tích hợp. NestJS trên Render tạo phòng, cấp token và nhận webhook tại `https://datn2627.onrender.com/webhooks/livekit`. Trình duyệt nhận URL media từ NestJS. Cấu hình này dùng một node và không cần Redis của ứng dụng.
+AWS đã cấp region Asia Pacific (Sydney), `ap-southeast-2`, cho project staging. Một EC2 Ubuntu 24.04 chạy LiveKit và TURN tích hợp. NestJS trên [EC2 ứng dụng](../../app/staging-ec2/README.md) tạo phòng, cấp token và nhận webhook tại `https://russra.duckdns.org/api/webhooks/livekit`. Trình duyệt nhận URL media từ NestJS. LiveKit dùng một node và không cần Redis của ứng dụng.
 
 ## EC2 và DNS
 
@@ -48,7 +48,7 @@ if [ ! -e .env ]; then
   key=$(openssl rand -hex 12)
   secret=$(openssl rand -hex 32)
   printf '%s\n' "LIVEKIT_API_KEY=$key" "LIVEKIT_API_SECRET=$secret" \
-    "TURN_HOST=$TURN_HOST" 'BACKEND_ORIGIN=https://datn2627.onrender.com' > .env
+    "TURN_HOST=$TURN_HOST" 'BACKEND_ORIGIN=https://russra.duckdns.org/api' > .env
 fi
 SETUP
 cd /opt/datn-livekit
@@ -74,9 +74,7 @@ sudo certbot renew --dry-run
 
 ## Kết nối backend và kiểm tra
 
-Service Render `datn2627` dùng nhánh `test/deploy_free_all`. Nhánh `staging-ec2` lưu cấu hình máy media. Vercel tiếp tục dùng URL API Render.
-
-Kết thúc các buổi học đang diễn ra trước khi chuyển vì backend kiểm tra phòng trên máy chủ LiveKit đang được cấu hình. Trong Render → datn2627 → Environment, sao lưu bốn giá trị hiện tại vào trình quản lý mật khẩu, rồi cập nhật cùng một lần.
+Nhánh `staging-ec2` lưu cấu hình hai máy. Render và Vercel là phương án dự phòng. Khi chuyển giữa các môi trường, đợi phòng trống và cập nhật `BACKEND_ORIGIN` trên máy media. Giữ các biến sau đồng nhất cho mọi replica trong `/opt/datn-app/.env.backend` trên máy ứng dụng.
 
 | Biến | Giá trị mới |
 |---|---|
@@ -85,11 +83,11 @@ Kết thúc các buổi học đang diễn ra trước khi chuyển vì backend 
 | `LIVEKIT_API_KEY` | Giá trị cùng tên trong `/opt/datn-livekit/.env` trên EC2 |
 | `LIVEKIT_API_SECRET` | Giá trị cùng tên trong `/opt/datn-livekit/.env` trên EC2 |
 
-Chọn **Save and deploy** để dùng bản build hiện tại. Khi Render báo **Live**, kiểm tra webhook có chữ ký rồi thử tạo buổi học mới.
+Sau khi thay đổi biến môi trường, tạo lại các container tương ứng và kiểm tra webhook có chữ ký.
 
 1. Từ ngoài EC2, chạy `curl -fsS https://<RTC_HOST>/` và kiểm tra chứng chỉ TURN với `openssl s_client -connect <TURN_HOST>:443 -servername <TURN_HOST> -verify_hostname <TURN_HOST> -verify_return_error`.
-2. Đăng nhập hai tài khoản qua Wi-Fi và 4G. Tạo một meeting qua ứng dụng, tham gia bằng cả hai máy, kiểm tra mic, camera và chia sẻ màn hình. Kiểm tra Render nhận POST có chữ ký tại `/webhooks/livekit` với HTTP 200 khi người dùng vào và rời.
+2. Đăng nhập hai tài khoản qua Wi-Fi và 4G. Tạo một meeting qua ứng dụng, tham gia bằng cả hai máy, kiểm tra mic, camera và chia sẻ màn hình. Kiểm tra log Nginx trên EC2 ứng dụng có POST tại `/api/webhooks/livekit` với HTTP 200 khi người dùng vào và rời.
 3. Thử trên Wi-Fi trường. Để kiểm tra TURN riêng, dùng client thử nghiệm có ICE transport policy `relay` với token cho phòng do backend tạo. Trong `chrome://webrtc-internals`, xem candidate pair đang truyền dữ liệu và xác nhận local candidate có type `relay`. Để kiểm tra riêng TURN/TLS, xác nhận URL của candidate dùng `turns:` qua TCP 443.
-4. Khi dừng thử nghiệm, kiểm tra chi phí và các volume/IP còn cấp phát trong AWS. Nếu cần quay về media provider cũ, khôi phục bộ bốn biến LiveKit cũ trên Render rồi redeploy sau khi kết thúc các cuộc gọi thử.
+4. Khi dừng thử nghiệm, kiểm tra chi phí và các volume/IP còn cấp phát trong AWS. Nếu cần quay về Render, xem hướng dẫn khôi phục trên trang triển khai máy ứng dụng.
 
 [LiveKit deployment](https://docs.livekit.io/transport/self-hosting/deployment/) · [LiveKit ports](https://docs.livekit.io/transport/self-hosting/ports-firewall/) · [EC2 Free Tier](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html)

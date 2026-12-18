@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { completeAvatarUpload, createAvatarUpload } from '@/services/user.service';
+import { API_BASE_URL as API_URL } from '@/services/api';
 
 export interface User {
   id: string;
@@ -26,8 +27,6 @@ export interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 // Làm mới access token trước khi hết hạn 60 giây
 const REFRESH_BEFORE_MS = 60_000;

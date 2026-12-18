@@ -5,7 +5,7 @@ import { io, type Socket } from "socket.io-client";
 import type { Collaborator, ExcalidrawImperativeAPI, SocketId } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconcile";
-import { API_BASE_URL } from "@/services/api";
+import { MEETING_SOCKET_URL } from "@/services/api";
 import { WB_ELEMENT_TYPES, WB_MAX_BATCH_BYTES, WB_MAX_BATCH_ELEMENTS } from "@shared/whiteboard";
 import type { AiDiagram } from "@shared/ai";
 import type { AiRequestKind } from "@shared/enums";
@@ -161,7 +161,7 @@ export function useWhiteboardSync({
 
     // Kết nối sau khi tải xong thư viện → snapshot không bao giờ tới trước reconcileElements
     // auth dạng hàm: socket.io-client gọi lại mỗi lần (re)connect → luôn gửi token mới nhất
-    const socket = io(`${API_BASE_URL}/meeting`, {
+    const socket = io(MEETING_SOCKET_URL, {
       auth: (cb) => cb({ token: tokenRef.current }),
       transports: ["websocket"],
       autoConnect: false,

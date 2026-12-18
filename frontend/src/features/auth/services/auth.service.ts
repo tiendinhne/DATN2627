@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+import { API_BASE_URL as API_URL } from '@/services/api';
 
 export async function register(data: { email: string; username: string; password: string }) {
   const res = await fetch(`${API_URL}/auth/register`, {

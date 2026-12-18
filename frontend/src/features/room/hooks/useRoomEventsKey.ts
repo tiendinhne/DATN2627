@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
-import { API_BASE_URL } from "@/services/api";
+import { MEETING_SOCKET_URL } from "@/services/api";
 
 // Nghe thay đổi của mọi phòng user đang tham gia (spec room_events §4).
 // Server phát room:changed / room:access_revoked vào kênh user:{id} — socket tự ở kênh này khi kết nối,
@@ -13,7 +13,7 @@ export function useRoomEventsKey(token: string | null) {
 
   useEffect(() => {
     if (!token) return;
-    const socket = io(`${API_BASE_URL}/meeting`, {
+    const socket = io(MEETING_SOCKET_URL, {
       auth: { token },
       transports: ["websocket"],
     });

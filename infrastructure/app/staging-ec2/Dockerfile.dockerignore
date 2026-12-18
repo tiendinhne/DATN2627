@@ -1,0 +1,15 @@
+**
+!backend/package.json
+!backend/package-lock.json
+!backend/nest-cli.json
+!backend/tsconfig*.json
+!backend/src/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/next.config.ts
+!frontend/tsconfig.json
+!frontend/postcss.config.mjs
+!frontend/.eslintrc.json
+!frontend/src/**
+**/.env*
+**/*.pem

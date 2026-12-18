@@ -1,0 +1,77 @@
+name: datn-app
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  # URL nội bộ Render không truy cập được từ EC2. Mọi replica dùng chung một Redis.
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "192mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  backend:
+    <<: *service
+    image: datn-app-backend:${APP_TAG:-staging}
+    env_file:
+      - path: ${BACKEND_ENV:-./.env.backend}
+        format: raw
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${APP_HOST:?missing APP_HOST}
+      GOOGLE_CALLBACK_URL: https://${APP_HOST}/api/auth/google/callback
+    depends_on:
+      redis:
+        condition: service_healthy
+    stop_grace_period: 25s
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+      start_period: 30s
+
+  frontend:
+    <<: *service
+    image: datn-app-frontend:${APP_TAG:-staging}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  nginx:
+    <<: *service
+    image: nginx:1.28.0-alpine
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    environment:
+      APP_HOST: ${APP_HOST}
+      NGINX_ENVSUBST_FILTER: ^APP_HOST$
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443}:443"
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${CERT_ROOT:-/etc/letsencrypt}/live/datn-app:/etc/letsencrypt/live/datn-app:ro
+      - ${CERT_ROOT:-/etc/letsencrypt}/archive/datn-app:/etc/letsencrypt/archive/datn-app:ro
+      - ${ACME_ROOT:-/var/www/html}:/var/www/html:ro
+
+volumes:
+  redis-data:
