@@ -1782,3 +1782,9 @@ Cập nhật lại các role * đọc file rule/role.md
 - Sau khi cập nhật Google OAuth, kiểm tra từ /api/auth/google thấy Google chấp nhận https://russra.duckdns.org/api/auth/google/callback và chuyển đến /v3/signin/identifier. Đã hết lỗi redirect_uri_mismatch ở bước này. Chưa đăng nhập bằng tài khoản thật.
 - Sau khi cập nhật CORS S3, gửi OPTIONS đến URL ký sẵn từ EC2 app với Origin https://russra.duckdns.org và https://datn2627.vercel.app. Cả hai trả 200, phản hồi đúng từng origin và cho phép PUT với Content-Type. Trước đó domain DuckDNS trả 403. Chưa tải file thật trong lần kiểm tra này.
 - Workflow GitHub Actions chưa chạy, cần cấu hình runner tin cậy nếu bật deploy.
+
+## 2026-12-19 — Đưa 3 sửa lỗi từ nhánh deploy về dev
+- **`backend/src/main.ts`:** `app.listen(3001)` → `app.listen(port)` — biến `port` đọc `PORT` nhưng trước đây không dùng (lấy từ `test/deploy_free_all`, Render đặt `PORT`). Dev `.env` = 3001 nên không đổi hành vi local.
+- **`@nestjs/config` chuyển từ `devDependencies` sang `dependencies`:** code chạy thật dùng `ConfigService`, cài production bỏ dev-deps sẽ lỗi khi khởi động (lấy từ `staging-ec2`). `pnpm-lock.yaml` lấy theo staging (chỉ đổi đúng mục này); `package-lock.json` cập nhật bằng `npm install --package-lock-only` (chỉ bỏ cờ `dev` của `@nestjs/config` + 3 gói con) — **không** lấy lockfile staging vì nó còn nâng mongoose/mongodb.
+- **`tests/load/wb-latency.mjs`:** từ khi vào phòng phải chờ HOST duyệt, script chỉ gọi `/rooms/join` nên user bench không vào được phòng → thêm bước HOST duyệt; mật khẩu bench ngẫu nhiên (`randomUUID`); URL socket tính bằng `new URL('/meeting', API)` (lấy từ `staging-ec2`).
+- **Kiểm:** backend `npm run build` exit 0; `npm ls @nestjs/config --omit=dev` có gói; `WB_SIZES=2 node tests/load/wb-latency.mjs` vào backend Docker local → exit 0, 2 kịch bản đủ 161 mẫu, p95 11 / 17 ms.
