@@ -23,6 +23,10 @@ export function ChatFileAttachment({
   galleryImages: ChatFileMetadata[];
 }) {
   const isImage = file.mimeType.startsWith("image/");
+  const displayName =
+    file.originalName.length > 32
+      ? `${file.originalName.slice(0, 17)}…${file.originalName.slice(-12)}`
+      : file.originalName;
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [previewFile, setPreviewFile] = useState<ChatFileMetadata | null>(null);
@@ -170,7 +174,7 @@ export function ChatFileAttachment({
           </button>
           <div className="chat-image-file-info">
             <div>
-              <strong title={file.originalName}>{file.originalName}</strong>
+              <strong title={file.originalName}>{displayName}</strong>
               <span>{(file.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
             </div>
             <button
@@ -201,7 +205,7 @@ export function ChatFileAttachment({
             <FileText size={22} />
           </div>
           <div className="chat-file-card-info">
-            <strong title={file.originalName}>{file.originalName}</strong>
+            <strong title={file.originalName}>{displayName}</strong>
             <span>
               {(file.sizeBytes / 1024 / 1024).toFixed(2)} MB
             </span>

@@ -4954,10 +4954,24 @@ button.brand {
   color: #aeb8ca;
 }
 
+.meeting-workspace.dark .chat-file-attachment {
+  color: #cdd3de;
+}
+
 .dark-app .room-message-bubble,
 .dark-app .meeting-table-head,
 .dark-app .room-chat-input input {
   background: #292f39;
+  color: #cdd3de
+}
+
+.dark-app .room-chat-compose {
+  border-color: #3a414d;
+  background: #292f39
+}
+
+.dark-app .room-chat-compose input {
+  background: transparent;
   color: #cdd3de
 }
 
@@ -5242,7 +5256,8 @@ button.brand {
     grid-column: 1 / -1;
     margin-left: 0;
     width: 100%;
-    flex-wrap: wrap
+    flex-wrap: wrap;
+    justify-content: flex-end
   }
 
   .room-owner-actions > .button.secondary {
@@ -5294,7 +5309,7 @@ button.brand {
   }
 
   .room-message-bubble {
-    max-width: 65vw
+    max-width: 560px;
   }
 
   .member-row {
@@ -5318,6 +5333,15 @@ button.brand {
 @media (max-width: 480px) {
   .sidebar:not(.mobile-open) {
     display: none;
+  }
+
+  .room-message.own .room-message-bubble.file-only {
+    margin-left: auto;
+    margin-right: 0
+  }
+
+  .room-message.own .chat-file-attachment {
+    align-items: flex-end
   }
 
   .feature-grid {
@@ -5669,6 +5693,7 @@ button.brand {
 
 .chat-image-file {
   width: min(320px, 100%);
+  max-width: 100%;
   overflow: hidden;
   border: 1px solid #d5e5fb;
   border-radius: 10px;
@@ -5703,6 +5728,9 @@ button.brand {
 }
 
 .chat-image-file-info {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5714,12 +5742,16 @@ button.brand {
 
 .chat-image-file-info > div {
   min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 3px
 }
 
 .chat-image-file-info strong {
+  width: 100%;
+  max-width: 100%;
+  display: block;
   overflow: hidden;
   font-size: 10px;
   text-overflow: ellipsis;
