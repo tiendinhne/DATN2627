@@ -1761,3 +1761,9 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Xác nhận đăng xuất:** nút "Đăng xuất" ở sidebar mở `ConfirmDialog` (dùng lại component có sẵn của room) → bấm "Đăng xuất" mới gọi `handleLogout`. Kiểm: `tsc` exit 0, lint `AppShell` chỉ còn cảnh báo `<img>` có sẵn.
 - **Lệch:** redirect cũ dùng `?redirect=dashboard|rooms` (LoginForm không đọc tham số này) → nay dùng `returnUrl` mà LoginForm đã hỗ trợ.
 - **Commit:** chưa (user tự commit).
+
+## 2026-12-19 — Đưa 3 sửa lỗi từ nhánh deploy về dev
+- **`backend/src/main.ts`:** `app.listen(3001)` → `app.listen(port)` — biến `port` đọc `PORT` nhưng trước đây không dùng (lấy từ `test/deploy_free_all`, Render đặt `PORT`). Dev `.env` = 3001 nên không đổi hành vi local.
+- **`@nestjs/config` chuyển từ `devDependencies` sang `dependencies`:** code chạy thật dùng `ConfigService`, cài production bỏ dev-deps sẽ lỗi khi khởi động (lấy từ `staging-ec2`). `pnpm-lock.yaml` lấy theo staging (chỉ đổi đúng mục này); `package-lock.json` cập nhật bằng `npm install --package-lock-only` (chỉ bỏ cờ `dev` của `@nestjs/config` + 3 gói con) — **không** lấy lockfile staging vì nó còn nâng mongoose/mongodb.
+- **`tests/load/wb-latency.mjs`:** từ khi vào phòng phải chờ HOST duyệt, script chỉ gọi `/rooms/join` nên user bench không vào được phòng → thêm bước HOST duyệt; mật khẩu bench ngẫu nhiên (`randomUUID`); URL socket tính bằng `new URL('/meeting', API)` (lấy từ `staging-ec2`).
+- **Kiểm:** backend `npm run build` exit 0; `npm ls @nestjs/config --omit=dev` có gói; `WB_SIZES=2 node tests/load/wb-latency.mjs` vào backend Docker local → exit 0, 2 kịch bản đủ 161 mẫu, p95 11 / 17 ms.
