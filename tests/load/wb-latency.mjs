@@ -3,12 +3,14 @@
 // Mỗi N: tạo N tài khoản bench_*, 1 phòng, 1 meeting; đo 2 kịch bản; kết thúc meeting.
 // Phải xong trước MEETING_AUTO_END_AFTER_MIN (ADR-022) — không ai vào LiveKit nên room tự đóng sau vài phút
 import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
 
 // Lấy socket.io-client từ frontend/node_modules — không thêm dependency (gốc repo không có dependencies)
 const require = createRequire(new URL('../../frontend/package.json', import.meta.url));
 const { io } = require('socket.io-client');
 
 const API = process.env.API_URL || 'http://localhost:3001';
+const SOCKET_URL = new URL('/meeting', API).href;
 const SIZES = (process.env.WB_SIZES || '2,10,20').split(',').map(Number);
 const DURATION_MS = 10_000; // mỗi kịch bản 10 s
 const TICK_MS = 50; // đúng chu kỳ throttle của client (spec §9)
@@ -29,16 +31,20 @@ async function api(path, { token, body } = {}) {
 // N tài khoản mới cùng 1 phòng; người đầu là HOST, bắt đầu meeting
 async function setup(n) {
   const run = Date.now().toString(36);
-  const tokens = [];
+  const users = [];
   for (let i = 0; i < n; i++) {
     const username = `bench_${run}_${i}`;
-    const { accessToken } = await api('/auth/register', {
-      body: { email: `${username}@example.com`, username, displayName: `Bench ${i}`, password: 'bench123' },
+    const { accessToken, user } = await api('/auth/register', {
+      body: { email: `${username}@example.com`, username, displayName: `Bench ${i}`, password: randomUUID() },
     });
-    tokens.push(accessToken);
+    users.push({ token: accessToken, id: user.id });
   }
+  const tokens = users.map(user => user.token);
   const room = await api('/rooms', { token: tokens[0], body: { name: `Bench ${run} N=${n}` } });
-  for (const token of tokens.slice(1)) await api('/rooms/join', { token, body: { code: room.joinCode } });
+  for (const { token, id } of users.slice(1)) {
+    await api('/rooms/join', { token, body: { code: room.joinCode } });
+    await api(`/rooms/${room.id}/requests/${id}/approve`, { token: tokens[0] });
+  }
   const meeting = await api(`/rooms/${room.id}/meetings`, { token: tokens[0], body: { title: `Bench N=${n}` } });
   return { tokens, meetingId: meeting.id };
 }
@@ -46,7 +52,7 @@ async function setup(n) {
 // Kết nối + meeting:join, xong khi nhận snapshot
 function connect(token, meetingId) {
   return new Promise((resolve, reject) => {
-    const socket = io(`${API}/meeting`, { auth: { token }, transports: ['websocket'] });
+    const socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket'] });
     socket.on('connect_error', reject);
     socket.on('error', (error) => console.error('socket error', error));
     socket.on('connect', () => socket.emit('meeting:join', { meetingId }));
