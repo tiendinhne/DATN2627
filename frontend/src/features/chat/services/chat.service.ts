@@ -1,5 +1,5 @@
 import { io, type Socket } from "socket.io-client";
-import { API_BASE_URL, request } from "@/services/api";
+import { MEETING_SOCKET_URL, request } from "@/services/api";
 import type {
   BackendChatMessage,
   ChatFileMetadata,
@@ -84,7 +84,7 @@ export const chatService = {
 
   // auth dạng hàm: socket.io-client gọi lại mỗi lần (re)connect → luôn gửi token mới nhất sau khi refresh
   connect(getToken: () => string | null): Socket {
-    return io(`${API_BASE_URL}/meeting`, {
+    return io(MEETING_SOCKET_URL, {
       auth: (cb) => cb({ token: getToken() }),
       transports: ["websocket"],
     });
