@@ -1,5 +1,121 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-21 — T15 deploy thật qua GitHub Actions [phát sinh kỹ thuật]
+
+- [Run #50730716001](https://github.com/tiendinhne/DATN2627/actions/runs/50730716001) thành công trên `staging-ec2` tại commit `bf79bb7`. Sau CI và phê duyệt, runner build, thử rồi chuyển cùng hai image qua SSM. Lúc 05:00:26 UTC, EC2 báo `Healthy release ci-bf79bb770976-50730716001-1`, hai backend. HTTPS công khai `/api/ready` và `/login` trả 200 cả trước và sau khi phát hành. Chưa kết luận về gián đoạn trong lúc thay container.
+- T13 chưa đưa lên nhánh. Các dòng `Healthy release old/new` đầu log thuộc kiểm thử mô phỏng. Chưa rollback thật trong lượt deploy này.
+
+## 2026-12-21 — T15 runner GitHub và AWS SSM [phát sinh kỹ thuật]
+
+- Commit `bf79bb7` trên `staging-ec2` dùng GitHub-hosted runner, OIDC, SSH qua SSM và khóa tạm EC2 Instance Connect. Không cần đăng ký runner riêng hoặc lưu private key trên GitHub. T13 giữ riêng.
+- [CI của bf79bb7](https://github.com/tiendinhne/DATN2627/actions/runs/50728745875) đạt. Sau khi chủ dự án duyệt, [preflight](https://github.com/tiendinhne/DATN2627/actions/runs/50728776238) đạt và log có `T15_PREFLIGHT_OK`. OIDC, SSM, SSH tạm, Compose và hai endpoint HTTPS trên máy app đều qua kiểm tra. Chưa chạy deploy hay rollback thật.
+
+## 2026-12-21 — T15 CI/CD staging EC2 [phát sinh kỹ thuật]
+
+- [Quy trình T15](testing/T15-cicd.md) chạy CI cho PR và kiểm tra Docker trên push staging. Phát hành và rollback bằng thao tác thủ công có giới hạn nhánh, environment và runner. Dùng EC2 app cố định, hai backend, Next.js, Nginx và dịch vụ dữ liệu hiện có. Không tạo lại tài nguyên T14.
+- [Script khôi phục](../infrastructure/app/staging-ec2/release.sh) lưu phiên bản trước, kiểm tra trạng thái backend và HTTPS. Nếu kích hoạt lỗi, thử phục hồi và vẫn trả lỗi cho pipeline. Đã mô phỏng thành công các nhánh lỗi và rollback thủ công. Không thay đổi Render, Vercel, LiveKit hay DB đang chạy.
+- Hai workflow qua actionlint 1.7.12. Backend lint và 121/121 test auth, realtime, health đạt. TypeScript hai phía và smoke test Docker với hai backend đạt. Đã dọn stack tạm.
+- Đã push riêng T15 ở commit `c0cf03b` trên `staging-ec2`. [GitHub Actions #50724924397](https://github.com/tiendinhne/DATN2627/actions/runs/50724924397) thành công lúc 04:05:45 UTC ngày 21/12. Backend, frontend và verify đều đạt. Release bị bỏ qua đúng thiết kế. T13 vẫn ở local, không nằm trong lượt CI này. Nhánh mặc định thực tế là `dev`, chưa đưa workflow thủ công lên đó và chưa deploy EC2.
+- Chủ dự án đã merge [PR #25](https://github.com/tiendinhne/DATN2627/pull/25) vào `dev` tại `ec9d5fd`. Đã bật workflow thủ công, tạo GitHub Environment `staging-ec2` và xác minh giới hạn nhánh cùng tên, reviewer `tiendinhne` và ba biến công khai. Chưa thêm khóa riêng, chưa đăng ký runner và chưa phát hành lên EC2.
+- T13 còn bốn trường hợp khi review cục bộ gồm phản hồi refresh đến sau logout, hai lần 503 lúc tải trang, bỏ lỡ cập nhật khi socket kết nối lần đầu thất bại và hiển thị dữ liệu cũ khi quyền thành viên bị thu hồi lúc offline. Giữ riêng để xử lý sau, không đổi ứng dụng trong T15.
+
+## 2026-12-20 — T14.11 đã dọn tài nguyên thử [phát sinh kỹ thuật]
+
+- Sau khi đặt nhóm về 0, [CloudShell](../infrastructure/app/t14-asg/t14-cleanup.py) gặp `DeleteTargetGroup ResourceInUse` lần đầu. Chủ dự án chạy lại thành công với `T14_CLEANUP_OK`. Bản trong repo bổ sung chờ khi ELB còn giữ liên kết. Đã kiểm thử mô phỏng tình huống này.
+- [Hậu kiểm máy app](testing/T14/cleanup-app.txt) xác nhận đã gỡ dữ liệu và file thử, chỉ còn security group staging. Hai backend khỏe, web trả 200. Đã xóa URL PUT tạm hết hạn trên máy quản trị và giữ [bằng chứng đo](testing/T14/README.md). Nhánh `staging-ec2`, chưa commit.
+
+## 2026-12-20 — T14.9–T14.10 xác nhận AWS Auto Scaling [phát sinh kỹ thuật]
+
+- [Báo cáo và log T14](testing/T14/README.md) xác nhận nhóm backend NestJS tự tăng và giảm 1 → 2 → 1 qua ALB nội bộ. Dùng nhóm tạo qua Console và hai policy Step Scaling. Không triển khai thêm stack CloudFormation.
+- Phát tải 11 phút, 1.236/1.236 yêu cầu `/health` hợp lệ. Sau alarm tăng máy 130 giây, lần đầu quan sát được hai target Healthy. Sau alarm giảm máy, chỉ máy mới còn Healthy. Hậu kiểm thấy một IP backend kết nối MongoDB và Redis thử, web staging trả 200. Chưa xác nhận thời điểm máy cũ tắt hẳn.
+- Đã [dọn tài nguyên thử](testing/T14-aws.md#5-bằng-chứng-và-dọn-tài-nguyên) sau khi lưu bằng chứng.
+
+## 2026-12-20 — T14.8 target đầu tiên Healthy [phát sinh kỹ thuật]
+
+- Chủ dự án triển khai thủ công và xác nhận target Healthy. Sau khi cập nhật My IP, SSH đã vào đúng máy app. Lúc 15:39:33 UTC, cả hai địa chỉ của ALB trả HTTP 200 cho `/health` và `/ready`. Web staging trả 200 cho `/api/ready`. Hai IP là hai địa chỉ của ALB. Số backend phải đối chiếu với ASG và Target Group.
+- Đã chuẩn bị [t14-scale.py](../infrastructure/app/t14-asg/t14-scale.py) để gắn hai policy Step Scaling vào ASG đã có. Đã mô phỏng kiểm tra trạng thái đầu vào, tạo policy, chạy lại và quan sát thay đổi số máy. Chờ kết quả thật của T14.9 và T14.10. Không chạy script tạo stack mới.
+
+## 2026-12-20 — T14.6–T14.10 chuẩn bị triển khai tự động [phát sinh kỹ thuật]
+
+- Theo yêu cầu làm nhanh, bỏ qua dự toán chi tiết. [Script CloudShell](../infrastructure/app/t14-asg/t14.py) tạo stack CloudFormation riêng gồm Target Group (hoặc dùng lại nhóm trống phù hợp), ALB nội bộ, ASG 1–2 máy, hai alarm CloudWatch và hai policy Step Scaling. [Script phát tải](../infrastructure/app/t14-asg/t14-load.py) chỉ chạy từ EC2 app tới ALB nội bộ T14. Xem [hướng dẫn và ngưỡng demo](testing/T14-aws.md).
+- Kiểm tra giả lập đạt khi chưa có và khi đã có Target Group. Đã thử chặn SG sai, sai user data, đích ngoài hai subnet và nhiều lỗi HTTP liên tiếp. Chưa xác minh stack thật. Máy quản trị chỉ có profile `eb-cli` cũ, cần CloudShell của project Sydney. SSH tới EC2 app bị timeout hai lần. Chờ DNS và trạng thái target để chạy thử.
+
+## 2026-12-20 — T14.5 chuẩn bị backend cho Launch Template [phát sinh kỹ thuật]
+
+- Đã xác minh hai security group của máy app qua IMDSv2 sau khi gắn nhóm dữ liệu. MongoDB thử, Redis thử và web đều qua kiểm tra lại. Kết nối từ máy khác chờ EC2 đầu tiên.
+- [Đã đóng gói backend T14](testing/T14-aws.md) từ image đang chạy, không dùng cấu hình ứng dụng thật. Thử trên loopback với dữ liệu T14 đạt HTTP 200 ở cả hai endpoint sức khỏe. Đã dừng container tạm. Hai dịch vụ dữ liệu thử vẫn chạy.
+- Chủ dự án xác nhận đã tạo role `datn-t14-backend-role` theo [policy đọc bộ cài](../infrastructure/app/t14-asg/read-release.json). Chưa kiểm chứng quyền đọc thực tế từ máy mới.
+- Theo phê duyệt của chủ dự án, đã chuyển 77.414.400 byte từ EC2 app vào bucket `russra-t14-syd-7a98dc0` qua [quyền PUT tạm thời](../infrastructure/app/t14-asg/t14-authorize.py). [Script tải lên](../infrastructure/app/t14-asg/upload-release.py) xác nhận HTTP 200, SHA-256 khớp và SSE-S3. Không cấp quyền ghi cho role ASG.
+- Chủ dự án đã gửi ID Launch Template `lt-00327ba7494edd286`. Chưa đối chiếu phiên bản và [user-data.sh](../infrastructure/app/t14-asg/user-data.sh) trên AWS. T14.6 tạo Target Group trống. Chưa ghi nhận EC2 thử mới, ALB hoặc ASG. Nhánh `staging-ec2`, chưa commit.
+
+## 2026-12-20 — T14.4 dữ liệu thử Auto Scaling [phát sinh kỹ thuật]
+
+- Nhánh `staging-ec2`, chưa commit. Đã chạy [bộ dữ liệu T14](testing/T14-aws.md) trong `/opt/datn-t14` trên EC2 app theo xác nhận của chủ dự án. Tách riêng project, mạng, volume và thông tin xác thực. MongoDB rs0 và Redis giới hạn tổng 576 MiB. Không đổi cấu hình staging hoặc dùng DB thật để thử.
+- Kiểm tra tại máy app hai lần đạt transaction, chia sẻ key, pub/sub và từ chối ẩn danh. Web staging trả 200 sau khởi động. RAM khả dụng 824–836 MiB khi tải nhẹ. Cần kiểm tra từ EC2 backend khi có máy thử, chưa có ALB hoặc ASG.
+
+## 2026-12-20 — T13 rà soát ứng dụng [phát sinh kỹ thuật]
+
+- Nhánh `staging-ec2`, chưa commit. [Báo cáo T13](testing/T13-app.md). Claude Code sửa 3 lỗi frontend. Refresh gặp lỗi mạng/5xx không còn xoá phiên hợp lệ mà thử lại. Trang phòng và danh sách phòng tải lại REST sau khi Socket.IO nối lại. Chat xoá lỗi kết nối cũ khi đã nối lại. Không đổi hợp đồng HTTP, Socket.IO, shutdown hay cấu hình.
+- Thêm `frontend/tests/session-reconnect.spec.ts` (12 test, mock REST và giả lập Socket.IO). Các test lỗi trượt trước khi sửa. Toàn bộ e2e đạt 40/40 trên dev server đã làm nóng, backend auth/realtime/health đạt 121/121. Chỉ kiểm cục bộ, không thử AWS hay thiết bị thật.
+- Chưa kiểm chứng màn hình hẹp (T08 ca 18) vì không có fixture LiveKit local an toàn. Theo code, video ẩn ở ≤1020 px là do layout, không phải mất kết nối. Mỗi lần nối lại, trang phòng gọi thêm 4 REST, cần tính vào phép đo T14.
+
+## 2026-12-20 — Lộ trình T13–T16 trên nhánh `staging-ec2` [phát sinh kỹ thuật]
+
+| Task | Nội dung | Trạng thái |
+|---|---|---|
+| T13 | Rà soát ứng dụng và xử lý lỗi tồn đọng | Có [báo cáo cục bộ của Claude Code](testing/T13-app.md) |
+| T14 | AWS Auto Scaling và Application Load Balancer | [Đã xác nhận 1 → 2 → 1 và dọn tài nguyên thử](testing/T14/README.md). |
+| T15 | Hoàn thiện CI/CD | [Deploy qua SSM thành công](https://github.com/tiendinhne/DATN2627/actions/runs/50730716001). Rollback đã kiểm thử mô phỏng. |
+| T16 | Rà soát bảo mật và chi phí | Chưa bắt đầu |
+
+- T14 tập trung vào backend NestJS, giữ LiveKit self-host trên EC2 riêng. [T10](testing/T10-aws.md) đã kiểm chứng tăng giảm số container thủ công trên một EC2. Trước khi tạo tài nguyên mới, kiểm tra giới hạn tài khoản và dự toán chi phí. Khi thử Auto Scaling, ghi nhận số máy thay đổi theo tải và trạng thái các kết nối khi rút máy.
+- T15 dùng [CI](../.github/workflows/ci.yml) cho pull request vào `dev`, `main`, `staging-ec2` và [workflow staging](../.github/workflows/staging-ec2.yml) kiểm tra mỗi push lên `staging-ec2`. Deploy và rollback chỉ chạy khi được chọn.
+- T16 rà soát quyền truy cập, secret, cổng mạng, chi phí thực tế và tài nguyên thử nghiệm còn hoạt động.
+
+## 2026-12-20 — T12 bỏ qua QA trên thiết bị thật [phát sinh kỹ thuật]
+
+- Theo yêu cầu của nhóm, bỏ qua T12 và giữ LiveKit self-host trên EC2. Chưa xác minh chất lượng cuộc gọi, chia sẻ màn hình và phục hồi media sau khi chuyển mạng trên thiết bị thật.
+- Bước tiếp theo là T13, rà soát các lỗi ứng dụng còn tồn đọng. Nhánh `staging-ec2`, chưa commit.
+
+## 2026-12-20 — T11.1 rà soát kết quả benchmark [phát sinh kỹ thuật]
+
+- Nhánh `staging-ec2`, chưa commit. Đã hiệu chỉnh [báo cáo](testing/T11-benchmark.md), [bảng tổng hợp](testing/T11/summary.md), JSON và biểu đồ từ 250 tệp gốc. Đối chiếu SHA-256 trước và sau khớp. Không chạy lại tải hoặc thay đổi staging.
+- REST dùng thời gian thực đến khi xử lý hết yêu cầu. Bảng vẽ tách trung bình p95 từng lượt khỏi p95 cao nhất. SFU tính Mbps theo khoảng lấy mẫu thực, đếm gói mất bằng số nguyên, kiểm tra cả mã thoát CLI và từng đợt vào/ra của B4.
+- Script chặn ghi đè kết quả. Bài SFU chỉ cho phép hostname self-host staging ở cả file env và container, từ chối tham số đổi đích. Đã kiểm tra bằng cấu hình giả, thử lỗi CLI và B4 trong thư mục tạm, tái tạo đúng hai tệp tổng hợp và sáu SVG.
+- **Quyết định** giữ LiveKit self-host trên EC2. Không cần tạo project Cloud cho bước này.
+
+## 2026-12-20 — T11 benchmark backend, bảng vẽ và LiveKit SFU [GVHD-verbal] [phát sinh kỹ thuật]
+
+- Nhánh `staging-ec2`, chưa commit. Claude Code tiếp nhận từ bàn giao Codex. [Báo cáo T11](testing/T11-benchmark.md), bảng tự sinh ở `docs/testing/T11/`; dữ liệu thô `T11/local/`, `T11/sfu/` chỉ lưu trên máy, không commit. Script mới trong `tests/load/`: `rest-bench.mjs`, `wb-concurrent.mjs` (B5/B6), `t11-local.ps1`, `t11-sfu.sh`, `t11-summarize.py`; `wb-latency.mjs` giữ bản Codex sửa. Không thêm dependency, biểu đồ SVG bằng thư viện chuẩn Python.
+- Tầng ứng dụng trên laptop có 55.980/55.980 phản hồi HTTP 200. Nginx chia gần đều. Với 50 yêu cầu đồng thời ở phiên đối chứng, một replica đạt 181,4 ± 8,9 rps và hai replica đạt 180,1 ± 39,2 rps. Chưa xác định điểm nghẽn. Bảng vẽ ghi nhận đủ số lượt nhận kỳ vọng. Khi một người vẽ, p95 trung bình cao nhất là 49 ms, đỉnh từng lượt là 59 ms. Khi 10 người cùng vẽ, hai mốc là 174,7 và 247 ms.
+- SFU t3.micro, máy sinh tải t3.small, LiveKit CLI 3.0.2. Có 41/49 lượt đạt, tổng cộng một gói mất dù CLI hiển thị 0%. B1 đạt 20 publisher + 20 subscriber ở một lượt, dừng vì RAM khả dụng xuống 81 MiB. B2 một nguồn 720p và 30 subscriber đạt 3/3. B3 audio N=20 đạt 3/3, N=30 đạt 0/3. Tám lượt có lỗi kết nối chưa rõ nguyên nhân. Đây là số lượt thử, chưa thể suy ra tỷ lệ lỗi người dùng hay công suất tối đa.
+- Quyết định lúc làm: dùng H264 vì `lk` đếm mất gói bằng depacketizer H264 (handoff gợi ý vp8); B1 mô phỏng bằng N publisher + N subscriber vì publisher của `lk` không subscribe; chỉ số tài nguyên chỉ tính trên lượt đạt. Script B5 bản đầu gửi op trước khi join xong (server trả 403 đúng thiết kế) → sửa theo hành vi frontend, chạy lại, giữ dữ liệu bản lỗi.
+- Chưa đo: jitter, thời gian join, nối lại media sau mất mạng, screen share thật, replica trên máy riêng, CPU credit (cần CloudWatch). Staging sau thử: 2 backend khỏe, không còn phòng `t11-*`, đã dừng capture trên SFU và dừng stack benchmark cục bộ. Còn `/opt/datn-app/.t11-bench` (CLI) trên máy app. Bộ đếm interface SFU ghi nhận khoảng 8,34 GB hai chiều trong các khoảng lấy mẫu.
+
+## 2026-12-20 — T11 chuẩn bị benchmark [phát sinh kỹ thuật]
+
+- Viết bàn giao cho Claude Code theo yêu cầu của nhóm. Chưa chạy tải, chưa có số đo T11. Không chuyển Cloud. Đã kiểm tra SSH hai EC2, tải và xác minh CLI 3.0.2 trên máy app. Cú pháp là `lk perf load-test`.
+- Đã dựng stack Docker test riêng `datn-t11-48219` với một backend, Nginx loopback 18091. Script bảng vẽ có thêm ba lần lặp tùy chọn, JSONL, số mẫu kỳ vọng và giải tán phòng. Đã kiểm tra cú pháp, chưa xác minh bài thử từ đầu tới cuối. Chưa commit.
+
+## 2026-12-19 — Chuẩn bị hai cấu hình LiveKit [phát sinh kỹ thuật]
+
+- Nhánh `staging-ec2`, chưa commit. Giữ LiveKit EC2 đến khi xong T11 để đo khả năng chịu tải của một SFU. Chưa chuyển AWS sang Cloud, chưa thay đổi Render hay cấu hình đang chạy.
+- [Script triển khai](../infrastructure/app/staging-ec2/upload-env.py) giữ hostname EC2 mặc định, hỗ trợ chỉ định hostname project Cloud, kiểm tra offline và tạo file chờ chỉ thay bốn biến media. [Hướng dẫn](../infrastructure/app/staging-ec2/README.md). Bốn nhóm kiểm thử với dữ liệu giả đạt. Chưa gọi Cloud hay xác minh webhook Cloud thực tế.
+
+## 2026-12-19 — T10 kiểm thử horizontal scaling trên AWS [GVHD-verbal]
+
+- Nhánh `staging-ec2`, chưa commit. [Báo cáo T10 và hướng dẫn tái hiện](testing/T10-aws.md). Tăng thủ công từ 2 lên 3 backend trên cùng EC2 rồi về 2. Ba đợt 30 lần gọi HTTPS qua Nginx đều trả 200, lần lượt chia 15/15, 10/10/10 và 15/15.
+- Sửa cấu hình T09. MongoDB standalone từ chối transaction với mã 20. Đã sao lưu, chuyển volume hiện có sang `rs0` một node dùng keyfile, cập nhật URI và healthcheck. Duyệt và rời phòng thành công.
+- Ba socket nằm ở ba replica theo log. Sau SIGTERM ở bản thứ ba, một socket nối lại trên bản thứ hai, nhận snapshot sau 2,351 giây kể từ lúc mất kết nối. Hai socket khác giữ nguyên. Chat và refresh chéo replica đạt. Ba lần /ready trả 503 do Nginx vẫn chuyển tới backend đang rút.
+- Đã dọn container tạm, đóng ba phòng, thu hồi các phiên thử, giữ tài khoản và lịch sử thử trong staging. Hai backend, MongoDB và Redis khỏe. Chưa đo thông lượng, chưa triển khai Auto Scaling nhiều EC2. Tiếp theo là T11 đo tải.
+
+## 2026-12-19 — T08 kiểm thử và T09 tách MongoDB staging [phát sinh kỹ thuật]
+
+- Nhánh `staging-ec2`, chưa commit. [Báo cáo T08](testing/T08-aws.md) ghi kiểm thử trên AWS trước khi tách dữ liệu. Backend local đạt 512/512. Còn kiểm thử bằng điện thoại thật, Google, thư đặt lại mật khẩu và chế độ Lưới.
+- Theo lựa chọn của chủ dự án, giữ nguyên Atlas cho Render và chép dữ liệu sang MongoDB 8.0 standalone trong Docker trên EC2 app Sydney. Đối chiếu BSON và index trước chuyển đổi, 12 collection, 157 bản ghi ứng dụng, 56 index. Không chép 228 refresh token, không có mã đặt lại mật khẩu. Tạo khóa JWT riêng cho AWS. Dữ liệu thay đổi sau thời điểm sao chép độc lập, tệp S3 cũ vẫn dùng chung.
+- Hai backend dùng `datn_staging` trên mạng Docker nội bộ. Đăng ký ở replica 1 và đăng nhập ở replica 2 đều trả 201. Mỗi replica dùng được token bên kia để đọc danh sách phòng, trả 200. Đã dọn tài khoản và hai token thử. HTTPS login 200, readiness Mongo và Redis up. Không công bố 27017, đọc thiếu xác thực bị từ chối.
+- [Vận hành MongoDB](../infrastructure/app/staging-ec2/README.md) có cấu hình override và lệnh sao lưu thủ công. Đã kiểm tra gzip và SHA-256 của hai bản sao cùng ổ. Chưa thử khôi phục hoặc sao lưu ngoài máy. Cần kiểm tra tải và bộ nhớ khi chạy nhiều phòng, máy app vẫn là điểm lỗi chung.
+
 ## 2026-12-18 — Kết thúc buổi học khi HOST vắng quá hạn
 
 - Nhánh `fix/meeting-host-timeout` dùng `MEETING_AUTO_END_AFTER_MIN=1` cho cả thời gian chờ HOST quay lại và thời gian phòng trống. Quy tắc mới áp dụng từ webhook ghi nhận HOST rời kết nối cuối. Khi còn thành viên, lịch sử hiển thị lý do `HOST_TIMEOUT`.
