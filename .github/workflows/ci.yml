@@ -1,14 +1,19 @@
-# CI: kiểm code mỗi khi mở / cập nhật PR vào dev hoặc main (ADR-032)
+# Hai job giữ nguyên tên cho branch protection. Staging gọi lại cùng các kiểm tra.
 # Branch protection bắt 2 job "backend" và "frontend" phải xanh mới cho merge
 name: CI
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, staging-ec2]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # whiteboard.lua.spec.ts chạy script Lua trên Redis thật ở localhost:6379
     services:
       redis:
@@ -20,9 +25,11 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: 20 # khớp backend/Dockerfile
+          node-version: 22 # khớp image staging
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci --legacy-peer-deps # Dockerfile cũng cài với --legacy-peer-deps
@@ -32,12 +39,15 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
     steps:
       # Checkout cả repo: alias @shared trỏ ../backend/src/shared (ADR-024)
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 22 # khớp frontend/Dockerfile
@@ -45,3 +55,17 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build # next build: kiểm type + lint
+      - name: Test staging UI on the production build
+        if: github.ref == 'refs/heads/staging-ec2' || github.base_ref == 'staging-ec2'
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused http://127.0.0.1:3000/login -o /dev/null
+          specs=(navigation.spec.ts room-functional.spec.ts responsive.spec.ts)
+          if [[ -f tests/session-reconnect.spec.ts ]]; then
+            specs+=(session-reconnect.spec.ts)
+          fi
+          npm run test:e2e -- "${specs[@]}" --project=chromium --reporter=list
