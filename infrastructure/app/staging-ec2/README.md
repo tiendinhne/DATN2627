@@ -33,8 +33,21 @@ python "$dir/upload-env.py" "$RENDER_ENV" "$IP" "$INSTANCE_ID" "$KEY"
 ```
 
 4. Cho phép IP máy app /32 trên Atlas nếu cần. Thêm URI chuyển hướng Google `https://<APP_HOST>/api/auth/google/callback` và origin HTTPS của app vào CORS của bucket S3 cho các thao tác upload đang dùng. Giữ các origin cũ trong quá trình chuyển.
-5. Xác nhận không có buổi học đang diễn ra. Tạm ngừng tạo buổi mới trên Render. Cả hai môi trường có thể truy cập cùng MongoDB, nhưng Redis nội bộ Render không dùng được từ EC2. Tránh cho hai backend khác Redis cùng xử lý cron hoặc webhook trên dữ liệu thật. Giữ cấu hình Render để có thể quay lại.
-6. Chạy lệnh dưới đây từ máy đã kiểm thử hai image ở trên. Bỏ `--tested` để build lại. Script truyền image qua SSH, cài Compose và Nginx ở `/opt/datn-app`, rồi gọi HTTPS `/api/ready` và `/login`. Khi cập nhật có thể gián đoạn kết nối. Ghi lại APP_TAG cũ trước khi cập nhật.
+5. Trước khi khởi động backend lần đầu trên máy mới, kiểm tra không có buổi đang học và chuẩn bị database riêng. Dùng file env staging có LiveKit EC2 và JWT riêng. Nếu file được tạo từ Render, thay thông tin kết nối trước khi chạy. Không cho hai backend khác LiveKit cùng chạy job trên chung database.
+
+   Với MongoDB trên EC2, chép `compose.mongo.yaml` thành `/opt/datn-app/compose.override.yaml`. Chỉ chạy các bước khởi tạo sau trên **máy mới có volume trống**, bằng root trong thư mục đó. UID và GID của mongodb trong image hiện tại là 999. Tạo keyfile một lần. Chờ mongod nghe cổng trước khi gọi `rs.initiate`. Healthcheck chỉ đạt sau khi node trở thành PRIMARY.
+
+   ```bash
+   (set -eC; umask 077; openssl rand -base64 512 > .mongo-keyfile; chown 999:999 .mongo-keyfile; chmod 400 .mongo-keyfile)
+   docker compose up -d mongo redis
+   # Chờ lệnh ping trả về ok trước khi khởi tạo rs0.
+   docker compose exec -T mongo mongosh --quiet --eval 'db.adminCommand({ping:1})'
+   docker compose exec -T mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0", members:[{_id:0,host:"mongo:27017"}]})'
+   docker compose up -d --wait --wait-timeout 90 mongo
+   ```
+
+   Tạo quản trị viên `stagingAdmin` trong `admin` từ localhost trong container, lưu mật khẩu ở `.mongo-admin` chỉ root đọc được. Đăng nhập quản trị rồi tạo `stagingApp` chỉ có quyền `readWrite` trên `datn_staging`. Dùng mật khẩu ngẫu nhiên riêng, đặt `MONGO_URI` trong `.env.backend` theo mẫu `mongodb://stagingApp:<password>@mongo:27017/datn_staging?authSource=datn_staging&retryWrites=false&replicaSet=rs0`. Không đưa secrets vào Git. Khôi phục dữ liệu nếu có trước bước 6.
+6. Máy app phải có `compose.yaml`, `compose.override.yaml`, MongoDB và Redis đang chạy. Chạy lệnh dưới đây từ máy đã kiểm thử hai image mang tag `staging` ở trên. Bỏ `--tested` để build và kiểm thử lại. Script truyền image qua SSH, cài Compose và Nginx ở `/opt/datn-app`, rồi gọi HTTPS `/api/ready` và `/login`. Khi cập nhật có thể gián đoạn kết nối. Lần cài đầu chưa có phiên bản dự phòng.
 
 ```bash
 bash "$dir/deploy.sh" "$IP" "$INSTANCE_ID" "$KEY" 2 --tested
@@ -52,6 +65,14 @@ docker compose up -d --wait --scale backend=2
 docker compose exec -T nginx nginx -t
 ```
 
-Muốn quay lại Render, đợi phòng trống, dừng backend EC2, khôi phục BACKEND_ORIGIN thành `https://datn2627.onrender.com`, tạo lại container media và mở lại Render/Vercel. Giữ nguyên volume Redis. Nếu chỉ quay về bản app cũ, khôi phục APP_TAG và bộ file Compose/template tương ứng rồi chạy lại Compose và tạo lại Nginx.
+## CI/CD và khôi phục
 
-Workflow `Staging EC2` chạy thủ công trên nhánh staging-ec2 khi workflow đã có trên nhánh mặc định. Chế độ mặc định chỉ build và kiểm thử. Deploy yêu cầu runner Linux x86_64 riêng có nhãn `datn-staging-linux`, được phép SSH từ IP quản trị, các biến STAGING_APP_IP, STAGING_APP_INSTANCE_ID, STAGING_APP_KNOWN_HOSTS và secret STAGING_APP_SSH_KEY. Chỉ dùng runner tin cậy có giới hạn quyền chạy workflow, khóa triển khai riêng và nhánh được bảo vệ. Không cần đưa file env Render hoặc khóa SSH cá nhân lên GitHub.
+Xem [T15 — cấu hình GitHub, điều kiện chạy và kiểm chứng](../../../docs/testing/T15-cicd.md). Khi push lên `staging-ec2`, workflow tự kiểm thử. Chọn thủ công `deploy` khi phòng trống hoặc `rollback` để quay về phiên bản trước.
+
+Nếu cần khôi phục từ máy quản trị đã ghim SSH host key, chạy từ gốc repo trên Linux. Script đọc `releases/previous` trên EC2, không cần build hoặc tải image mới.
+
+```bash
+bash infrastructure/app/staging-ec2/deploy.sh "$IP" "$INSTANCE_ID" "$KEY" 2 --rollback
+```
+
+Giữ image của phiên bản hiện tại và phiên bản được trỏ tới bởi `/opt/datn-app/releases/previous`. Script giữ lại cấu hình Compose và template Nginx, tag và số replica của phiên bản trước. Không khôi phục dữ liệu hay file môi trường. Nếu có thay đổi schema không tương thích, cần kế hoạch phục hồi dữ liệu riêng.

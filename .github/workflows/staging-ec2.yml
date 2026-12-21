@@ -1,22 +1,28 @@
 name: Staging EC2
 on:
+  push:
+    branches: [staging-ec2]
   workflow_dispatch:
     inputs:
-      deploy:
-        description: Deploy tested images using the trusted staging runner
-        type: boolean
-        default: false
+      operation:
+        type: choice
+        description: Verify only, deploy tested images or restore the previous release
+        options: [verify, deploy, rollback]
+        required: true
+        default: verify
 
 permissions:
   contents: read
-concurrency:
-  group: staging-ec2
-  cancel-in-progress: false
 
 jobs:
-  staging:
-    if: github.ref == 'refs/heads/staging-ec2'
-    runs-on: ${{ inputs.deploy && 'datn-staging-linux' || 'ubuntu-latest' }}
+  ci:
+    if: github.ref == 'refs/heads/staging-ec2' && inputs.operation != 'rollback'
+    uses: ./.github/workflows/ci.yml
+
+  verify:
+    needs: ci
+    if: github.event_name == 'push' || inputs.operation == 'verify'
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -26,27 +32,54 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - run: npm ci --prefix frontend
-      - name: Build production images
-        run: |
-          for service in backend frontend; do
-            docker build --platform linux/amd64 --target "$service" -f infrastructure/app/staging-ec2/Dockerfile -t "datn-app-$service:staging" .
-          done
-      - name: Test HTTPS, session rotation and two backend replicas
-        run: bash infrastructure/app/staging-ec2/check.sh
-      - name: Deploy from an allowed IP with a pinned SSH host key
-        if: inputs.deploy
+      - run: bash infrastructure/app/staging-ec2/build-check.sh
+
+  release:
+    needs: ci
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/staging-ec2' &&
+      ((inputs.operation == 'deploy' && needs.ci.result == 'success') ||
+       (inputs.operation == 'rollback' && needs.ci.result == 'skipped'))
+    environment: staging-ec2
+    concurrency:
+      group: staging-ec2-release
+      cancel-in-progress: false
+    runs-on: [self-hosted, linux, x64, datn-staging-linux]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        if: inputs.operation == 'deploy'
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Build and test the exact images for this release
+        if: inputs.operation == 'deploy'
+        run: bash infrastructure/app/staging-ec2/build-check.sh
+      - name: Release on the staging app host
         env:
+          OPERATION: ${{ inputs.operation }}
           APP_IP: ${{ vars.STAGING_APP_IP }}
           INSTANCE_ID: ${{ vars.STAGING_APP_INSTANCE_ID }}
           SSH_KEY: ${{ secrets.STAGING_APP_SSH_KEY }}
           SSH_HOST_KEY: ${{ vars.STAGING_APP_KNOWN_HOSTS }}
         run: |
+          set -euo pipefail
+          [[ "$INSTANCE_ID" == i-0889aeb4f60154cb8 && -n "$SSH_KEY" && -n "$SSH_HOST_KEY" ]]
           umask 077
-          key=$(mktemp)
-          known=$(mktemp)
-          trap 'rm -f "$key" "$known"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$key"
-          printf '%s\n' "$SSH_HOST_KEY" > "$known"
-          unset SSH_KEY
-          STAGING_KNOWN_HOSTS="$known" bash infrastructure/app/staging-ec2/deploy.sh "$APP_IP" "$INSTANCE_ID" "$key" 2 --tested
+          tmp=$(mktemp -d)
+          trap 'rm -f "$tmp/key" "$tmp/known"; rmdir "$tmp"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$tmp/key"
+          printf '%s\n' "$SSH_HOST_KEY" > "$tmp/known"
+          unset SSH_KEY SSH_HOST_KEY
+          export STAGING_KNOWN_HOSTS="$tmp/known"
+          if [[ "$OPERATION" == rollback ]]; then
+            mode=--rollback
+          else
+            [[ "$TESTED_TAG" == "ci-$(git rev-parse --short=12 HEAD)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]]
+            mode=--tested
+          fi
+          bash infrastructure/app/staging-ec2/deploy.sh "$APP_IP" "$INSTANCE_ID" "$tmp/key" 2 "$mode"
