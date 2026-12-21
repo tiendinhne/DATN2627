@@ -1,5 +1,12 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-20 — Trang Trợ giúp (/support)
+- **Đã làm:** nhánh `fea/support-page` (tách từ `dev`). Thêm trang tĩnh `frontend/src/app/support/page.tsx` nằm trong `AppShell`, gồm 4 bước bắt đầu nhanh và 7 câu hỏi thường gặp. Phần hỏi đáp dùng `<details>` có sẵn của HTML nên không cần JS. Trang chỉ có một liên kết quay lại `/dashboard`. Nút “Tìm hiểu thêm” trong khối “Cần trợ giúp?” ở sidebar chuyển tới `/support`. Thêm `/support` vào `protectedRoots` vì trang nằm trong AppShell và cần đăng nhập.
+- **Tái sử dụng:** các class có sẵn `content-wrap`, `back-link`, `welcome-row`, `eyebrow`, `section-block`, `section-heading`, `panel-card`, `help-icon`. Không thêm CSS hoặc dependency. Giao diện tối đi theo `.dark-app`.
+- **Nguồn gốc:** `[phát sinh kỹ thuật]` — yêu cầu UI bổ sung. Không đổi API, schema hoặc realtime contract.
+- **Kiểm tra:** `npx tsc --noEmit` không có lỗi trong `src/`. Lỗi còn lại chỉ nằm ở test Playwright vì `node_modules` mượn của nhánh khác chưa có `@playwright/test`. `next lint` trên 3 file đã sửa không có lỗi, chỉ còn cảnh báo `<img>` có sẵn trong AppShell. Chưa xem trên trình duyệt.
+- **Commit:** chưa commit.
+
 ## 2026-12-18 — Kết thúc buổi học khi HOST vắng quá hạn
 
 - Nhánh `fix/meeting-host-timeout` dùng `MEETING_AUTO_END_AFTER_MIN=1` cho cả thời gian chờ HOST quay lại và thời gian phòng trống. Quy tắc mới áp dụng từ webhook ghi nhận HOST rời kết nối cuối. Khi còn thành viên, lịch sử hiển thị lý do `HOST_TIMEOUT`.

@@ -4,6 +4,8 @@
  */
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+// Nginx chỉ thêm /api cho REST. Socket.IO vẫn dùng namespace /meeting trên cùng origin.
+export const MEETING_SOCKET_URL = API_BASE_URL.startsWith("/") ? "/meeting" : `${API_BASE_URL}/meeting`;
 
 // Gọi API kèm token; lỗi thì ném Error với message backend trả về.
 export async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
