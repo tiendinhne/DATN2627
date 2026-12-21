@@ -10,16 +10,37 @@ count=${4:-2}
 mode=${5:---build}
 [[ $ip =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
 [[ $instance =~ ^i-[a-f0-9]{17}$ && $instance != i-098048297071c5ea8 ]]
-[[ $count =~ ^[1-3]$ && $mode =~ ^--(tested|build|rollback)$ ]]
+[[ $count =~ ^[1-3]$ && $mode =~ ^--(tested|build|rollback|preflight)$ ]]
 ssh_args=(-i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10)
 if [[ -n ${STAGING_KNOWN_HOSTS:-} ]]; then
   test -s "$STAGING_KNOWN_HOSTS"
   ssh_args+=(-o "UserKnownHostsFile=$STAGING_KNOWN_HOSTS" -o GlobalKnownHostsFile=/dev/null)
 fi
+if [[ -n ${STAGING_CONTROL_SOCKET:-} ]]; then
+  test -S "$STAGING_CONTROL_SOCKET"
+  ssh_args+=(-o "ControlPath=$STAGING_CONTROL_SOCKET" -o ProxyCommand=false)
+fi
 target="ubuntu@$ip"
 remote() { ssh "${ssh_args[@]}" "$target" "$@"; }
 verify="test \"\$(cat /var/lib/cloud/data/instance-id)\" = '$instance' && sudo -n test -s /opt/datn-app/.env.backend"
 remote "$verify"
+if [[ $mode == --preflight ]]; then
+  remote "$verify && sudo -n bash -s" <<'VERIFY'
+set -euo pipefail
+cd /opt/datn-app
+docker compose config --quiet
+for service in mongo redis frontend backend nginx; do
+  test -n "$(docker compose ps -q --status running "$service")"
+done
+host=$(sed -n 's/^APP_HOST=//p' .env)
+[[ $host == russra.duckdns.org ]]
+for path in api/ready login; do
+  [[ $(curl --resolve "$host:443:127.0.0.1" --max-time 15 -fsS -o /dev/null -w '%{http_code}' "https://$host/$path") == 200 ]]
+done
+echo T15_PREFLIGHT_OK
+VERIFY
+  exit
+fi
 if [[ $mode == --rollback ]]; then
   remote "$verify && sudo -n bash -s -- --rollback" < "$dir/release.sh"
   exit

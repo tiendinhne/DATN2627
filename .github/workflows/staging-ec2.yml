@@ -6,8 +6,8 @@ on:
     inputs:
       operation:
         type: choice
-        description: Verify only, deploy tested images or restore the previous release
-        options: [verify, deploy, rollback]
+        description: Verify, check EC2 connectivity, deploy or roll back
+        options: [verify, preflight, deploy, rollback]
         required: true
         default: verify
 
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   ci:
-    if: github.ref == 'refs/heads/staging-ec2' && inputs.operation != 'rollback'
+    if: github.ref == 'refs/heads/staging-ec2' && inputs.operation != 'rollback' && inputs.operation != 'preflight'
     uses: ./.github/workflows/ci.yml
 
   verify:
@@ -40,12 +40,15 @@ jobs:
       !cancelled() && github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/staging-ec2' &&
       ((inputs.operation == 'deploy' && needs.ci.result == 'success') ||
-       (inputs.operation == 'rollback' && needs.ci.result == 'skipped'))
+       ((inputs.operation == 'rollback' || inputs.operation == 'preflight') && needs.ci.result == 'skipped'))
     environment: staging-ec2
     concurrency:
       group: staging-ec2-release
       cancel-in-progress: false
-    runs-on: [self-hosted, linux, x64, datn-staging-linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
@@ -59,27 +62,27 @@ jobs:
       - name: Build and test the exact images for this release
         if: inputs.operation == 'deploy'
         run: bash infrastructure/app/staging-ec2/build-check.sh
-      - name: Release on the staging app host
+      - name: Prepare AWS Session Manager plugin
+        run: |
+          set -euo pipefail
+          if ! command -v session-manager-plugin >/dev/null; then
+            curl -fsSL --retry 3 https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb -o "$RUNNER_TEMP/ssm.deb"
+            sudo dpkg -i "$RUNNER_TEMP/ssm.deb"
+          fi
+          session-manager-plugin --version
+      - name: Assume staging role with GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@56679e1868ea189f7c467cc2e6a5aa126e4a9ec4 # v6
+        with:
+          aws-region: ap-southeast-2
+          role-to-assume: arn:aws:iam::179938128879:role/datn-t15-github
+          role-session-name: datn-t15-${{ github.run_id }}
+          role-duration-seconds: 1800
+          retry-max-attempts: 3
+          allowed-account-ids: '179938128879'
+      - name: Connect only through SSM using a temporary SSH key
         env:
           OPERATION: ${{ inputs.operation }}
           APP_IP: ${{ vars.STAGING_APP_IP }}
           INSTANCE_ID: ${{ vars.STAGING_APP_INSTANCE_ID }}
-          SSH_KEY: ${{ secrets.STAGING_APP_SSH_KEY }}
           SSH_HOST_KEY: ${{ vars.STAGING_APP_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-          [[ "$INSTANCE_ID" == i-0889aeb4f60154cb8 && -n "$SSH_KEY" && -n "$SSH_HOST_KEY" ]]
-          umask 077
-          tmp=$(mktemp -d)
-          trap 'rm -f "$tmp/key" "$tmp/known"; rmdir "$tmp"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$tmp/key"
-          printf '%s\n' "$SSH_HOST_KEY" > "$tmp/known"
-          unset SSH_KEY SSH_HOST_KEY
-          export STAGING_KNOWN_HOSTS="$tmp/known"
-          if [[ "$OPERATION" == rollback ]]; then
-            mode=--rollback
-          else
-            [[ "$TESTED_TAG" == "ci-$(git rev-parse --short=12 HEAD)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]]
-            mode=--tested
-          fi
-          bash infrastructure/app/staging-ec2/deploy.sh "$APP_IP" "$INSTANCE_ID" "$tmp/key" 2 "$mode"
+        run: bash infrastructure/app/staging-ec2/ssm-release.sh

@@ -6,29 +6,30 @@ Ngày 21/12/2026 · Nhánh `staging-ec2` · [phát sinh kỹ thuật]
 
 ## Khi nào pipeline chạy?
 
-| Sự kiện | Kiểm tra | Có quyền SSH |
+| Sự kiện | Kiểm tra | Kết nối EC2 |
 |---|---|---|
 | PR vào `dev` hoặc `main` | Backend lint, Vitest với Redis, build NestJS, build Next.js | Không |
 | PR vào `staging-ec2` | Như trên và Playwright cho điều hướng, phòng và giao diện responsive | Không |
 | Push vào `staging-ec2` hoặc chọn `verify` | CI staging, kiểm tra script, build hai image và thử stack HTTPS riêng | Không |
+| Chọn `preflight` trên `staging-ec2` | Sau khi duyệt, kiểm tra SSM, SSH, Compose và HTTPS mà không thay phiên bản | Có |
 | Chọn `deploy` trên `staging-ec2` | CI phải đạt, runner triển khai build và kiểm thử hai image trước khi chuyển chúng | Chỉ bước phát hành |
 | Chọn `rollback` trên `staging-ec2` | Lấy bản trước trên EC2, kiểm tra lại sức khỏe. Bỏ qua build và CI để khôi phục được khi bản mới hỏng | Chỉ bước phát hành |
 
-[CI](../../.github/workflows/ci.yml) giữ tên job `backend` và `frontend`. [Staging EC2](../../.github/workflows/staging-ec2.yml) gọi lại CI và chỉ cấp biến SSH cho bước cuối. Playwright chạy ba bộ test hiện có và tự bổ sung `session-reconnect.spec.ts` khi T13 được đưa lên nhánh. Loại trừ ảnh chuẩn Windows khi chạy trên Linux. Cần tính tới khả năng gián đoạn phiên khi triển khai.
+[CI](../../.github/workflows/ci.yml) giữ tên job `backend` và `frontend`. [Staging EC2](../../.github/workflows/staging-ec2.yml) gọi lại CI và chỉ cấp quyền lấy OIDC cho job release. Playwright chạy ba bộ test hiện có và tự bổ sung `session-reconnect.spec.ts` khi T13 được đưa lên nhánh. Loại trừ ảnh chuẩn Windows khi chạy trên Linux. Cần tính tới khả năng gián đoạn phiên khi triển khai.
 
 ## Cấu hình phía GitHub trước lần chạy thật
 
-1. GitHub xác nhận nhánh mặc định là `dev` ngày 21/12/2026. Push vào `staging-ec2` chạy kiểm tra độc lập. Để có nút Run workflow, [GitHub yêu cầu workflow thủ công nằm trên nhánh mặc định](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch). Đưa workflow lên `dev` qua PR đã duyệt khi cần bật chế độ thủ công, sau đó chọn đúng nhánh `staging-ec2` khi chạy.
-2. Trong Settings → Environments, tạo [environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) `staging-ec2`, giới hạn đúng nhánh `staging-ec2`, bảo vệ nhánh và cấu hình người duyệt nếu gói hỗ trợ. Đặt các giá trị trong bảng ở cấp environment. Không để khóa riêng trong repo, log hay biến công khai.
-3. Dùng runner Linux x64 tin cậy có nhãn `datn-staging-linux`, Docker Compose từ 2.30, Python 3, Bash, OpenSSL, curl và OpenSSH. Giới hạn quyền truy cập runner cho workflow phát hành đã duyệt. Với repo public, tránh runner dùng chung hoặc tồn tại lâu có quyền vào mạng staging. Nếu chưa cô lập được runner, chỉ dùng `verify` và triển khai từ máy quản trị. Xem [khuyến cáo GitHub về self-hosted runner](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners).
-4. Cho phép SSH 22 từ IP quản trị của runner tới máy app. Kiểm tra còn đủ dung lượng cho cả hai phiên bản, hai dịch vụ dữ liệu đang chạy, chứng chỉ TLS còn hạn, phòng học trống và đã có bản sao lưu phù hợp nếu thay đổi dữ liệu. Không cần mở cổng DB hay cấp quyền IAM quản trị cho workflow.
+1. Nhánh mặc định `dev` đã có workflow sau PR #25. Chọn nhánh `staging-ec2` khi Run workflow. Nếu danh sách trên `dev` chưa có `preflight`, dùng API workflow_dispatch với ref `staging-ec2` và input operation `preflight`.
+2. Environment `staging-ec2` giới hạn nhánh cùng tên, yêu cầu `tiendinhne` duyệt. Kiểm tra SHA và nội dung workflow trước khi duyệt vì tài khoản Ubuntu được phép sudo.
+3. Trong CloudShell Sydney, chạy `python3 -u ~/setup-ssm.py` với [script thiết lập](../../infrastructure/app/staging-ec2/setup-ssm.py). Script chỉ gắn profile vào app nếu chưa có profile. Chờ `T15_SSM_ONLINE`. Cần SSM Agent hoạt động và EC2 Instance Connect trên Ubuntu. Không mở rộng rule SSH.
+4. Runner Ubuntu do GitHub cấp nhận thông tin xác thực AWS tạm qua [OIDC](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws). Role `datn-t15-github` cho phép tạo phiên [SSH qua SSM](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-getting-started-enable-ssh-connections.html) và gửi public key cho ubuntu trên EC2 app. [Script kết nối](../../infrastructure/app/staging-ec2/ssm-release.sh) tạo khóa riêng từng lần, xác minh host key và dùng lại kết nối cho SSH và SCP. Không lưu khóa SSH riêng hay AWS access key trên GitHub.
+5. Chạy preflight trước lần phát hành đầu. Khi có `T15_PREFLIGHT_OK`, chờ phòng trống, kiểm tra đĩa và sao lưu nếu thay đổi dữ liệu rồi mới chọn deploy.
 
 | Tên | Loại | Nội dung |
 |---|---|---|
 | `STAGING_APP_IP` | Variable | IPv4 hiện tại của EC2 app |
 | `STAGING_APP_INSTANCE_ID` | Variable | `i-0889aeb4f60154cb8` |
 | `STAGING_APP_KNOWN_HOSTS` | Variable | Dòng known_hosts đầy đủ của IP trên, đã đối chiếu fingerprint qua kênh tin cậy |
-| `STAGING_APP_SSH_KEY` | Secret | Khóa triển khai riêng của tài khoản ubuntu, đã được phép chạy lệnh qua sudo trên máy app |
 
 ## Kiểm chứng và khôi phục
 
