@@ -9,7 +9,7 @@ import { useAuth } from "@/context/auth.context";
 import { Modal } from "@/components/common/Modal";
 import { MeetingChat, RoomChat } from "@/features/chat";
 import { chatService } from "@/features/chat/services/chat.service";
-import { API_BASE_URL } from "@/services/api";
+import { MEETING_SOCKET_URL } from "@/services/api";
 import {
   approveRequest,
   dissolveRoom,
@@ -182,7 +182,7 @@ export function RoomView({
     }
 
     setOnlineUserIds(null);
-    const socket = io(`${API_BASE_URL}/meeting`, {
+    const socket = io(MEETING_SOCKET_URL, {
       auth: { token },
       transports: ["websocket"],
     });

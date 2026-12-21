@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { NotificationType } from "@shared/enums";
 import { useAuth } from "@/context/auth.context";
-import { API_BASE_URL } from "@/services/api";
+import { MEETING_SOCKET_URL } from "@/services/api";
 import {
   listNotifications,
   markNotificationsRead,
@@ -58,7 +58,7 @@ export function NotificationBell() {
         });
     };
 
-    const socket = io(`${API_BASE_URL}/meeting`, { auth: { token }, transports: ["websocket"] });
+    const socket = io(MEETING_SOCKET_URL, { auth: { token }, transports: ["websocket"] });
     socket.on("connect", load);
     socket.on("notification:new", (event: unknown) => {
       const notification = (event as { data?: { notification?: unknown } } | null)?.data?.notification;
