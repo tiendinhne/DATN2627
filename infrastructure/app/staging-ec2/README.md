@@ -1,6 +1,15 @@
 # RusSra trên EC2 ứng dụng
 
-Đây là máy Ubuntu 24.04 x86_64 mới, tách khỏi máy LiveKit. Một Nginx phục vụ HTTPS, Next.js và hai NestJS replica trên cùng máy. Hai replica chia sẻ MongoDB Atlas, Redis và S3. Redis chỉ nghe trên mạng Docker, có volume AOF. Máy app vẫn là điểm lỗi chung. Cấu hình này chưa có EC2 Auto Scaling.
+Máy app Ubuntu 24.04 x86_64 tách khỏi máy LiveKit. Nginx phục vụ HTTPS cho Next.js và hai NestJS replica trên cùng máy. Hai replica dùng chung MongoDB 8.0 trên EC2, Redis và S3. Redis có volume AOF. Máy app vẫn là điểm lỗi chung. Cấu hình này chưa có EC2 Auto Scaling.
+
+## MongoDB staging từ 19/12/2026
+
+AWS dùng `datn_staging` độc lập với Atlas của Render. Dữ liệu được chép một lần, trừ phiên đăng nhập và mã đặt lại mật khẩu. Hai môi trường có khóa JWT riêng. Metadata tệp vẫn trỏ về cùng đối tượng S3. Tránh xóa các tệp cũ nếu chưa kiểm tra ảnh hưởng tới Render.
+
+- Máy app đã có `/opt/datn-app/compose.override.yaml` tương ứng với [compose.mongo.yaml](compose.mongo.yaml). Docker Compose tự nạp tệp này cùng `compose.yaml`. Script deploy giữ nguyên override và `.env.backend` trên EC2. Khi chuyển máy phải cài lại override, tài khoản và phục hồi dữ liệu riêng.
+- MongoDB và các backend dùng mạng nội bộ `datn-app_database`. MongoDB chạy replica set một node `rs0` để duyệt và rời phòng bằng transaction. Một node không cung cấp dự phòng. Giới hạn RAM là 640 MiB, cache WiredTiger 256 MiB và oplog 128 MiB. Không mở cổng 27017. Giữ lại volume `datn-app_mongo-data` khi thay container. Tránh `docker compose down -v`.
+- Sao lưu thủ công bằng `sudo /opt/datn-app/backup-mongo.sh` trên máy app. Khi dựng máy mới, cài [backup-mongo.sh](backup-mongo.sh) tại đường dẫn đó với quyền 700 của root. Chọn lúc ít ghi dữ liệu. Bản nén và checksum nằm trong `/opt/datn-app/backups`. Đây là bản sao cùng ổ đĩa. Trước khi xóa EC2 cần lưu một bản mã hóa ở nơi độc lập và kiểm thử phục hồi. Chưa có lịch tự động.
+- Trước khi đổi phiên bản, kiểm tra `docker compose config --quiet`, `docker compose ps` và `docker stats --no-stream`. Khi phục hồi, tạo DB thử riêng và đối chiếu số bản ghi cùng index trước khi chuyển. Không ghi đè dữ liệu đang dùng.
 
 ## Kiểm tra trước khi chuyển
 
@@ -16,10 +25,38 @@ bash infrastructure/app/staging-ec2/check.sh
 
 Bài kiểm tra tạo mạng Docker riêng, Mongo replica set một node, Redis, LiveKit thử, chứng chỉ tạm và hai người dùng. Kiểm tra đăng ký, refresh đồng thời, kết nối WSS, đồng bộ bảng vẽ, kết nối lại và logout. Các cổng thử chỉ bind loopback 18082 và 18443. Không dùng file env thật cho bài thử này.
 
+## Chuẩn bị LiveKit Cloud cho AWS sau T11
+
+Staging tiếp tục dùng LiveKit self-host trên EC2 trong T11. Không đổi cấu hình khi đang đo. Backend đã trả URL media cho trình duyệt qua API join. Giữ nguyên các biến frontend.
+
+Sau T11, nếu chuyển Cloud, chọn project riêng cho AWS. Lưu ba biến sau trong `livekit-aws.env` ngoài repo, dùng giá trị thực của cùng một project. Chỉ truyền hostname công khai qua tham số dòng lệnh. Giữ bí mật API key và secret.
+
+```dotenv
+LIVEKIT_URL=wss://<project>.livekit.cloud
+LIVEKIT_API_KEY=<key>
+LIVEKIT_API_SECRET=<secret>
+```
+
+Lệnh kiểm tra dưới đây chỉ kiểm tra định dạng cục bộ. Không gọi SSH, không xác thực key với LiveKit. Khi bỏ `--cloud-host`, script chỉ chấp nhận host EC2 cũ. Script chuyển URL thành HTTPS cho API và WSS cho trình duyệt. Nếu khai báo thêm `LIVEKIT_PUBLIC_URL`, URL đó phải dùng WSS và trùng hostname.
+
+```bash
+dir=infrastructure/app/staging-ec2
+python "$dir/upload-env.py" "$MEDIA_ENV" --livekit-only --cloud-host "$CLOUD_HOST" --check
+python -B "$dir/test_upload_env.py" -v
+```
+
+Chỉ sau khi quyết định chuyển, cấu hình [webhook Cloud](https://docs.livekit.io/home/server/webhooks/) trỏ tới `https://russra.duckdns.org/api/webhooks/livekit`, ký bằng chính key trên. Không dùng chung project của Render. Đối chiếu hostname với dashboard AWS staging trước khi chuẩn bị bản chờ. Gán `MEDIA_ENV` là đường dẫn file, `CLOUD_HOST` là hostname thuần.
+
+```bash
+python "$dir/upload-env.py" "$MEDIA_ENV" "$IP" "$INSTANCE_ID" "$KEY" --livekit-only --cloud-host "$CLOUD_HOST"
+```
+
+Lệnh SSH này tạo `/opt/datn-app/.env.backend.livekit-next` trên máy app, chỉ thay bốn biến LiveKit trong bản sao của `.env.backend`. Lệnh từ chối ghi đè bản chờ và không khởi động lại dịch vụ. Không commit hay in file này vì trong đó có cả bí mật backend. Trước khi áp dụng cần kiểm tra key bằng API LiveKit, xác nhận webhook, phòng trống và các biến khác vẫn khớp với cấu hình hiện hành. Khi chuyển, giữ một bản dự phòng của `.env.backend` chỉ root đọc được, cập nhật cả hai backend cùng lúc rồi xác minh URL join, audio, video và webhook kết thúc. Nếu cần quay lại, đợi phòng trống rồi khôi phục file trước chuyển đổi và tạo lại cả hai backend.
+
 ## Triển khai lần đầu
 
 1. Tạo instance app ở Sydney, t3.small nếu đủ điều kiện, 16 GiB gp3. Mở TCP 80, 443 công khai và 22 chỉ từ IP quản trị. Không mở cổng dịch vụ nội bộ. Cập nhật hostname DuckDNS mới về IPv4 này. Sau khi stop/start, kiểm tra lại IP, DNS, SSH và danh sách IP Atlas.
-2. Đối chiếu fingerprint SSH ed25519 với console output của EC2 trước khi lưu host key. Các lệnh sau chạy từ thư mục gốc. Đặt các biến IP, INSTANCE_ID, APP_HOST, KEY, RENDER_ENV trên máy quản trị. APP_HOST là hostname thuần. RENDER_ENV là đường dẫn tới bản xuất Render ở ngoài repo. Dùng mỗi dòng một KEY=value, không có comment cuối dòng.
+2. Đối chiếu fingerprint SSH ed25519 với console output của EC2 trước khi lưu host key. Các lệnh sau chạy từ thư mục gốc. Đặt các biến IP, INSTANCE_ID, APP_HOST, KEY, STAGING_ENV trên máy quản trị. APP_HOST là hostname thuần. STAGING_ENV là đường dẫn tới file đầy đủ dành riêng cho AWS ngoài repo. Dùng mỗi dòng một KEY=value, không có comment cuối dòng.
 3. Sau khi chủ tài khoản đồng ý [điều khoản Let's Encrypt](https://letsencrypt.org/repository/), chạy lệnh sau. Script kiểm tra instance ID và DNS trước khi cấp chứng chỉ. Kiểm tra phiên bản Docker Compose sau khi cài.
 
 ```bash
@@ -29,7 +66,7 @@ ssh -i "$KEY" -o StrictHostKeyChecking=yes "ubuntu@$IP" \
   "sudo bash bootstrap.sh '$APP_HOST' '$INSTANCE_ID' && sudo docker compose version"
 ssh -t -i "$KEY" "ubuntu@$IP" \
   "sudo certbot certonly --webroot -w /var/www/html --cert-name datn-app -d '$APP_HOST' --register-unsafely-without-email"
-python "$dir/upload-env.py" "$RENDER_ENV" "$IP" "$INSTANCE_ID" "$KEY"
+python "$dir/upload-env.py" "$STAGING_ENV" "$IP" "$INSTANCE_ID" "$KEY"
 ```
 
 4. Cho phép IP máy app /32 trên Atlas nếu cần. Thêm URI chuyển hướng Google `https://<APP_HOST>/api/auth/google/callback` và origin HTTPS của app vào CORS của bucket S3 cho các thao tác upload đang dùng. Giữ các origin cũ trong quá trình chuyển.
@@ -58,12 +95,16 @@ curl -fsS "https://$APP_HOST/api/ready"
 
 ## Vận hành
 
+Xem [T10 kiểm thử chia tải và kết nối lại](../../../docs/testing/T10-aws.md) để tái hiện bài thử tăng từ hai lên ba backend rồi rút replica tạm.
+
 Trên máy app dùng `sudo -i` rồi `cd /opt/datn-app`. Tránh in `docker compose config` vì có chứa secret. Dùng `docker compose config --quiet`, `docker compose ps`, `docker stats --no-stream` và `docker compose logs --tail 50 nginx`. Log 101 xuất hiện khi socket đóng. Dùng địa chỉ upstream để kiểm tra chia tải.
 
 ```bash
 docker compose up -d --wait --scale backend=2
 docker compose exec -T nginx nginx -t
 ```
+
+Render dùng LiveKit Cloud và dữ liệu riêng, các thay đổi trên AWS sau ngày sao chép sẽ không xuất hiện ở Render.
 
 ## CI/CD và khôi phục
 

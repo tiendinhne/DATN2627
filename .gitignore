@@ -68,6 +68,7 @@ web_modules/
 # dotenv environment variable files
 .env
 .env.*
+livekit-aws.env
 !.env.example
 
 # parcel-bundler cache (https://parceljs.org/)
@@ -158,3 +159,15 @@ playground-*.mongodb.js
 
 # Chứa secret, mỗi máy tự tạo
 scripts/dev.ps1
+
+# Khóa và sao lưu MongoDB của EC2 staging
+.mongo-keyfile
+.mongo-admin
+*.archive.gz
+
+# URL tải lên S3 tạm thời do AWS CloudShell tạo cho T14
+t14-put*.txt
+
+# Dữ liệu đo thô T11 chỉ lưu trên máy (báo cáo, summary, charts vẫn commit)
+docs/testing/T11/local/
+docs/testing/T11/sfu/
