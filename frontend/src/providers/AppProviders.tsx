@@ -9,7 +9,7 @@ function AuthRouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { token, isLoading, loggedOut } = useAuth();
-  const protectedRoots = ["/dashboard", "/rooms", "/meetings", "/profile", "/settings", "/join"];
+  const protectedRoots = ["/dashboard", "/rooms", "/meetings", "/profile", "/settings", "/join", "/support"];
   const requiresAuth = protectedRoots.some(
     (root) => pathname === root || pathname.startsWith(`${root}/`),
   );
