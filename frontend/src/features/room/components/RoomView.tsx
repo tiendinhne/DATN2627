@@ -190,8 +190,12 @@ export function RoomView({
     let hasSnapshot = false;
     let heartbeat: ReturnType<typeof setInterval> | null = null;
     let revokedTimer: ReturnType<typeof setTimeout> | null = null;
+    let connectedBefore = false;
 
     socket.on("connect", () => {
+      // Nối lại (vd backend cũ rút khỏi cụm) → room:changed phát lúc mất kết nối đã bị lỡ → tải lại REST
+      if (connectedBefore) setReloadKey((k) => k + 1);
+      connectedBefore = true;
       hasSnapshot = false;
       pendingChanges.clear();
       setOnlineUserIds(null);

@@ -43,15 +43,21 @@ function tokenExpiresAt(token: string): number {
 
 type Session = { accessToken: string; user: User };
 
-// Đổi cookie refresh lấy access token mới. Thất bại (không có cookie, hết hạn, bị thu hồi) → null
+// Lỗi tạm thời (mạng, 5xx khi backend đang rút / LB chưa bỏ instance) → chờ rồi thử lại
+const REFRESH_RETRY_MS = 2_000;
+// Lúc tải trang: thử thêm 1 lần rồi mới coi như chưa đăng nhập (spinner tối đa thêm ~2 s)
+const INITIAL_REFRESH_ATTEMPTS = 2;
+
+// Đổi cookie refresh lấy access token mới.
+// 4xx (401: không có cookie, hết hạn, bị thu hồi) → null = phiên không còn hợp lệ.
+// Lỗi mạng / 5xx → ném lỗi: phiên có thể vẫn hợp lệ, KHÔNG được coi là đăng xuất.
 async function requestRefresh(): Promise<Session | null> {
-  try {
-    const res = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
-    return res.ok ? await res.json() : null;
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
+  if (res.status >= 500) throw new Error(`Refresh lỗi tạm thời ${res.status}`);
+  return res.ok ? await res.json() : null;
 }
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Access token (15 phút) chỉ giữ trong memory (ADR-023, PROJECT_CONTEXT §5), không localStorage.
 // Refresh token nằm trong cookie httpOnly do backend đặt → mọi request auth phải gửi kèm cookie.
@@ -122,8 +128,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Mỗi lần tải trang (kể cả F5) lấy access token từ cookie refresh.
   // Dev Strict Mode gọi 2 lần cùng một cookie → backend cho lần sau đi qua nhờ ân hạn 10 giây.
+  // Lỗi tạm thời thì thử lại (vẫn hiện spinner) thay vì đẩy ngay về /login.
   useEffect(() => {
-    requestRefresh()
+    const restore = async () => {
+      for (let attempt = 1; attempt <= INITIAL_REFRESH_ATTEMPTS; attempt++) {
+        try {
+          return await requestRefresh();
+        } catch {
+          if (attempt < INITIAL_REFRESH_ATTEMPTS) await sleep(REFRESH_RETRY_MS);
+        }
+      }
+      return null; // backend vẫn không trả lời → coi như chưa đăng nhập
+    };
+    restore()
       .then(applySession)
       .finally(() => setIsLoading(false));
   }, [applySession]);
@@ -133,13 +150,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!token) return;
     const expiresAt = tokenExpiresAt(token);
     if (!expiresAt) return;
-    const refresh = () => requestRefresh().then(applySession);
-    const timer = setTimeout(refresh, Math.max(expiresAt - Date.now() - REFRESH_BEFORE_MS, 0));
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    // Lỗi tạm thời → giữ token hiện tại (còn ~60 s) và thử lại; chỉ 4xx mới xoá phiên
+    const refresh = () =>
+      requestRefresh()
+        .then(applySession)
+        .catch(() => {
+          clearTimeout(timer); // chỉ giữ 1 hẹn giờ thử lại (refresh có thể chạy song song từ visibilitychange)
+          if (!stopped) timer = setTimeout(refresh, REFRESH_RETRY_MS);
+        });
+    timer = setTimeout(refresh, Math.max(expiresAt - Date.now() - REFRESH_BEFORE_MS, 0));
     const onVisible = () => {
       if (document.visibilityState === 'visible' && expiresAt - Date.now() < REFRESH_BEFORE_MS) refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      stopped = true;
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };

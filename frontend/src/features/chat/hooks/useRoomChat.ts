@@ -163,6 +163,7 @@ export function useRoomChat({
     socket.on("connect", () => {
       socket.emit("room:subscribe", { roomId });
       setConnectionState("connected");
+      setError(""); // nối lại thành công → bỏ lỗi kết nối cũ (vd "websocket error" lúc backend rút)
       loadHistory();
     });
     socket.on("disconnect", () => {
