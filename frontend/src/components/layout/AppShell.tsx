@@ -189,7 +189,16 @@ export function AppShell({
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
               Xem hướng dẫn để bắt đầu học nhóm.
             </p>
-            <button>Tìm hiểu thêm</button>
+            {/* Mở trang Trợ giúp (/support) */}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                router.push("/support");
+              }}
+            >
+              Tìm hiểu thêm
+            </button>
           </div>
           <button
             className="nav-item mt-3"
