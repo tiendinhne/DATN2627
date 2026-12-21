@@ -1,0 +1,41 @@
+name: datn-t14
+
+# Dữ liệu giả cho bài thử ASG. Hai image đã có trên máy app.
+services:
+  mongo:
+    image: mongo:8.0@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
+    hostname: ip-172-31-35-211.ap-southeast-2.compute.internal
+    command: ["mongod", "--port", "27018", "--bind_ip_all", "--auth", "--replSet", "rs0", "--keyFile", "/run/mongo-keyfile", "--oplogSize", "64", "--wiredTigerCacheSizeGB", "0.25"]
+    ports: ["172.31.35.211:27018:27018"]
+    mem_limit: 512m
+    cpus: 0.65
+    volumes:
+      - records:/data/db
+      - config:/data/configdb
+      - type: bind
+        source: ./private/keyfile
+        target: /run/mongo-keyfile
+        read_only: true
+        bind: {create_host_path: false}
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: ["redis-server", "/run/redis.conf"]
+    ports: ["172.31.35.211:6380:6379"]
+    mem_limit: 64m
+    cpus: 0.25
+    volumes:
+      - cache:/data
+      - type: bind
+        source: ./private/redis.conf
+        target: /run/redis.conf
+        read_only: true
+        bind: {create_host_path: false}
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+
+volumes:
+  records:
+  config:
+  cache:
