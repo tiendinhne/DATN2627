@@ -597,6 +597,16 @@ export function RoomView({
         <RoomSettingsDialog
           roomName={roomName}
           description={description}
+          members={members}
+          // Ưu tiên số từ danh sách thành viên đã tải; chưa tải được thì dùng memberCount của phòng
+          memberCount={members.length || memberCount}
+          onlineCount={
+            onlineUserIds === null
+              ? null
+              : members.filter(
+                  (member) => member.userId && onlineUserIds.has(member.userId),
+                ).length
+          }
           onClose={() => setDialog(null)}
           onSave={handleSaveRoom}
           onDelete={() => setDialog("delete")}

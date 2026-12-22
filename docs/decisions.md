@@ -227,6 +227,10 @@ Nếu mất `room_finished`, API bắt đầu hoặc vào buổi học vẫn ki�
 **Rejected because:** 20 request/ngày không đủ dev + demo; SDK thêm dependency; từ chối tốn thêm 1 lượt Gemini chỉ vì 1 nhãn.
 **Lưu ý báo cáo:** ở free tier, Google dùng nội dung gửi lên để cải thiện sản phẩm (trang giá Gemini API).
 **Status:** CONFIRMED — user chốt 2026-11-11 / 2026-11-12. Spec: `docs/task/AI/ai_module_spec.md` §1 câu 1, 10–12.
+**Sửa đổi 2026-12-21 — model dự phòng `[phát sinh kỹ thuật]`:** model chính trả 503 / 429 → adapter gọi ngay `gemini-3-flash-preview` (cùng hạn 30 s, cùng schema); lỗi khác không chuyển. Mọi lần gọi gửi `thinkingConfig.thinkingLevel: 'minimal'` (mặc định của flash-lite; Gemini 3 Flash mặc định `high`). `ai_requests.model` ghi model thật sự trả lời → đếm được số lần dùng dự phòng.
+- *Lý do (đo thật 2026-12-21):* khoảng 5/10 lần gọi `gemini-3.5-flash-lite` bị 503 "high demand"; thử lại ngay vẫn 503 → user thấy "Dịch vụ AI đang lỗi" / "AI phản hồi quá lâu". Cùng lúc `3.1-flash-lite`, `3.6-flash` cũng 503, `2.5-flash-lite` đã ngừng cho user mới (404); `gemini-3-flash-preview` trả 200. Với thinking mặc định nó hết hạn 30 s; với `minimal` 3 lần đo 2,2–6,9 s, đủ schema.
+- *Giới hạn:* bản Flash free tier chỉ 5 RPM / 20 RPD (dòng Reason trên) → dự phòng chỉ cứu được lúc model chính quá tải ngắn, không thay được model chính. Bản `preview` có thể bị Google ngừng → khi đó đổi hằng `GEMINI_FALLBACK_MODEL`. Trần 12 lần/phút của hệ thống đếm theo lượt service gọi adapter, không đếm riêng lần gọi dự phòng (quota tính riêng theo model).
+- *User chọn hướng này 2026-12-21* (thay vì chỉ chờ trước khi thử lại / nâng timeout).
 
 ## ADR-035 — Presence riêng cho trang Room, không phải Meeting `[phát sinh kỹ thuật]`
 **Decision:** Presence “đang hoạt động” nghĩa là user có Socket.IO connection đã subscribe `room-page:{roomId}`. Dùng Redis Set theo room và TTL riêng theo user (60 giây), gia hạn bằng heartbeat mỗi 20 giây; khi unsubscribe/disconnect chỉ đánh offline nếu không còn socket nào của user trong room-page channel. Snapshot và thay đổi dùng envelope chuẩn qua `RealtimePublisher`.
