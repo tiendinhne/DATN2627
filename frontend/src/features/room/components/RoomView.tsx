@@ -190,12 +190,12 @@ export function RoomView({
     let hasSnapshot = false;
     let heartbeat: ReturnType<typeof setInterval> | null = null;
     let revokedTimer: ReturnType<typeof setTimeout> | null = null;
-    let connectedBefore = false;
 
     socket.on("connect", () => {
-      // Nối lại (vd backend cũ rút khỏi cụm) → room:changed phát lúc mất kết nối đã bị lỡ → tải lại REST
-      if (connectedBefore) setReloadKey((k) => k + 1);
-      connectedBefore = true;
+      // Tải lại REST ở MỌI lần connect, kể cả lần đầu: REST chạy song song với socket nên room:changed
+      // phát trước khi socket vào kênh (lần đầu, hoặc lúc nối lại khi backend cũ rút) sẽ bị lỡ.
+      // Khe hở chỉ thu hẹp còn rất nhỏ (REST và subscribe gửi gần như cùng lúc), không bịt hoàn toàn.
+      setReloadKey((k) => k + 1);
       hasSnapshot = false;
       pendingChanges.clear();
       setOnlineUserIds(null);

@@ -18,12 +18,10 @@ export function useRoomEventsKey(token: string | null) {
       transports: ["websocket"],
     });
     const bump = () => setKey((current) => current + 1);
-    // Nối lại (vd backend cũ rút khỏi cụm) → event phát lúc mất kết nối đã bị lỡ → tải lại như có event
-    let connectedBefore = false;
-    socket.on("connect", () => {
-      if (connectedBefore) bump();
-      connectedBefore = true;
-    });
+    // Tải lại ở MỌI lần connect, kể cả lần đầu: REST chạy song song với socket nên event phát trước khi
+    // socket kết nối (lần đầu, hoặc lúc nối lại khi backend cũ rút khỏi cụm) sẽ bị lỡ. Đổi lại tốn thêm
+    // 1 lượt REST mỗi lần mở trang; khe hở chỉ thu hẹp còn rất nhỏ, không bịt hoàn toàn.
+    socket.on("connect", bump);
     socket.on("room:changed", bump);
     socket.on("room:access_revoked", bump);
 

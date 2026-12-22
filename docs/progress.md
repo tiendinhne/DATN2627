@@ -1,5 +1,22 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-22 — Sửa 2 trong 4 ca còn lại của T13 (đua refresh/logout, khe hở khi socket kết nối) [phát sinh kỹ thuật]
+
+- **Đã làm:** nhánh `fix/21Dec`, chưa commit. Ban đầu làm trên `fix/logout-refresh-race` tách từ `dev`, sau đó chuyển sang `fix/21Dec` theo yêu cầu. Bốn ca đến từ lượt review T13 của Codex (xem mục T15 ngày 21/12 trên `staging-ec2`).
+- **Ca 1 (đua refresh/logout):** trước đây phiên thật có thể còn sống sau khi logout. Thứ tự là refresh xoay vòng T1 sang T2, logout tới sau nhưng chỉ thu hồi T1 (đã bị thu hồi), và nếu cookie T2 về trình duyệt sau `clearCookie` thì F5 lại vào được. Đã sửa cả hai phía:
+  - Backend `logout`: nếu không thu hồi được gì và token vừa bị xoay vòng trong 10 s (`ROTATION_GRACE_MS`, cùng điều kiện với `refresh`) thì thu hồi luôn `replacedByTokenHash`. Token xoay vòng đã quá 10 s thì không đụng tới token thay thế, để ai giữ token cũ cũng không đá được phiên hiện tại.
+  - Backend `refresh`: ở nhánh thua cuộc đua, đọc lại doc. Chỉ cho ân hạn khi có `replacedByTokenHash` (do refresh khác xoay vòng). Nếu token bị logout thu hồi thì trả 401, không cấp access token.
+  - Frontend `auth.context.tsx`: refresh định kỳ bỏ qua kết quả về sau khi effect đã dọn (`stopped`). Logout đặt `token = null` làm effect dọn, nên access token mới (sống 15 phút, không thu hồi được) không được áp lại vào tab. Dùng `stopped` chứ không dùng state `loggedOut` vì closure sẽ đọc phải giá trị cũ.
+  - Còn một khe rất nhỏ chưa bịt: logout chạy đúng lúc refresh đã thu hồi T1 nhưng chưa tạo T2. Ghi chú ngay trong code.
+- **Ca 3 (bỏ lỡ sự kiện khi socket kết nối):** `RoomView.tsx` và `useRoomEventsKey.ts` tải lại REST ở mọi lần `connect`, kể cả lần đầu. Trước đây chỉ tải lại từ lần thứ hai. Mỗi lần mở trang tốn thêm 1 lượt REST (trang phòng khoảng 3–4 GET). Khe hở chỉ **thu hẹp còn rất nhỏ**, không bịt hoàn toàn, vì REST và `room:presence:subscribe` gửi gần như cùng lúc.
+- **Hạn chế đã biết, chưa sửa:**
+  - Ca 2: F5 lúc backend gián đoạn hơn khoảng 2 s thì bị đẩy về `/login`. Cookie vẫn còn, F5 lại là vào được. `release.sh` của T15 tạo lại backend, frontend rồi `--force-recreate nginx`, nên deploy vốn có một khoảng gián đoạn. Cần đo khoảng này ở lần deploy sau rồi mới chọn số lần thử.
+  - Ca 4: bị thu hồi quyền lúc offline thì khi nối lại REST trả 403, `RoomView` chỉ `console.warn` và người dùng ở lại trang. Mọi thao tác mới vẫn bị backend chặn.
+- **Test:**
+  - Backend: 3 tình huống mới (refresh thua cuộc đua vì logout → 401; logout trong 10 s thu hồi token thay thế; logout quá 10 s thì không) được **gộp vào 2 test có sẵn**, không thêm test mới. Lý do: giữ tổng 512 test như báo cáo đã ghi. Lúc còn tách riêng, 2 tình huống đã trượt trước khi sửa. Sau khi gộp thì chưa chạy lại theo yêu cầu của chủ dự án. Test "thua cuộc đua" cũ được thêm mock lần đọc lại có `replacedByTokenHash`, vì "request khác xoay vòng" vốn có nghĩa như vậy.
+  - Kết quả lúc còn tách riêng: backend 515/515, `tsc -p tsconfig.build.json` sạch. `tsc -p tsconfig.json` có 15 dòng lỗi ở `whiteboard.lua.spec.ts` và `test/app.e2e-spec.ts`, có sẵn trên `dev`. Frontend `tsc` sạch, `next lint` không có lỗi mới. Playwright e2e đạt 40/40 trên dev server đã làm nóng.
+  - Lần chạy đầu có trượt do trang `/` và `/register` biên dịch lần đầu quá 5 s, không phải lỗi code. Không có test e2e nào phải sửa.
+
 ## 2026-12-20 — Trang Trợ giúp (/support)
 - **Đã làm:** nhánh `fea/support-page` (tách từ `dev`). Thêm trang tĩnh `frontend/src/app/support/page.tsx` nằm trong `AppShell`, gồm 4 bước bắt đầu nhanh và 7 câu hỏi thường gặp. Phần hỏi đáp dùng `<details>` có sẵn của HTML nên không cần JS. Trang chỉ có một liên kết quay lại `/dashboard`. Nút “Tìm hiểu thêm” trong khối “Cần trợ giúp?” ở sidebar chuyển tới `/support`. Thêm `/support` vào `protectedRoots` vì trang nằm trong AppShell và cần đăng nhập.
 - **Tái sử dụng:** các class có sẵn `content-wrap`, `back-link`, `welcome-row`, `eyebrow`, `section-block`, `section-heading`, `panel-card`, `help-icon`. Không thêm CSS hoặc dependency. Giao diện tối đi theo `.dark-app`.

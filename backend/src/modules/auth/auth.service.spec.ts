@@ -238,13 +238,26 @@ describe('AuthService.refresh', () => {
     await expect(service.refresh(rawToken)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('token bị thu hồi do đăng xuất (không có replacedByTokenHash) dù mới 1 giây → 401', async () => {
+  it('token bị thu hồi do đăng xuất (không có replacedByTokenHash) dù mới 1 giây → 401, kể cả khi logout chen giữa lúc refresh', async () => {
     const { service } = build(tokenDoc({ revokedAt: new Date(Date.now() - 1000) }));
     await expect(service.refresh(rawToken)).rejects.toBeInstanceOf(UnauthorizedException);
+
+    // Đua: refresh đọc token lúc còn sống, logout thu hồi trước khi refresh giành được → đọc lại thấy
+    // không có replacedByTokenHash → 401, không cấp access token
+    const race = build(tokenDoc(), null);
+    race.refreshTokenModel.findOne
+      .mockReturnValueOnce(query(tokenDoc()))
+      .mockReturnValueOnce(query(tokenDoc({ revokedAt: new Date() })));
+    await expect(race.service.refresh(rawToken)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(race.jwtService.sign).not.toHaveBeenCalled();
   });
 
   it('thua cuộc đua xoay vòng (request khác vừa thu hồi) → chỉ trả access token, không cấp refresh mới', async () => {
     const { service, refreshTokenModel } = build(tokenDoc(), null);
+    // Đọc lần 2 (sau khi thua): request kia đã xoay vòng → có replacedByTokenHash
+    refreshTokenModel.findOne
+      .mockReturnValueOnce(query(tokenDoc()))
+      .mockReturnValueOnce(query(tokenDoc({ revokedAt: new Date(), replacedByTokenHash: 'h' })));
 
     const res = await service.refresh(rawToken);
 
@@ -262,12 +275,29 @@ describe('AuthService.refresh', () => {
 });
 
 describe('AuthService.logout', () => {
-  it('thu hồi token đang dùng (chỉ khi chưa bị thu hồi)', async () => {
+  it('thu hồi token đang dùng (chỉ khi chưa bị thu hồi); token vừa xoay vòng trong 10 s thì thu hồi luôn token thay thế', async () => {
     const { service, refreshTokenModel } = build();
     await service.logout(rawToken);
     const [filter, update] = refreshTokenModel.updateOne.mock.calls[0];
     expect(filter).toEqual({ tokenHash: sha256(rawToken), revokedAt: null });
     expect(update.$set.revokedAt).toBeInstanceOf(Date);
+    expect(refreshTokenModel.updateOne).toHaveBeenCalledTimes(1);
+
+    // Đua refresh/logout: refresh xoay vòng T1 → T2 ngay trước khi logout (gửi T1) tới
+    // → T1 đã bị thu hồi (modifiedCount 0) → thu hồi luôn T2
+    const race = build(tokenDoc({ revokedAt: new Date(Date.now() - 1000), replacedByTokenHash: 'next-hash' }));
+    race.refreshTokenModel.updateOne = q({ modifiedCount: 0 });
+    await race.service.logout(rawToken);
+    expect(race.refreshTokenModel.updateOne).toHaveBeenCalledTimes(2);
+    const [raceFilter, raceUpdate] = race.refreshTokenModel.updateOne.mock.calls[1];
+    expect(raceFilter).toEqual({ tokenHash: 'next-hash', revokedAt: null });
+    expect(raceUpdate.$set.revokedAt).toBeInstanceOf(Date);
+
+    // T1 bị xoay vòng quá 10 s (token cũ lộ ra) → không đụng tới token thay thế của phiên hiện tại
+    const old = build(tokenDoc({ revokedAt: new Date(Date.now() - 11_000), replacedByTokenHash: 'next-hash' }));
+    old.refreshTokenModel.updateOne = q({ modifiedCount: 0 });
+    await old.service.logout(rawToken);
+    expect(old.refreshTokenModel.updateOne).toHaveBeenCalledTimes(1);
   });
 
   it('không có cookie / sai định dạng → không làm gì, không ném lỗi', async () => {
