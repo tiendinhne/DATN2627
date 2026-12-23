@@ -167,7 +167,3 @@ scripts/dev.ps1
 
 # URL tải lên S3 tạm thời do AWS CloudShell tạo cho T14
 t14-put*.txt
-
-# Dữ liệu đo thô T11 chỉ lưu trên máy (báo cáo, summary, charts vẫn commit)
-docs/testing/T11/local/
-docs/testing/T11/sfu/
