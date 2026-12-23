@@ -1,0 +1,40 @@
+T14_verified
+staging HTTP 200
+ Container datn-t14-mongo-1  Stopping
+ Container datn-t14-redis-1  Stopping
+ Container datn-t14-redis-1  Stopped
+ Container datn-t14-redis-1  Removing
+ Container datn-t14-mongo-1  Stopped
+ Container datn-t14-mongo-1  Removing
+ Container datn-t14-redis-1  Removed
+ Container datn-t14-mongo-1  Removed
+ Volume datn-t14_config  Removing
+ Volume datn-t14_cache  Removing
+ Volume datn-t14_records  Removing
+ Network datn-t14_default  Removing
+ Volume datn-t14_cache  Removed
+ Volume datn-t14_records  Removed
+ Volume datn-t14_config  Removed
+ Network datn-t14_default  Removed
+Sun Dec 20 16:33:40 UTC 2026
+staging HTTP 200
+datn-app-backend-1 Up 25 hours (healthy)
+datn-app-backend-2 Up 25 hours (healthy)
+datn-app-mongo-1 Up 25 hours (healthy)
+datn-app-nginx-1 Up 2 days
+datn-app-frontend-1 Up 2 days (healthy)
+datn-app-redis-1 Up 2 days (healthy)
+T14_APP_CLEAN_OK
+
+Sun Dec 20 16:37:13 UTC 2026
+sg-09d4b4d435f8c91e9
+T14_absent
+datn-app-backend-1 Up 25 hours (healthy)
+datn-app-backend-2 Up 25 hours (healthy)
+datn-app-mongo-1 Up 25 hours (healthy)
+datn-app-nginx-1 Up 2 days
+datn-app-frontend-1 Up 2 days (healthy)
+datn-app-redis-1 Up 2 days (healthy)
+staging HTTP 200
+ALB_DNS_absent
+T14_bucket HEAD 404
