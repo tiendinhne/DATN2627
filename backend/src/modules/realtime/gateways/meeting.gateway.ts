@@ -18,6 +18,7 @@ import { IsMongoId, validate } from 'class-validator';
 import { Namespace, Socket } from 'socket.io';
 import { Types } from 'mongoose';
 import { ChatService } from '../../chat/chat.service.js';
+import { ChatPinDto } from '../../chat/dto/chat-pin.dto.js';
 import { ChatSendDto } from '../../chat/dto/chat-send.dto.js';
 import { ChatTypingDto } from '../../chat/dto/chat-typing.dto.js';
 import { RoomAccessService } from '../../room-members/room-access.service.js';
@@ -133,6 +134,15 @@ export class MeetingGateway
       const dto = await this.validatePayload(RoomIdDto, data);
       await this.roomAccess.assertRoomAccess(socket.data.userId, dto.roomId);
       await socket.join(`room:${dto.roomId}`);
+      // Gửi kèm danh sách tin ghim — reconnect cũng subscribe lại nên luôn nhận bản mới (thay cho REST)
+      this.publisher.publishChatPins(
+        {
+          actorId: socket.data.userId,
+          roomId: dto.roomId,
+          items: await this.chat.listPinned(dto.roomId),
+        },
+        socket,
+      );
     } catch (error) {
       this.sendExpectedError(socket, error);
     }
@@ -284,6 +294,23 @@ export class MeetingGateway
         displayName: socket.data.displayName,
         roomId: dto.roomId,
         isTyping: dto.isTyping,
+      });
+    } catch (error) {
+      this.sendExpectedError(socket, error);
+    }
+  }
+
+  // Ghim / bỏ ghim tin nhắn — ChatService kiểm HOST + giới hạn 3; có thay đổi thì phát cả danh sách
+  @SubscribeMessage('chat:pin')
+  async handleChatPin(socket: Socket, data: unknown) {
+    try {
+      const dto = await this.validatePayload(ChatPinDto, data);
+      const items = await this.chat.setPinned(socket.data.userId, dto);
+      if (!items) return;
+      this.publisher.publishChatPins({
+        actorId: socket.data.userId,
+        roomId: dto.roomId,
+        items,
       });
     } catch (error) {
       this.sendExpectedError(socket, error);

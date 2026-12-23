@@ -1,7 +1,17 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, MessageCircle, Paperclip, Search, Send, Video, X } from "lucide-react";
+import {
+  AlertCircle,
+  MessageCircle,
+  Paperclip,
+  Pin,
+  PinOff,
+  Search,
+  Send,
+  Video,
+  X,
+} from "lucide-react";
 import { useRoomChat } from "../hooks/useRoomChat";
 import {
   chatService,
@@ -16,11 +26,16 @@ interface RoomChatProps {
   roomId: string;
   token: string | null;
   currentUserId?: string;
+  // Chỉ để ẩn/hiện nút ghim — backend mới là nơi kiểm quyền HOST
+  isHost?: boolean;
 }
 
 type RoomChatFilter = "all" | "room" | "meeting";
 
-export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
+// Khớp giới hạn ở backend (ChatService.MAX_PINNED_MESSAGES)
+const MAX_PINNED_MESSAGES = 3;
+
+export function RoomChat({ roomId, token, currentUserId, isHost = false }: RoomChatProps) {
   const [inputText, setInputText] = useState("");
   const [messageFilter, setMessageFilter] = useState<RoomChatFilter>("all");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -44,7 +59,9 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
     connectionState,
     isUploading,
     typingUsers,
+    pinnedMessages,
     setTyping,
+    setPinned,
     sendMessage,
     sendFile,
     loadMessagesAround,
@@ -53,7 +70,10 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
     token,
     currentUserId,
     typingEnabled: true,
+    pinsEnabled: true,
   });
+  const pinnedIds = new Set(pinnedMessages.map((message) => message.id));
+  const pinsFull = pinnedMessages.length >= MAX_PINNED_MESSAGES;
   const visibleMessages = messages.filter((message) => {
     if (messageFilter === "all") return true;
     return messageFilter === "meeting"
@@ -234,6 +254,17 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
     }
   };
 
+  // Bấm tin ghim → tải đoạn chat quanh tin đó rồi cuộn tới (dùng lại cơ chế "around" của tìm kiếm)
+  const handleOpenPinned = async (messageId: string) => {
+    pendingJumpIdRef.current = messageId;
+    setHighlightedMessageId(messageId);
+    try {
+      await loadMessagesAround(messageId);
+    } catch {
+      pendingJumpIdRef.current = null;
+    }
+  };
+
   return (
     <section className="panel-card room-chat-card">
       <div className="room-chat-header">
@@ -340,6 +371,30 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
           </button>
         ))}
       </div>
+      {pinnedMessages.length > 0 && (
+        <div className="room-chat-pins" aria-label="Tin đã ghim">
+          {pinnedMessages.map((message) => (
+            <div className="room-chat-pin" key={message.id}>
+              <Pin size={13} aria-hidden="true" />
+              <button type="button" onClick={() => void handleOpenPinned(message.id)}>
+                <strong>{message.name}:</strong>{" "}
+                {message.text || message.file?.originalName || "Tin nhắn"}
+              </button>
+              {isHost && (
+                <button
+                  type="button"
+                  className="room-chat-pin-remove"
+                  aria-label="Bỏ ghim"
+                  title="Bỏ ghim"
+                  onClick={() => setPinned(message.id, false)}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="room-chat-list" ref={messageListRef}>
         {visibleMessages.length === 0 ? (
          <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-16 text-center">
@@ -411,21 +466,43 @@ export function RoomChat({ roomId, token, currentUserId }: RoomChatProps) {
                         <strong>{message.name}</strong>
                       </p>
                     )}
-                    <div
-                      className={`room-message-bubble${message.file && !message.text ? " file-only" : ""}`}
-                    >
-                      {message.text && (
-                        <span className="chat-message-text">{message.text}</span>
+                    {/* Bong bóng + nút ghim chung một hàng → nút nằm sát cạnh tin nhắn */}
+                    <div className="room-message-row">
+                      <div
+                        className={`room-message-bubble${message.file && !message.text ? " file-only" : ""}`}
+                      >
+                        {message.text && (
+                          <span className="chat-message-text">{message.text}</span>
+                        )}
+                        {message.file && (
+                          <ChatFileAttachment
+                            token={token}
+                            roomId={roomId}
+                            file={message.file}
+                            galleryImages={galleryImages}
+                          />
+                        )}
+                        <time className="chat-message-time">{message.time}</time>
+                      </div>
+                      {/* Nút ghim chỉ hiện với HOST, khi di chuột vào hàng tin nhắn */}
+                      {isHost && (
+                        <button
+                          type="button"
+                          className="room-message-pin"
+                          disabled={!pinnedIds.has(message.id) && pinsFull}
+                          aria-label={pinnedIds.has(message.id) ? "Bỏ ghim tin nhắn" : "Ghim tin nhắn"}
+                          title={
+                            pinnedIds.has(message.id)
+                              ? "Bỏ ghim"
+                              : pinsFull
+                                ? `Tối đa ${MAX_PINNED_MESSAGES} tin nhắn được ghim`
+                                : "Ghim tin nhắn"
+                          }
+                          onClick={() => setPinned(message.id, !pinnedIds.has(message.id))}
+                        >
+                          {pinnedIds.has(message.id) ? <PinOff size={14} /> : <Pin size={14} />}
+                        </button>
                       )}
-                      {message.file && (
-                        <ChatFileAttachment
-                          token={token}
-                          roomId={roomId}
-                          file={message.file}
-                          galleryImages={galleryImages}
-                        />
-                      )}
-                      <time className="chat-message-time">{message.time}</time>
                     </div>
                   </div>
                 </article>

@@ -104,10 +104,12 @@ export function ChatFileAttachment({
     }
 
     try {
+      // download = true → link attachment, trình duyệt tải luôn thay vì mở ảnh
       const downloadUrl = await chatService.getDownloadUrl(
         token,
         roomId,
-        file.id
+        file.id,
+        true
       );
       const link = document.createElement("a");
       link.href = downloadUrl;

@@ -10,6 +10,8 @@ export interface ObjectStoragePort {
     key: string;
     mimeType: string;
     fileName: string;
+    // true = ép tải về (attachment) kể cả ảnh; mặc định ảnh inline để xem trước
+    download?: boolean;
   }): Promise<string>;
   headObject(
     key: string,

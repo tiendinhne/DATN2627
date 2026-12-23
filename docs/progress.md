@@ -1,5 +1,32 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-23 — Nút tải xuống ảnh trong chat tải luôn; chấm đỏ tab Trò chuyện [phát sinh kỹ thuật]
+
+- **Tải xuống ảnh:** trước đây bấm tải xuống ảnh thì mở link ảnh, vì URL ký `inline` và `<a download>` bị bỏ qua với link khác origin (S3). Thêm query `download=1` cho `GET /rooms/:roomId/files/:fileId/download-url` (`DownloadUrlQueryDto`, chỉ nhận `1`) → adapter ký `attachment`. Port `ObjectStoragePort.createDownloadUrl` thêm `download?` (avatar không đổi). Frontend: `getDownloadUrl(..., true)` cho nút tải xuống; ảnh xem trước giữ inline. Chọn cách này thay vì tải blob ở frontend: không nạp cả file vào RAM, có thanh tiến trình của trình duyệt, không phụ thuộc CORS GET của bucket ở từng môi trường.
+- **Chấm đỏ tab Trò chuyện:** socket trang phòng (`RoomView`) `room:subscribe` thêm để nghe `chat:new`; tin của người khác khi đang ở tab khác → chấm đỏ, mở tab thì tắt. Chỉ tính tin đến lúc trang đang mở (không lưu mốc đã đọc).
+- **Kiểm tra:** 4 test mới (1 service, 3 adapter — ký presigned offline bằng credential giả), 2 test `download = true` trượt trước khi code. Backend 534/534, build sạch; frontend `tsc --noEmit` sạch. Chưa thử trên trình duyệt.
+
+## 2026-12-23 — Ghim tin nhắn Room Chat (tối đa 3, chỉ HOST) [phát sinh kỹ thuật]
+
+- **Đã làm:** nhánh `staging-ec2`, chưa commit. Spec/plan: `docs/task/chat/pinned-messages-spec-plan.md`, ADR-045.
+  - Backend: `RoomAction.PIN_MESSAGE` (HOST); `messages.pinnedAt` / `pinnedBy` + partial index `{ roomId, pinnedAt }`; `ChatService.listPinned` / `setPinned` (kiểm HOST, tin thuộc Room và chưa xoá, tối đa 3, đếm lại sau khi ghim để chặn 2 tab bấm cùng lúc); DTO `ChatPinDto`; gateway `chat:pin`, `room:subscribe` gửi kèm danh sách ghim; `RealtimePublisher.publishChatPins`.
+  - Frontend: `useRoomChat` thêm cờ `pinsEnabled`, state `pinnedMessages`, hàm `setPinned`; `RoomChat` có thanh "Tin đã ghim" (bấm để nhảy tới tin, dùng lại `around`), nút ghim khi hover (chỉ HOST, đủ 3 thì vô hiệu); `RoomView` truyền `isHost`. CSS có chế độ night.
+- **Quyết định lúc thiết kế:** bỏ REST `GET /messages/pinned` đã định ban đầu, gửi danh sách ngay sau `room:subscribe` (ít hơn 1 vòng HTTP mỗi lần mở tab / reconnect). Ghim đi qua gateway vì `RealtimeModule` đã import `ChatModule`, `ChatService` gọi publisher sẽ tạo vòng import.
+- **Tài liệu:** PROJECT_CONTEXT §9, `docs/api/endpoint.md` (mục Socket.IO chat), `docs/database/DB_DESIGN.md` C.7 + bảng index, ADR-045.
+- **Kiểm tra:** 12 test mới (8 service, 4 gateway — gồm 2 test cho `room:subscribe`) đã trượt trước khi code. Sau khi code: backend `npx vitest run` 530/530, `npm run build` sạch; frontend `tsc --noEmit` sạch, `npm run build` qua. **Chưa thử trên trình duyệt**, chưa thử với `--scale backend=2`.
+
+## 2026-12-23 — Chỉnh giao diện meeting [phát sinh kỹ thuật]
+
+- **Đã làm:** nhánh `staging-ec2`, chưa commit. Chỉ frontend (`MeetingWorkspace.tsx`, `VideoRail.tsx`, `globals.css`), không đổi API / schema / realtime.
+  - Kéo đổi độ rộng panel bên phải (278px → 45% màn hình, tối đa 560px) và video-rail (150px → 35%, tối đa 420px). Độ rộng không lưu.
+  - Video-rail chia cột theo độ rộng, ô 4:3; ≤3 track thì một cột. Chiều cao ô tối đa 35vh (rail) / 70vh (lưới).
+  - `chat-context` trong panel meeting luôn dùng màu tối (panel luôn nền tối).
+  - ≤760px: panel mở thì `meeting-body` chừa `padding-right: 250px`, stage không bị che; ≤480px không chừa.
+  - Ở chế độ lưới bấm ghim một ô → về chế độ tự động.
+  - Nút `destructive-outline` có style night.
+  - Đã thêm rồi gỡ nút ẩn/hiện bảng vẽ theo yêu cầu — không còn trong code.
+- **Kiểm tra:** `tsc --noEmit` sạch. Chưa xem trên trình duyệt.
+
 ## 2026-12-22 — Sửa 2 trong 4 ca còn lại của T13 (đua refresh/logout, khe hở khi socket kết nối) [phát sinh kỹ thuật]
 
 - **Đã làm:** nhánh `fix/21Dec`, chưa commit. Ban đầu làm trên `fix/logout-refresh-race` tách từ `dev`, sau đó chuyển sang `fix/21Dec` theo yêu cầu. Bốn ca đến từ lượt review T13 của Codex (xem mục T15 ngày 21/12 trên `staging-ec2`).

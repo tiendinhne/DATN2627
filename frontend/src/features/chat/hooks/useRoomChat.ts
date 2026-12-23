@@ -12,6 +12,11 @@ interface ChatEnvelope {
   data: { message: BackendChatMessage };
 }
 
+interface ChatPinsEnvelope {
+  roomId: string;
+  data: { items: unknown[] };
+}
+
 interface ChatTypingEnvelope {
   actorId: string;
   roomId: string;
@@ -72,6 +77,7 @@ export function useRoomChat({
   currentUserId,
   meetingId,
   typingEnabled = false,
+  pinsEnabled = false,
   readOnly = false,
 }: {
   token: string | null;
@@ -79,9 +85,12 @@ export function useRoomChat({
   currentUserId?: string;
   meetingId?: string;
   typingEnabled?: boolean;
+  // Tin ghim chỉ dùng ở Room Chat (Meeting Chat bỏ qua chat:pins_changed)
+  pinsEnabled?: boolean;
   readOnly?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pinnedMessages, setPinnedMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState("");
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [connectionState, setConnectionState] =
@@ -113,11 +122,13 @@ export function useRoomChat({
       setIsLoadingHistory(false);
       setConnectionState("unavailable");
       setTypingUsers([]);
+      setPinnedMessages([]);
       return;
     }
 
     let cancelled = false;
     setMessages([]);
+    setPinnedMessages([]);
     setError("");
     setIsLoadingHistory(readOnly);
 
@@ -197,6 +208,22 @@ export function useRoomChat({
       );
     });
 
+    // Server gửi toàn bộ danh sách ghim: lúc room:subscribe (kể cả reconnect) và sau mỗi lần HOST ghim / bỏ ghim
+    if (pinsEnabled) {
+      socket.on("chat:pins_changed", (event: unknown) => {
+        if (!event || typeof event !== "object") return;
+        const envelope = event as Partial<ChatPinsEnvelope>;
+        const items = envelope.data?.items;
+        if (envelope.roomId !== roomId || !Array.isArray(items)) return;
+        setPinnedMessages(
+          items
+            .filter(isBackendChatMessage)
+            .filter((message) => message.roomId === roomId)
+            .map((message) => toChatMessage(message, currentUserId ?? "")),
+        );
+      });
+    }
+
     const clearTypingUsers = () => {
       for (const timer of typingTimersRef.current.values()) clearTimeout(timer);
       typingTimersRef.current.clear();
@@ -260,7 +287,20 @@ export function useRoomChat({
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
-  }, [hasToken, roomId, currentUserId, meetingId, typingEnabled, readOnly]);
+  }, [hasToken, roomId, currentUserId, meetingId, typingEnabled, pinsEnabled, readOnly]);
+
+  // Ghim / bỏ ghim — backend kiểm HOST + tối đa 3 tin; lỗi về qua event "error"
+  const setPinned = useCallback(
+    (messageId: string, pinned: boolean) => {
+      const socket = socketRef.current;
+      if (!socket?.connected || !roomId) {
+        setError("Chat chưa kết nối. Vui lòng thử lại.");
+        return;
+      }
+      socket.emit("chat:pin", { roomId, messageId, pinned });
+    },
+    [roomId],
+  );
 
   const setTyping = useCallback(
     (isTyping: boolean) => {
@@ -369,7 +409,9 @@ export function useRoomChat({
     connectionState,
     isUploading,
     typingUsers,
+    pinnedMessages,
     setTyping,
+    setPinned,
     sendMessage,
     sendFile,
     loadMessagesAround,

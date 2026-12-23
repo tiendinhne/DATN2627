@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
@@ -53,6 +53,13 @@ export function RoomView({
   const { token, user, isLoading: isAuthLoading } = useAuth();
 
   const [tab, setTab] = useState("Tổng quan");
+  // Chấm đỏ ở tab Trò chuyện: có tin mới của người khác khi đang ở tab khác (chỉ trong lúc mở trang, không lưu)
+  const [hasUnreadChat, setHasUnreadChat] = useState(false);
+  const tabRef = useRef(tab);
+  useEffect(() => {
+    tabRef.current = tab;
+    if (tab === "Trò chuyện") setHasUnreadChat(false);
+  }, [tab]);
   const [backendRoom, setBackendRoom] = useState<BackendRoom | null>(null);
   // Giá trị rỗng tới khi GET /rooms/:id trả về — không hiện dữ liệu mẫu
   const [roomName, setRoomName] = useState("");
@@ -200,6 +207,8 @@ export function RoomView({
       pendingChanges.clear();
       setOnlineUserIds(null);
       socket.emit("room:presence:subscribe", { roomId });
+      // Vào kênh room:{roomId} để nghe chat:new cho chấm đỏ tab Trò chuyện
+      socket.emit("room:subscribe", { roomId });
       if (heartbeat) clearInterval(heartbeat);
       heartbeat = setInterval(() => {
         socket.emit("room:presence:heartbeat", { roomId });
@@ -265,6 +274,18 @@ export function RoomView({
       const envelope = event as { roomId?: unknown };
       if (envelope.roomId === roomId) setReloadKey((k) => k + 1);
     });
+    // Tin mới của người khác khi không ở tab Trò chuyện → bật chấm đỏ
+    socket.on("chat:new", (event: unknown) => {
+      if (!event || typeof event !== "object") return;
+      const envelope = event as { roomId?: unknown; actorId?: unknown };
+      if (
+        envelope.roomId === roomId &&
+        envelope.actorId !== user?.id &&
+        tabRef.current !== "Trò chuyện"
+      ) {
+        setHasUnreadChat(true);
+      }
+    });
     // Bị kick / tự rời / phòng giải tán → báo lý do rồi về danh sách phòng
     socket.on("room:access_revoked", (event: unknown) => {
       if (!event || typeof event !== "object") return;
@@ -288,10 +309,11 @@ export function RoomView({
       if (revokedTimer) clearTimeout(revokedTimer);
       if (socket.connected) {
         socket.emit("room:presence:unsubscribe", { roomId });
+        socket.emit("room:unsubscribe", { roomId });
       }
       socket.disconnect();
     };
-  }, [token, roomId, router]);
+  }, [token, roomId, router, user?.id]);
 
   // Bắt đầu cuộc họp mới
   const handleStartMeeting = async (titleInput: string, choices: LocalUserChoices) => {
@@ -503,6 +525,9 @@ export function RoomView({
             type="button"
           >
             {item === "Thành viên" && pendingRequestCount > 0 ? `${item} · ${pendingRequestCount} chờ duyệt` : item}
+            {item === "Trò chuyện" && hasUnreadChat && (
+              <span className="tab-unread-dot" aria-label="Có tin nhắn mới" />
+            )}
           </button>
         ))}
       </nav>
@@ -540,7 +565,12 @@ export function RoomView({
       )}
 
       {tab === "Trò chuyện" && (
-        <RoomChat roomId={roomId} token={token} currentUserId={user?.id} />
+        <RoomChat
+          roomId={roomId}
+          token={token}
+          currentUserId={user?.id}
+          isHost={role === "owner"}
+        />
       )}
 
       {tab === "Cuộc họp" && (
