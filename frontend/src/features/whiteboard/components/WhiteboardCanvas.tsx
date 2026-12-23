@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 // CSS bắt buộc của Excalidraw (README của thư viện)
 import "@excalidraw/excalidraw/index.css";
@@ -28,6 +28,8 @@ interface WhiteboardCanvasProps {
   onAiChange?: (ai: WhiteboardAi) => void;
   // Giơ tay + cảm xúc đi chung socket bảng vẽ → báo lên MeetingWorkspace (spec reaction §4)
   onLiveChange?: (live: MeetingLive) => void;
+  // Có onOpen = ô xem trước ở chế độ lưới: chỉ xem, không vẽ; bấm vào thì mở bảng vẽ để vẽ
+  onOpen?: () => void;
 }
 
 // Không đặt langCode="vi-VN": Excalidraw 0.18.1 mới dịch 49% tiếng Việt, dưới ngưỡng 85% nên tự rơi về tiếng Anh
@@ -38,6 +40,7 @@ export function WhiteboardCanvas({
   meetingId,
   onAiChange,
   onLiveChange,
+  onOpen,
 }: WhiteboardCanvasProps) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const { onChange, onPointerUpdate, notice, clearNotice, ai, live } = useWhiteboardSync({ token, meetingId, api });
@@ -59,8 +62,22 @@ export function WhiteboardCanvas({
     clearNotice();
   }, [api, notice, clearNotice]);
 
+  // Menu của Excalidraw giới hạn chiều cao theo cả màn hình (100vh - 150px) → nhúng trong khung
+  // nhỏ hơn màn hình thì menu tràn xuống dưới và bị cắt. Đo chiều cao khung bảng vẽ, đưa vào
+  // biến CSS --wb-height để globals.css giới hạn menu theo khung (tự đo lại khi đổi cỡ cửa sổ/mở panel)
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => {
+      box.style.setProperty("--wb-height", `${box.clientHeight}px`);
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="whiteboard" hidden={hidden}>
+    <div className="whiteboard" hidden={hidden} ref={boxRef}>
       <Excalidraw
         excalidrawAPI={setApi}
         theme={dark ? "dark" : "light"}
@@ -70,7 +87,22 @@ export function WhiteboardCanvas({
         // AI của đồ án là module riêng → tắt hộp thoại text-to-diagram / magicframe của Excalidraw
         aiEnabled={false}
         UIOptions={UI_OPTIONS}
+        // Ô xem trước: chế độ xem của Excalidraw (ẩn thanh công cụ, không sửa được); vẫn nhận đồng bộ realtime
+        viewModeEnabled={Boolean(onOpen)}
       />
+      {onOpen && (
+        // Lớp phủ trong suốt chặn thao tác trên ô nhỏ; bấm → mở bảng vẽ (MeetingWorkspace chuyển về giao diện mặc định)
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label="Mở bảng vẽ để vẽ"
+          className="absolute inset-0 z-50 flex cursor-pointer items-end justify-center bg-transparent p-3"
+        >
+          <span className="rounded-full bg-slate-900/80 px-3 py-1 text-xs font-medium text-white">
+            Bấm để mở bảng vẽ
+          </span>
+        </button>
+      )}
     </div>
   );
 }

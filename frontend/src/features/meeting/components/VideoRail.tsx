@@ -80,7 +80,13 @@ export function LiveVideoRail({
     viewMode === "grid" ? "participant-tile meeting-grid-empty" : "p-3 text-center text-xs text-slate-400";
 
   return (
-    <Container className={viewMode === "grid" ? "meeting-grid-items" : "video-rail"}>
+    <Container
+      className={
+        viewMode === "grid"
+          ? "meeting-grid-items"
+          : `video-rail${tracks.length <= 3 ? " few" : ""}` // ≤3 người: ô rộng bằng cả cột
+      }
+    >
       {viewMode === "auto" && (
         <div className="rail-title">
           <span>Người tham gia ({tracks.length})</span>

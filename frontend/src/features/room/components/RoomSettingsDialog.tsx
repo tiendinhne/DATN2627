@@ -3,10 +3,15 @@
 import { useState } from "react";
 import { Settings, Trash2, Users } from "lucide-react";
 import { Modal } from "@/components/common/Modal";
+import type { RoomMember } from "../types";
 
 interface RoomSettingsDialogProps {
   roomName: string;
   description: string;
+  members: RoomMember[];
+  memberCount: number;
+  // null = chưa có dữ liệu presence từ Socket.IO → ẩn dòng "đang trực tuyến"
+  onlineCount: number | null;
   onClose: () => void;
   onSave: (name: string, description: string) => void;
   onDelete: () => void;
@@ -15,12 +20,18 @@ interface RoomSettingsDialogProps {
 export function RoomSettingsDialog({
   roomName,
   description,
+  members,
+  memberCount,
+  onlineCount,
   onClose,
   onSave,
   onDelete,
 }: RoomSettingsDialogProps) {
   const [name, setName] = useState(roomName);
   const [details, setDetails] = useState(description);
+  // Hiện tối đa 3 avatar thật, còn lại gộp thành "+N"
+  const shownMembers = members.slice(0, 3);
+  const extraCount = members.length - shownMembers.length;
 
   return (
     <Modal
@@ -74,13 +85,30 @@ export function RoomSettingsDialog({
           </div>
           <div className="settings-members-summary">
             <span className="avatar-stack">
-              <span>AN</span>
-              <span>MA</span>
-              <span>QH</span>
+              {shownMembers.map((member) => (
+                <span
+                  key={member.userId ?? member.email}
+                  className="overflow-hidden"
+                  title={member.name}
+                >
+                  {member.avatarUrl ? (
+                    <img
+                      src={member.avatarUrl}
+                      alt={member.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    member.initials
+                  )}
+                </span>
+              ))}
+              {extraCount > 0 && <span>+{extraCount}</span>}
             </span>
             <p>
-              <strong>5 thành viên</strong>
-              <small>3 người đang trực tuyến</small>
+              <strong>{memberCount} thành viên</strong>
+              {onlineCount !== null && (
+                <small>{onlineCount} người đang trực tuyến</small>
+              )}
             </p>
           </div>
         </section>

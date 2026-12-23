@@ -36,6 +36,13 @@ export class Message {
 
   @Prop({ type: Date, required: false, default: null })
   deletedAt?: Date | null;
+
+  // Ghim tin nhắn (chỉ HOST, tối đa 3 tin / Room) — null = không ghim
+  @Prop({ type: Date, default: null })
+  pinnedAt?: Date | null;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', default: null })
+  pinnedBy?: Types.ObjectId | null;
 }
 
 export const MessageSchema = SchemaFactory.createForClass(Message);
@@ -48,4 +55,10 @@ MessageSchema.index({ roomId: 1, clientMsgId: 1 }, { unique: true });
 MessageSchema.index(
   { meetingId: 1, createdAt: -1 },
   { partialFilterExpression: { meetingId: { $type: 'objectId' } } },
+);
+// Tin ghim của Room — chỉ index tin đang ghim (tối đa 3 / Room) nên index rất nhỏ.
+// Query phải có điều kiện pinnedAt: { $type: 'date' } thì Mongo mới dùng index này
+MessageSchema.index(
+  { roomId: 1, pinnedAt: -1 },
+  { partialFilterExpression: { pinnedAt: { $type: 'date' } } },
 );
