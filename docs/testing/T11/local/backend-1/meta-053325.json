@@ -1,0 +1,15 @@
+﻿{
+    "backendImage":  "sha256:fdf27ca652cbb130c16f9c3b2f4ffdbbdac2a9ddf2a3e7b5aecfddd18614d5fc",
+    "dockerMemBytes":  "3551612928",
+    "node":  "v22.16.0",
+    "dockerCpus":  "16",
+    "replicas":  1,
+    "containers":  [
+                       "datn-t11-48219-backend-1 datn-app-backend:staging Up 10 minutes (healthy)",
+                       "datn-t11-48219-livekit-1 livekit/livekit-server:v1.13.7 Up 11 minutes",
+                       "datn-t11-48219-mongo-1 mongo:7 Up 11 minutes (healthy)",
+                       "datn-t11-48219-nginx-1 nginx:1.28.0-alpine Up 10 minutes",
+                       "datn-t11-48219-redis-1 redis:7-alpine Up 11 minutes"
+                   ],
+    "startedAt":  "2026-12-20T05:33:18.0445319Z"
+}

@@ -1,0 +1,3 @@
+{"round":1,"startedAt":"2026-12-20T05:33:30.752Z","endedAt":"2026-12-20T05:33:50.848Z","concurrency":10,"durationS":20,"total":1348,"ok":1348,"errors":0,"status":{"200":1348},"errorRate":0,"rps":67.4,"p50_ms":129.6,"p95_ms":269.7,"max_ms":554}
+{"round":2,"startedAt":"2026-12-20T05:33:52.853Z","endedAt":"2026-12-20T05:34:13.000Z","concurrency":10,"durationS":20,"total":1224,"ok":1224,"errors":0,"status":{"200":1224},"errorRate":0,"rps":61.2,"p50_ms":147.1,"p95_ms":306.3,"max_ms":391.1}
+{"round":3,"startedAt":"2026-12-20T05:34:15.008Z","endedAt":"2026-12-20T05:34:35.082Z","concurrency":10,"durationS":20,"total":1978,"ok":1978,"errors":0,"status":{"200":1978},"errorRate":0,"rps":98.9,"p50_ms":85.4,"p95_ms":198.8,"max_ms":297.7}

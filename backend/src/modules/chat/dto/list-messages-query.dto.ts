@@ -32,6 +32,13 @@ export class ListMessagesQueryDto {
   around?: string;
 }
 
+// GET /rooms/:roomId/files/:fileId/download-url?download=1 — nút tải xuống ép attachment
+export class DownloadUrlQueryDto {
+  @IsOptional()
+  @IsIn(['1'])
+  download?: '1';
+}
+
 export class SearchMessagesQueryDto {
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim() : value,

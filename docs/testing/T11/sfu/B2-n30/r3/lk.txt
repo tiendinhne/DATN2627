@@ -1,0 +1,140 @@
+created t11-b2-n30-r3-064230
+start 2026-12-20T06:42:41Z url=wss://datn2627-rtc.duckdns.org room=t11-b2-n30-r3-064230 args=--video-publishers 1 --subscribers 30 --video-resolution high --video-codec h264 --layout speaker
+Using url, api-key, api-secret from environment
+Starting load test with 1 video publishers, 30 subscribers, room: t11-b2-n30-r3-064230
+publishing simulcast video track - oddoi_pub_0
+subscribed to track oddoi_1 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_2 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_3 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_4 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_5 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_6 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_7 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_8 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_9 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_10 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_11 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_12 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_13 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_14 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_15 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_16 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_17 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_18 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_19 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_20 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_21 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_22 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_23 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_24 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_25 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_26 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_27 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_28 TR_VCRzst4RwWojbL video 1/1
+subscribed to track oddoi_29 TR_VCRzst4RwWojbL video 1/1
+Finished connecting to room, waiting 1m0s
+subscribed to track oddoi_30 TR_VCRzst4RwWojbL video 1/1
+
+Track loading:
+┌────────┬───────────────────┬───────┬───────┬─────────┬───────────┐
+│ Tester │ Track             │ Kind  │ Pkts. │ Bitrate │ Pkt. Loss │
+├────────┼───────────────────┼───────┼───────┼─────────┼───────────┤
+│ Sub 0  │ TR_VCRzst4RwWojbL │ video │ 10290 │ 1.3mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 1  │ TR_VCRzst4RwWojbL │ video │ 10289 │ 1.3mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 10 │ TR_VCRzst4RwWojbL │ video │ 10271 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 11 │ TR_VCRzst4RwWojbL │ video │ 10269 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 12 │ TR_VCRzst4RwWojbL │ video │ 10267 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 13 │ TR_VCRzst4RwWojbL │ video │ 10265 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 14 │ TR_VCRzst4RwWojbL │ video │ 10263 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 15 │ TR_VCRzst4RwWojbL │ video │ 10261 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 16 │ TR_VCRzst4RwWojbL │ video │ 10259 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 17 │ TR_VCRzst4RwWojbL │ video │ 10257 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 18 │ TR_VCRzst4RwWojbL │ video │ 10255 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 19 │ TR_VCRzst4RwWojbL │ video │ 10259 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 2  │ TR_VCRzst4RwWojbL │ video │ 10287 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 20 │ TR_VCRzst4RwWojbL │ video │ 10251 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 21 │ TR_VCRzst4RwWojbL │ video │ 9687  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 22 │ TR_VCRzst4RwWojbL │ video │ 9691  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 23 │ TR_VCRzst4RwWojbL │ video │ 9683  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 24 │ TR_VCRzst4RwWojbL │ video │ 9687  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 25 │ TR_VCRzst4RwWojbL │ video │ 9679  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 26 │ TR_VCRzst4RwWojbL │ video │ 9677  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 27 │ TR_VCRzst4RwWojbL │ video │ 9675  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 28 │ TR_VCRzst4RwWojbL │ video │ 9673  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 29 │ TR_VCRzst4RwWojbL │ video │ 9671  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 3  │ TR_VCRzst4RwWojbL │ video │ 10285 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 4  │ TR_VCRzst4RwWojbL │ video │ 10289 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 5  │ TR_VCRzst4RwWojbL │ video │ 10281 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 6  │ TR_VCRzst4RwWojbL │ video │ 10285 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 7  │ TR_VCRzst4RwWojbL │ video │ 10277 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 8  │ TR_VCRzst4RwWojbL │ video │ 10275 │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 9  │ TR_VCRzst4RwWojbL │ video │ 10279 │ 1.4mbps │ 0 (0%)    │
+└────────┴───────────────────┴───────┴───────┴─────────┴───────────┘
+
+Subscriber summaries:
+┌────────┬────────┬────────────────────────┬─────────────────┬───────┐
+│ Tester │ Tracks │ Bitrate                │ Total Pkt. Loss │ Error │
+├────────┼────────┼────────────────────────┼─────────────────┼───────┤
+│ Sub 0  │ 1/1    │ 1.3mbps                │ 0 (0%)          │ -     │
+│ Sub 1  │ 1/1    │ 1.3mbps                │ 0 (0%)          │ -     │
+│ Sub 10 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 11 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 12 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 13 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 14 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 15 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 16 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 17 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 18 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 19 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 2  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 20 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 21 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 22 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 23 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 24 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 25 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 26 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 27 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 28 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 29 │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 3  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 4  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 5  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 6  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 7  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 8  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 9  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Total  │ 30/30  │ 39.7mbps (1.3mbps avg) │ 0 (0%)          │ 0     │
+└────────┴────────┴────────────────────────┴─────────────────┴───────┘
+end 2026-12-20T06:43:47Z lk_exit=0
+deleted t11-b2-n30-r3-064230

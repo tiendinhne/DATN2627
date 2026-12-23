@@ -948,6 +948,13 @@ button.brand {
   box-shadow: 0 16px 38px #26304924
 }
 
+/* Menu cuộc họp ở hàng cuối danh sách: xổ lên trên để không đẩy khung chứa ra thanh cuộn */
+.meeting-table-row:last-child .meeting-history-menu,
+.history-row:last-child .meeting-history-menu {
+  top: auto;
+  bottom: 45px;
+}
+
 .room-actions-menu p {
   padding: 8px 10px 6px;
   margin: 0 !important;
@@ -1036,6 +1043,17 @@ button.brand {
 .tabs button.active {
   border-color: #5a69e5;
   color: #4f5ed8;
+}
+
+/* Chấm đỏ báo tin nhắn mới ở tab Trò chuyện */
+.tab-unread-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: #e5484d;
+  vertical-align: super;
 }
 
 .room-layout {
@@ -1461,15 +1479,52 @@ button.brand {
 }
 
 .video-rail {
-  width: 150px;
-  flex: 0 0 150px;
+  width: var(--rail-w, 150px);
+  flex: 0 0 var(--rail-w, 150px);
   overflow-y: auto;
   border-right: 1px solid #2b3039;
   background: #1c212a;
   padding: 12px 10px;
+  /* Rail rộng ra thì tự chia nhiều cột; ô video giữ tỉ lệ 4:3 nên tự co giãn theo độ rộng */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 9px;
+  align-content: start;
+  container-type: inline-size;
+}
+
+.video-rail.few {
+  grid-template-columns: 1fr;
+}
+
+/* Thanh kéo đổi độ rộng video-rail (nằm giữa rail và bảng vẽ) */
+.rail-resize {
+  position: relative;
+  z-index: 11;
+  flex: 0 0 6px;
+  margin: 0 -3px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.rail-resize:hover {
+  background: #4f8cff66;
+}
+
+.video-rail .participant-tile {
+  height: auto;
+  aspect-ratio: 4 / 3;
+  max-height: 35vh; /* rail rộng + ít người thì ô không cao quá cỡ màn hình */
+  margin-bottom: 0;
+}
+
+.video-rail .participant-avatar {
+  width: clamp(32px, 28cqw, 72px);
+  height: clamp(32px, 28cqw, 72px);
 }
 
 .rail-title {
+  grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1673,6 +1728,7 @@ button.brand {
   min-width: 0;
   min-height: 120px;
   aspect-ratio: 16 / 9;
+  max-height: 70vh; /* ít người: ô không vượt quá cỡ màn hình */
   margin-bottom: 0;
   border-radius: 8px;
 }
@@ -1819,12 +1875,29 @@ button.brand {
 }
 
 .meeting-panel {
-  width: 278px;
-  flex: 0 0 278px;
+  position: relative;
+  width: var(--panel-w, 278px);
+  flex: 0 0 var(--panel-w, 278px);
   display: flex;
   flex-direction: column;
   border-left: 1px solid #303641;
   background: #1f242e;
+}
+
+/* Thanh kéo đổi độ rộng panel (cạnh trái) */
+.panel-resize {
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  z-index: 11;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.panel-resize:hover {
+  background: #4f8cff66;
 }
 
 .panel-tabs {
@@ -3261,6 +3334,94 @@ button.brand {
   cursor: pointer
 }
 
+/* Thanh tin đã ghim (tối đa 3) ở đầu khung chat */
+.room-chat-pins {
+  display: grid;
+  gap: 4px;
+  border-bottom: 1px solid #eef0f4;
+  background: #f8f9fc;
+  padding: 8px 20px;
+}
+
+.room-chat-pin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #6575ed;
+}
+
+.room-chat-pin > button:first-of-type {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  color: #4a5160;
+  font-size: 10px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.room-chat-pin > button:first-of-type:hover {
+  color: #4d5bc4;
+}
+
+.room-chat-pin-remove,
+.room-message-pin {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  padding: 4px;
+  color: #9aa1af;
+  cursor: pointer;
+}
+
+.room-chat-pin-remove:hover,
+.room-message-pin:hover:not(:disabled) {
+  background: #eef0f6;
+  color: #4d5bc4;
+}
+
+/* Hàng bong bóng + nút ghim: nút nằm sát cạnh bong bóng
+   (tin của người khác: bên phải; tin của mình: bên trái) */
+.room-message-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.room-message.own .room-message-row {
+  flex-direction: row-reverse;
+}
+
+/* Bỏ margin-left: auto của bong bóng tin mình trong hàng, nếu không nút bị đẩy ra mép trái.
+   Thêm dòng .file-only để thắng rule file-only (khai báo sau + trong media query) */
+.room-message.own .room-message-row .room-message-bubble,
+.room-message.own .room-message-row .room-message-bubble.file-only {
+  margin-left: 0;
+}
+
+/* Nút ghim trên từng tin: ẩn, chỉ hiện khi di chuột vào hàng tin nhắn / focus */
+.room-message-pin {
+  opacity: 0;
+}
+
+.room-message:hover .room-message-pin,
+.room-message-pin:focus-visible {
+  opacity: 1;
+}
+
+.room-message-pin:disabled {
+  cursor: not-allowed;
+  opacity: .4 !important;
+}
+
 .room-chat-list {
   min-height: 280px;
   max-height: min(60vh, 520px);
@@ -4200,6 +4361,17 @@ button.brand {
   color: #d5535e
 }
 
+/* Chế độ night: nền tối, viền/chữ đỏ dịu hơn (cùng tông .destructive của menu) */
+.dark-app .destructive-outline {
+  border-color: #b9525a;
+  background: transparent;
+  color: #f08086;
+}
+
+.dark-app .destructive-outline:hover {
+  background: #38282c;
+}
+
 .room-meetings-card,
 .members-card {
   margin-top: 22px;
@@ -4879,6 +5051,25 @@ button.brand {
   color: #b9c1cf
 }
 
+.dark-app .room-chat-pins {
+  border-color: #303641;
+  background: #232832;
+}
+
+.dark-app .room-chat-pin > button:first-of-type {
+  color: #cdd3de;
+}
+
+.dark-app .room-chat-pin > button:first-of-type:hover {
+  color: #aab4ff;
+}
+
+.dark-app .room-chat-pin-remove:hover,
+.dark-app .room-message-pin:hover:not(:disabled) {
+  background: #2c323d;
+  color: #aab4ff;
+}
+
 .dark-app .room-chat-filter.active {
   border-color: #505aa0;
   background: #30364a;
@@ -4951,6 +5142,7 @@ button.brand {
 }
 
 .dark-app .chat-context,
+.meeting-panel .chat-context,
 .meeting-workspace.dark .chat-context {
   border-color: #343c4c;
   background: #262d38;
@@ -4958,6 +5150,7 @@ button.brand {
 }
 
 .dark-app .chat-context strong,
+.meeting-panel .chat-context strong,
 .meeting-workspace.dark .chat-context strong {
   color: #aeb8ca;
 }
@@ -5090,7 +5283,8 @@ button.brand {
     grid-template-columns: 1fr
   }
 
-  .video-rail {
+  .video-rail,
+  .rail-resize {
     display: none
   }
 
@@ -5239,6 +5433,11 @@ button.brand {
   /* Panel neo theo .meeting-body (nằm giữa header/banner và thanh điều khiển) thay vì số px cứng */
   .meeting-body {
     position: relative
+  }
+
+  /* Panel mở thì chừa chỗ bên phải để meeting-stage co lại, không bị panel che (khớp width panel 250px) */
+  .meeting-body[data-panel="open"] {
+    padding-right: 250px
   }
 
   .meeting-panel {
@@ -5417,6 +5616,11 @@ button.brand {
   .meeting-panel {
     width: 100%;
     flex-basis: 100%
+  }
+
+  /* Điện thoại: panel phủ toàn màn hình nên không chừa chỗ */
+  .meeting-body[data-panel="open"] {
+    padding-right: 0
   }
 
   .field-grid {

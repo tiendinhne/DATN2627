@@ -116,6 +116,8 @@ function LiveMeetingContent({
   // Giơ tay + cảm xúc (spec reaction §4) — WhiteboardCanvas báo lên, giống AI
   const [live, setLive] = useState<MeetingLive | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [panelWidth, setPanelWidth] = useState(278);
+  const [railWidth, setRailWidth] = useState(150);
   const [endConfirm, setEndConfirm] = useState(false);
   const [viewMode, setViewMode] = useState<"auto" | "grid">("auto");
   useEffect(() => {
@@ -187,7 +189,12 @@ function LiveMeetingContent({
         </div>
       )}
 
-      <div className="meeting-body" data-view={viewMode}>
+      <div
+        className="meeting-body"
+        data-view={viewMode}
+        data-panel={panelOpen ? "open" : undefined}
+        style={{ "--rail-w": `${railWidth}px` } as React.CSSProperties}
+      >
         {viewMode === "auto" && (
           <LiveVideoRail
             tracks={tracks}
@@ -200,6 +207,19 @@ function LiveMeetingContent({
                   ? null
                   : { type: "track", key, label }
               );
+            }}
+          />
+        )}
+        {/* Kéo để đổi độ rộng video-rail, giới hạn 150px → 35% màn hình (tối đa 420px) */}
+        {viewMode === "auto" && (
+          <div
+            className="rail-resize"
+            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const left = e.currentTarget.parentElement?.getBoundingClientRect().left ?? 0;
+              const max = Math.min(420, window.innerWidth * 0.35);
+              setRailWidth(Math.max(150, Math.min(max, e.clientX - left)));
             }}
           />
         )}
@@ -252,6 +272,7 @@ function LiveMeetingContent({
                   pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
                   raisedHands={live?.raisedHands}
                   onPinTrack={(key, label) => {
+                    setViewMode("auto"); // bấm ghim ở chế độ lưới → về chế độ tự động
                     onPinContent(
                       pinnedContent?.type === "track" && pinnedContent.key === key
                         ? null
@@ -339,7 +360,24 @@ function LiveMeetingContent({
         </main>
 
         {panelOpen && (
-          <aside className="meeting-panel">
+          <aside
+            className="meeting-panel"
+            style={{ "--panel-w": `${panelWidth}px` } as React.CSSProperties}
+          >
+            {/* Kéo cạnh trái để đổi độ rộng, giới hạn 278px → 45% màn hình (tối đa 560px) */}
+            <div
+              className="panel-resize"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                const max = Math.min(560, window.innerWidth * 0.45);
+                setPanelWidth(
+                  Math.max(278, Math.min(max, window.innerWidth - e.clientX)),
+                );
+              }}
+            />
             <div className="panel-tabs">
               <button
                 className={sideTab === "chat" ? "active" : ""}

@@ -1,5 +1,32 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-23 — Nút tải xuống ảnh trong chat tải luôn; chấm đỏ tab Trò chuyện [phát sinh kỹ thuật]
+
+- **Tải xuống ảnh:** trước đây bấm tải xuống ảnh thì mở link ảnh, vì URL ký `inline` và `<a download>` bị bỏ qua với link khác origin (S3). Thêm query `download=1` cho `GET /rooms/:roomId/files/:fileId/download-url` (`DownloadUrlQueryDto`, chỉ nhận `1`) → adapter ký `attachment`. Port `ObjectStoragePort.createDownloadUrl` thêm `download?` (avatar không đổi). Frontend: `getDownloadUrl(..., true)` cho nút tải xuống; ảnh xem trước giữ inline. Chọn cách này thay vì tải blob ở frontend: không nạp cả file vào RAM, có thanh tiến trình của trình duyệt, không phụ thuộc CORS GET của bucket ở từng môi trường.
+- **Chấm đỏ tab Trò chuyện:** socket trang phòng (`RoomView`) `room:subscribe` thêm để nghe `chat:new`; tin của người khác khi đang ở tab khác → chấm đỏ, mở tab thì tắt. Chỉ tính tin đến lúc trang đang mở (không lưu mốc đã đọc).
+- **Kiểm tra:** 4 test mới (1 service, 3 adapter — ký presigned offline bằng credential giả), 2 test `download = true` trượt trước khi code. Backend 534/534, build sạch; frontend `tsc --noEmit` sạch. Chưa thử trên trình duyệt.
+
+## 2026-12-23 — Ghim tin nhắn Room Chat (tối đa 3, chỉ HOST) [phát sinh kỹ thuật]
+
+- **Đã làm:** nhánh `fix/21Dec`, commit `c0e3c96` (gộp chung với các mục cùng ngày). Backend container phải `docker compose restart backend` mới chạy code mới (watch không bắt được thay đổi trên Windows). Spec/plan: `docs/task/chat/pinned-messages-spec-plan.md`, ADR-045.
+  - Backend: `RoomAction.PIN_MESSAGE` (HOST); `messages.pinnedAt` / `pinnedBy` + partial index `{ roomId, pinnedAt }`; `ChatService.listPinned` / `setPinned` (kiểm HOST, tin thuộc Room và chưa xoá, tối đa 3, đếm lại sau khi ghim để chặn 2 tab bấm cùng lúc); DTO `ChatPinDto`; gateway `chat:pin`, `room:subscribe` gửi kèm danh sách ghim; `RealtimePublisher.publishChatPins`.
+  - Frontend: `useRoomChat` thêm cờ `pinsEnabled`, state `pinnedMessages`, hàm `setPinned`; `RoomChat` có thanh "Tin đã ghim" (bấm để nhảy tới tin, dùng lại `around`), nút ghim khi hover (chỉ HOST, đủ 3 thì vô hiệu); `RoomView` truyền `isHost`. CSS có chế độ night.
+- **Quyết định lúc thiết kế:** bỏ REST `GET /messages/pinned` đã định ban đầu, gửi danh sách ngay sau `room:subscribe` (ít hơn 1 vòng HTTP mỗi lần mở tab / reconnect). Ghim đi qua gateway vì `RealtimeModule` đã import `ChatModule`, `ChatService` gọi publisher sẽ tạo vòng import.
+- **Tài liệu:** PROJECT_CONTEXT §9, `docs/api/endpoint.md` (mục Socket.IO chat), `docs/database/DB_DESIGN.md` C.7 + bảng index, ADR-045.
+- **Kiểm tra:** 12 test mới (8 service, 4 gateway — gồm 2 test cho `room:subscribe`) đã trượt trước khi code. Sau khi code: backend `npx vitest run` 530/530, `npm run build` sạch; frontend `tsc --noEmit` sạch, `npm run build` qua. **Chưa thử trên trình duyệt**, chưa thử với `--scale backend=2`.
+
+## 2026-12-23 — Chỉnh giao diện meeting [phát sinh kỹ thuật]
+
+- **Đã làm:** nhánh `fix/21Dec`, commit `c0e3c96`. Thêm sau: menu cuộc họp ở hàng cuối xổ lên trên (`:last-child`). Chỉ frontend (`MeetingWorkspace.tsx`, `VideoRail.tsx`, `globals.css`), không đổi API / schema / realtime.
+  - Kéo đổi độ rộng panel bên phải (278px → 45% màn hình, tối đa 560px) và video-rail (150px → 35%, tối đa 420px). Độ rộng không lưu.
+  - Video-rail chia cột theo độ rộng, ô 4:3; ≤3 track thì một cột. Chiều cao ô tối đa 35vh (rail) / 70vh (lưới).
+  - `chat-context` trong panel meeting luôn dùng màu tối (panel luôn nền tối).
+  - ≤760px: panel mở thì `meeting-body` chừa `padding-right: 250px`, stage không bị che; ≤480px không chừa.
+  - Ở chế độ lưới bấm ghim một ô → về chế độ tự động.
+  - Nút `destructive-outline` có style night.
+  - Đã thêm rồi gỡ nút ẩn/hiện bảng vẽ theo yêu cầu — không còn trong code.
+- **Kiểm tra:** `tsc --noEmit` sạch. Chưa xem trên trình duyệt.
+
 ## 2026-12-22 — Sửa 2 trong 4 ca còn lại của T13 (đua refresh/logout, khe hở khi socket kết nối) [phát sinh kỹ thuật]
 
 - **Đã làm:** nhánh `fix/21Dec`, chưa commit. Ban đầu làm trên `fix/logout-refresh-race` tách từ `dev`, sau đó chuyển sang `fix/21Dec` theo yêu cầu. Bốn ca đến từ lượt review T13 của Codex (xem mục T15 ngày 21/12 trên `staging-ec2`).
@@ -1828,6 +1855,8 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Vẫn văng khỏi cuộc họp sau khi sửa (user báo) — nguyên nhân thứ 2:** `<a download>` tới URL khác origin vẫn là một lượt điều hướng → Chrome bắn `beforeunload` trước khi biết phản hồi là file tải → livekit-client 2.23.0 mặc định `disconnectOnPageLeave: true` (nghe `beforeunload` / `pagehide`) tự `disconnect()` → `onDisconnected(CLIENT_INITIATED)` → `handleBack()` về trang room (`MeetingWorkspace.tsx`). Đo Chrome thật: `<a download>` → `["beforeunload"]`; iframe ẩn / `target=_blank` → không sự kiện nào, vẫn tải. Chọn iframe ẩn (`ChatFileAttachment.tsx`) vì `_blank` sau `await` có thể bị chặn popup ở Chrome thật (Playwright có thể tắt chặn popup nên kết quả `_blank` không đáng tin). Không tắt `disconnectOnPageLeave` (đóng tab thật cần ngắt sạch). App không có CSP / `X-Frame-Options`.
   - **Kiểm:** frontend `tsc` 0, lint sạch; S3 thật + Chrome: iframe → tải "ảnh thử.png", ở lại trang, `beforeunload`/`pagehide` = 0.
 - **Chưa kiểm:** bấm nút trên giao diện thật của app (room, cuộc họp với LiveKit thật) — không chạy frontend dev vì máy thiếu RAM; cơ chế giống hệt đã thử ở trên.
+  - **Đã kiểm sau merge (2026-12-23):** container backend build lại (healthy, có `DownloadUrlQueryDto` + ghim tin nhắn); user tự bấm thử trên app local — tải ảnh ở room và trong cuộc họp, ghim tin nhắn: OK. Backend 528 test pass, build 0; frontend `tsc` 0, lint 0.
 - `docs/api/endpoint.md` mục download-url sửa theo.
 - **Gộp test để tổng backend giữ đúng 512 (user yêu cầu, khớp số trong báo cáo):** trước gộp 519 (7 test thêm hôm nay). Gộp, không bỏ assertion nào: `gemini-ai-provider.adapter.spec.ts` (2 test env → 1; ca dự phòng 503/429 gộp vào test "nối text…"; bảng HTTP thêm cột số lần gọi fetch thay 3 test riêng), `ai-assistant.service.spec.ts` (ca model dự phòng gộp vào "JSON hỏng lần 1, lần 2 được"), `s3-object-storage.adapter.spec.ts` (it.each → 1 test lặp). `npx vitest run`: 27 file, 512 pass. Kiểm ngược: cố ý làm hỏng code (bỏ gọi dự phòng; ký lại ảnh `inline`) → 5 test gộp trượt; đã khôi phục code.
-- **Commit:** chưa (nhánh `fix/21Dec`).
+- **Commit:** `8b258f6` (nhánh `fix/21Dec`).
+- **Merge với `c0e3c96` (bạn cùng nhóm sửa cùng lỗi, đẩy lên `origin/fix/21Dec`) — thay cho cách "luôn attachment" ở trên:** xung đột 3 file (`s3-object-storage.adapter.ts`, spec của nó, `endpoint.md`) → lấy bản `c0e3c96` (query `?download=1` + `DownloadUrlQueryDto`; ảnh xem trước / avatar giữ `inline`). `ChatFileAttachment.tsx` tự gộp: gọi `getDownloadUrl(..., true)` (của `c0e3c96`) **và** tải qua iframe ẩn (của `8b258f6`) — bản `c0e3c96` một mình vẫn dùng `<a download>` nên vẫn văng khỏi cuộc họp (nguyên nhân thứ 2 ở trên). Test gộp "luôn attachment" của S3 bỏ theo, dùng test của `c0e3c96`.

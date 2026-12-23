@@ -60,6 +60,28 @@ export class RealtimePublisher {
       });
   }
 
+  // Danh sách tin ghim (toàn bộ, client thay nguyên). Có socket → gửi riêng socket vừa room:subscribe;
+  // không có → phát tới cả phòng sau khi HOST ghim / bỏ ghim
+  publishChatPins(
+    input: { actorId: string; roomId: string; items: unknown[] },
+    socket?: Socket,
+  ) {
+    const envelope = {
+      v: 1,
+      seq: null,
+      ts: new Date().toISOString(),
+      actorId: input.actorId,
+      roomId: input.roomId,
+      meetingId: null,
+      data: { items: input.items },
+    };
+    if (socket) socket.emit('chat:pins_changed', envelope);
+    else
+      this.requireNamespace()
+        .to(`room:${input.roomId}`)
+        .emit('chat:pins_changed', envelope);
+  }
+
   sendRoomPresenceSnapshot(
     socket: Socket,
     input: { actorId: string; roomId: string; onlineUserIds: string[] },

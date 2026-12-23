@@ -400,7 +400,9 @@ Response `200`: `{ id, originalName, mimeType, sizeBytes, status: "READY" }`.
 ### GET /rooms/:roomId/files/:fileId/download-url
 Kiểm tra thành viên Room và cấp presigned GET URL sống 15 phút cho file `READY`.
 
-Response `200`: `{ url, expiresInSeconds: 900 }`. Mọi file (kể cả ảnh) được ký `Content-Disposition: attachment` — URL S3 khác origin nên trình duyệt bỏ qua thuộc tính `download` của `<a>`, ký inline thì bấm tải ảnh thành mở ảnh ngay tab đó; `<img>` (xem trước, avatar) vẫn hiển thị bình thường (sửa 2026-12-23). Bucket luôn private.
+Query tuỳ chọn `download=1` `[phát sinh kỹ thuật]` (2026-12-23): ký URL dạng attachment cho mọi loại file — dùng cho nút tải xuống, vì thuộc tính `download` của `<a>` bị trình duyệt bỏ qua với link khác origin (S3). Giá trị khác `1` → `400`.
+
+Response `200`: `{ url, expiresInSeconds: 900 }`. Không có `download=1`: ảnh ký inline (để xem trước), loại file khác attachment. Bucket luôn private.
 
 ### Socket.IO chat
 Kết nối namespace `/meeting` với `transports: ["websocket"]` và JWT trong `auth.token` (không truyền token trong query). Gửi `room:subscribe { roomId }` trước khi nhận chat; Backend chỉ join socket sau khi xác thực JWT và kiểm tra thành viên Room.
@@ -422,6 +424,15 @@ Khi thành viên rời/bị kick hoặc Room giải tán, server phát `room:acc
 
 #### `chat:typing` `[phát sinh kỹ thuật]`
 Chỉ dành cho Room Chat. Client gửi `{ roomId, isTyping }` khi bắt đầu/dừng nhập. Backend validate payload, quyền thành viên và socket đã subscribe `room:{roomId}`; sau đó phát envelope `seq: null`, `data: { displayName, isTyping }` ở chế độ volatile đến các socket khác trong room. Không lưu Mongo/Redis. Client tự hết hạn trạng thái sau 5 giây nếu mất event dừng.
+
+#### Ghim tin nhắn: `chat:pin` / `chat:pins_changed` `[phát sinh kỹ thuật]` (ADR-045)
+Không có REST. Client → Server `chat:pin { roomId, messageId, pinned }` (`pinned: true` ghim, `false` bỏ ghim). Backend validate payload, chỉ HOST (`RoomAction.PIN_MESSAGE`), tin phải thuộc Room và chưa xoá; tối đa **3** tin / Room — tin thứ 4 trả `error` `{ statusCode: 400, message: "Tối đa 3 tin nhắn được ghim" }`. Ghim lại tin đã ghim / bỏ ghim tin chưa ghim: không lỗi, không phát gì.
+
+Server → Client `chat:pins_changed`: envelope `seq: null`, `meetingId: null`, `data: { items: Message[] }` — **toàn bộ** danh sách ghim (mới ghim trước, cùng dạng `message` của `chat:new`). Gửi:
+- riêng socket vừa `room:subscribe` thành công (kể cả reconnect) → client không cần tải danh sách bằng REST;
+- tới `room:{roomId}` sau mỗi lần ghim / bỏ ghim có thay đổi.
+
+Client thay nguyên danh sách. Meeting Chat bỏ qua event này.
 
 
 #### `room:changed` `[phát sinh kỹ thuật]` (ADR-040)

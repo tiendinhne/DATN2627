@@ -13,6 +13,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { ChatService } from './chat.service.js';
 import { CreateUploadDto } from './dto/create-upload.dto.js';
 import {
+  DownloadUrlQueryDto,
   ListMessagesQueryDto,
   SearchMessagesQueryDto,
 } from './dto/list-messages-query.dto.js';
@@ -64,7 +65,13 @@ export class ChatController {
     @Req() req: any,
     @Param('roomId') roomId: string,
     @Param('fileId') fileId: string,
+    @Query() query: DownloadUrlQueryDto,
   ) {
-    return this.chat.createDownloadUrl(req.user.id, roomId, fileId);
+    return this.chat.createDownloadUrl(
+      req.user.id,
+      roomId,
+      fileId,
+      query.download === '1',
+    );
   }
 }

@@ -104,10 +104,12 @@ export function ChatFileAttachment({
     }
 
     try {
+      // download = true → link attachment, trình duyệt tải luôn thay vì mở ảnh
       const downloadUrl = await chatService.getDownloadUrl(
         token,
         roomId,
-        file.id
+        file.id,
+        true
       );
       // Tải qua iframe ẩn, KHÔNG điều hướng tab. <a download> tới URL S3 (khác origin) vẫn là điều hướng:
       // Chrome bắn beforeunload → LiveKit tự ngắt (disconnectOnPageLeave) → văng khỏi cuộc họp (đo 2026-12-23).

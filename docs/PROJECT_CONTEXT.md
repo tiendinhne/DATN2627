@@ -185,6 +185,7 @@ Socket.IO **chỉ** cho application data. Không bao giờ audio/video/screen.
 | `meeting:leave` | `{ meetingId }` |
 | `chat:send` | `{ roomId, clientMsgId, content, fileId?, meetingId? }` |
 | `chat:typing` | `{ roomId, isTyping }` — chỉ Room Chat, ephemeral, `[phát sinh kỹ thuật]` |
+| `chat:pin` | `{ roomId, messageId, pinned }` — chỉ HOST, tối đa 3 tin ghim / Room `[phát sinh kỹ thuật]` (ADR-045) |
 | `wb:ops` | `{ meetingId, elements[] }` |
 | `wb:pointer` | `{ meetingId, x, y, tool, button }` — `tool` ∈ `pointer` · `laser`, `button` ∈ `down` · `up` (laser hiện ở máy khác) `[phát sinh kỹ thuật]` |
 | `meeting:reaction` | `{ meetingId, emoji }` — `emoji` ∈ 👍 👏 😂 ❤️ 🎉 😮 (`shared/reactions.ts`), tối đa 5 lần / 10 s / user `[phát sinh kỹ thuật]` (spec `docs/task/reaction/reaction_spec.md`) |
@@ -198,6 +199,7 @@ Socket.IO **chỉ** cho application data. Không bao giờ audio/video/screen.
 | `room:presence_changed` | envelope `seq: null`, `data: { userId, online }` — kênh `room-page:{roomId}` trừ socket gửi `[phát sinh kỹ thuật]` |
 | `chat:new` | envelope chuẩn, `data: { message }` — emit tới `room:{roomId}`; client lọc theo `meetingId` cho khung chat meeting |
 | `chat:typing` | envelope `seq: null`, `meetingId: null`, `data: { displayName, isTyping }` — volatile tới `room:{roomId}` trừ người gửi; chỉ Room Chat `[phát sinh kỹ thuật]` |
+| `chat:pins_changed` | envelope `seq: null`, `meetingId: null`, `data: { items: Message[] }` — toàn bộ danh sách ghim; gửi riêng socket vừa `room:subscribe`, và tới `room:{roomId}` khi ghim / bỏ ghim `[phát sinh kỹ thuật]` (ADR-045) |
 | `room:access_revoked` | envelope chuẩn, `data: { reason: 'LEFT' \| 'KICKED' \| 'DISSOLVED' }`; phát tới `user:{id}` (LEFT/KICKED: người đó; DISSOLVED: mọi thành viên), rồi server ép socket rời cả `room:{roomId}` và `room-page:{roomId}` |
 | `room:changed` | envelope `seq: null`, `meetingId: null`, `data: {}`; `actorId` null khi hệ thống tự kết thúc buổi học hoặc khi có người vào / rời buổi học. Phát tới `user:{id}` của mọi thành viên khi sửa phòng, có người vào / được thêm / bị kick / rời, bắt đầu hoặc kết thúc buổi học (trừ khi giải tán), có người vào / rời buổi học (để cập nhật số người đang họp, 2026-12-14); và tới người liên quan chưa là thành viên (người xin vào / được mời) khi yêu cầu / lời mời đổi trạng thái (ADR-042, spec membership §5.2). Client tự gọi lại REST `[phát sinh kỹ thuật]` (ADR-040) |
 | `notification:new` | envelope `seq: null`, `meetingId: null`, `data: { notification: { id, type, roomId, text, createdAt } }`; tới `user:{id}` của từng người nhận, không gửi cho người thực hiện. Bản lưu ở Redis `notifications:{userId}` cho người offline `[phát sinh kỹ thuật]` (ADR-041) |

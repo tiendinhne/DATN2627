@@ -1,0 +1,31 @@
+T11 — Capture chỉ gói STUN trên máy SFU (tcpdump -i ens5 'udp port 7882 and udp[8] < 2'), 07:15–07:33 UTC 20/12/2026.
+IP chỉ giữ octet cuối: .119 = IP public máy app (srflx), .211 = IP private máy app, .1 = bridge Docker máy app,
+.11 = IP private SFU (gói đến từ TURN relay tích hợp trong LiveKit), .60 = IP public SFU. len = độ dài payload UDP.
+
+== B4-n10 r2 (đạt, 07:16:47–07:19:51)   tổng vào=8143 ra=9781 nguồn khác nhau=362
+3635 IN  from .119 len=64
+3623 OUT to   .119 len=112
+3609 OUT to   .119 len=64
+3573 IN  from .119 len=112
+1007 OUT to   .1 len=112
+535 OUT to   .211 len=112
+309 OUT to   .60 len=112
+262 IN  from .11 len=112
+
+== B4-n10 r3 (lỗi toàn bộ, 07:20:43–07:24:46)   tổng vào=13146 ra=4028 nguồn khác nhau=1192
+9476 IN  from .11 len=112
+1759 IN  from .119 len=112
+1752 IN  from .119 len=64
+1750 OUT to   .119 len=64
+1750 OUT to   .119 len=112
+204 OUT to   .1 len=112
+114 OUT to   .211 len=112
+70 IN  from .60 len=112
+
+Đọc: ở lượt lỗi, STUN trên đường srflx .119 <-> SFU vẫn đi đủ hai chiều (request + response), tức gói tin tới nơi.
+Phần lớn STUN vào là qua TURN relay (.11) do client thử lại liên tục. Lỗi nằm sau bước kiểm tra ICE (nomination/DTLS/phiên),
+không phải mạng AWS chặn gói. Không bắt DTLS nên chưa xác định bước cụ thể.
+
+Bộ đếm UDP máy sinh tải (RcvbufErrors, tích lũy từ lúc boot): 07:15 19945 | 07:26 26687 | 07:31 26798 | 07:33 45066 (sau B1-n20 r1).
+Máy SFU: RcvbufErrors=0 suốt; ENA bw_in/bw_out/pps/conntrack_allowance_exceeded không tăng trên cả hai máy trong T11
+(máy app giữ nguyên 27/0/32/0 từ lần đọc đầu 07:15 — các sự kiện này xảy ra trước đó, không rõ thời điểm).

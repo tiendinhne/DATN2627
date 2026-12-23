@@ -59,11 +59,14 @@ export class S3ObjectStorageAdapter
     key: string;
     mimeType: string;
     fileName: string;
+    download?: boolean;
   }) {
-    // Mọi file đều ký attachment, kể cả ảnh. URL S3 khác origin với trang nên trình duyệt bỏ qua
-    // thuộc tính download của <a>: ký inline thì bấm "Tải xuống" ảnh thành mở ảnh ngay tab đó (văng khỏi
-    // cuộc họp). <img> (xem trước, avatar) không bị Content-Disposition ảnh hưởng nên vẫn hiển thị
-    const disposition = 'attachment';
+    // Ảnh inline để <img> xem trước; nút tải xuống xin download = true → attachment
+    // (thuộc tính download của <a> bị trình duyệt bỏ qua với link khác origin như S3)
+    const disposition =
+      input.mimeType.startsWith('image/') && !input.download
+        ? 'inline'
+        : 'attachment';
     const encodedName = encodeURIComponent(input.fileName).replace(
       /[!'()*]/g,
       (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
