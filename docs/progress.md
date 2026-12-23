@@ -1,5 +1,12 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-24 — Sửa test UI làm CI `staging-ec2` đỏ sau PR #29 [phát sinh kỹ thuật]
+
+- **Triệu chứng:** CI `staging-ec2` (push `d54f4d5`, `ef6ed57`) đỏ ở bước "Test staging UI on the production build", nên không deploy được (job `release` cần CI xanh). CI của `dev` không chạy bước này nên PR #29 vẫn xanh.
+- **Nguyên nhân:** PR #29 cho `RoomView` gửi thêm `room:subscribe` (chấm đỏ tab Trò chuyện), nên trang phòng có 2 socket cùng subscribe. 3 test chat trong `session-reconnect.spec.ts` vẫn đếm 1 (nối lại: 2). Là test cũ, không phải lỗi app.
+- **Đã làm:** nhánh `fix/e2e-room-subscribe-count` từ `dev` (`c53f81a`), chỉ sửa test: đếm 2 (nối lại: 4). Kiểm như CI: `next build` + `next start` + 4 spec → 36/36 (trước khi sửa: 33 đạt, 3 trượt `Expected 1, Received 2`).
+- **Rà soát bảo mật trước deploy** (chỉ đọc): không có lỗi mới; 4 điểm cũ (rate limit auth, forgot-password 404, không validate env, thiếu security header) và `npm audit` (toàn loại DoS, không critical) để ở phần hạn chế, chủ dự án quyết định không chạy `npm audit fix`.
+
 ## 2026-12-24 — Đồng bộ báo cáo kiểm thử T08–T15 và script đo từ `staging-ec2` sang `dev` [phát sinh kỹ thuật]
 
 - **Đã làm:** nhánh `docs/sync-staging-tests` tách từ `dev` (`9a693a5`), commit `bcd0bf8`, PR vào `dev`. `staging-ec2` đã merge `dev` ở `d54f4d5`. Lấy từ `staging-ec2`: `docs/testing/T08-aws.md`, `T10-aws.md`, `T11-benchmark.md`, `T11/charts/*`, `T11/summary.{json,md}`, `T13-app.md`, `T14-aws.md`, `T14/*`, `T15-cicd.md`, các script `tests/load/` (T10/T11), và các mục T08–T15 trong file này (ghép trước các mục 22–23/12 của `dev`, không mất dòng nào).
