@@ -1,0 +1,11 @@
+{"utc": "2026-12-20T15:44:31+00:00", "phase": "high", "minute": 1, "responses": {"200": 240}, "p95_ms": 5.56}
+{"utc": "2026-12-20T15:45:31+00:00", "phase": "high", "minute": 2, "responses": {"200": 240}, "p95_ms": 6.51}
+{"utc": "2026-12-20T15:46:31+00:00", "phase": "high", "minute": 3, "responses": {"200": 240}, "p95_ms": 5.39}
+{"utc": "2026-12-20T15:47:31+00:00", "phase": "high", "minute": 4, "responses": {"200": 240}, "p95_ms": 5.15}
+{"utc": "2026-12-20T15:48:31+00:00", "phase": "high", "minute": 5, "responses": {"200": 240}, "p95_ms": 5.75}
+{"utc": "2026-12-20T15:49:31+00:00", "phase": "low", "minute": 1, "responses": {"200": 6}, "p95_ms": 10.68}
+{"utc": "2026-12-20T15:50:31+00:00", "phase": "low", "minute": 2, "responses": {"200": 6}, "p95_ms": 29.76}
+{"utc": "2026-12-20T15:51:31+00:00", "phase": "low", "minute": 3, "responses": {"200": 6}, "p95_ms": 10.14}
+{"utc": "2026-12-20T15:52:31+00:00", "phase": "low", "minute": 4, "responses": {"200": 6}, "p95_ms": 22.57}
+{"utc": "2026-12-20T15:53:31+00:00", "phase": "low", "minute": 5, "responses": {"200": 6}, "p95_ms": 15.18}
+{"utc": "2026-12-20T15:54:31+00:00", "phase": "low", "minute": 6, "responses": {"200": 6}, "p95_ms": 27.7}

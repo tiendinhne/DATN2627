@@ -12,6 +12,9 @@ const { io } = require('socket.io-client');
 const API = process.env.API_URL || 'http://localhost:3001';
 const SOCKET_URL = new URL('/meeting', API).href;
 const SIZES = (process.env.WB_SIZES || '2,10,20').split(',').map(Number);
+const REPEATS = Number(process.env.WB_REPEATS || 1);
+if (!Number.isInteger(REPEATS) || REPEATS < 1 || REPEATS > 3 ||
+    SIZES.some(n => !Number.isInteger(n) || n < 2 || n > 50)) throw Error('Invalid sizes or repeats');
 const DURATION_MS = 10_000; // mỗi kịch bản 10 s
 const TICK_MS = 50; // đúng chu kỳ throttle của client (spec §9)
 const POINTS_PER_TICK = 3; // ~60 điểm/giây cho nét vẽ tay
@@ -24,7 +27,7 @@ async function api(path, { token, body } = {}) {
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error(`POST ${path} → ${res.status} ${await res.text()}`);
+  if (!res.ok) throw new Error(`POST ${path} → ${res.status}`);
   return res.status === 204 ? null : res.json();
 }
 
@@ -46,17 +49,18 @@ async function setup(n) {
     await api(`/rooms/${room.id}/requests/${id}/approve`, { token: tokens[0] });
   }
   const meeting = await api(`/rooms/${room.id}/meetings`, { token: tokens[0], body: { title: `Bench N=${n}` } });
-  return { tokens, meetingId: meeting.id };
+  return { tokens, meetingId: meeting.id, roomId: room.id };
 }
 
 // Kết nối + meeting:join, xong khi nhận snapshot
 function connect(token, meetingId) {
   return new Promise((resolve, reject) => {
-    const socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket'] });
-    socket.on('connect_error', reject);
-    socket.on('error', (error) => console.error('socket error', error));
+    const socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket'], reconnection: false });
+    const timer = setTimeout(() => { socket.disconnect(); reject(Error('Snapshot timeout')); }, 15000);
+    socket.on('connect_error', () => { clearTimeout(timer); reject(Error('Socket connection failed')); });
+    socket.on('error', () => { process.exitCode = 1; console.error('Socket error'); });
     socket.on('connect', () => socket.emit('meeting:join', { meetingId }));
-    socket.once('meeting:snapshot', () => resolve(socket));
+    socket.once('meeting:snapshot', () => { clearTimeout(timer); resolve(socket); });
   });
 }
 
@@ -75,18 +79,23 @@ async function scenario(name, sender, receivers, meetingId, makeElement) {
   for (const receiver of receivers) receiver.on('wb:ops', onOps);
 
   const started = Date.now();
+  let sent = 0;
   for (let tick = 1; Date.now() - started < DURATION_MS; tick++) {
     const element = makeElement(tick);
     lastPayloadBytes = Buffer.byteLength(JSON.stringify(element));
     sender.emit('wb:ops', { meetingId, elements: [element] });
+    sent++;
     await sleep(TICK_MS);
   }
   await sleep(1000); // chờ gói cuối
   for (const receiver of receivers) receiver.off('wb:ops', onOps);
 
   samples.sort((a, b) => a - b);
+  if (!samples.length || [sender, ...receivers].some(s => !s.connected)) throw Error('Disconnected or no samples');
   return {
     scenario: name,
+    sent,
+    expected: sent * receivers.length,
     samples: samples.length,
     p50_ms: percentile(samples, 50),
     p95_ms: percentile(samples, 95),
@@ -119,12 +128,23 @@ const freedraw = (id) => {
 
 const results = [];
 for (const n of SIZES) {
-  const { tokens, meetingId } = await setup(n);
-  const sockets = await Promise.all(tokens.map((token) => connect(token, meetingId)));
-  const [sender, ...receivers] = sockets;
-  results.push({ N: n, ...(await scenario('A element nhỏ', sender, receivers, meetingId, rectangle(`rect${n}`))) });
-  results.push({ N: n, ...(await scenario('B nét vẽ tay', sender, receivers, meetingId, freedraw(`free${n}`))) });
-  for (const socket of sockets) socket.disconnect();
-  await api(`/meetings/${meetingId}/end`, { token: tokens[0] });
+  const { tokens, meetingId, roomId } = await setup(n);
+  const sockets = [];
+  try {
+    for (const token of tokens) sockets.push(await connect(token, meetingId));
+    const [sender, ...receivers] = sockets;
+    for (let round = 1; round <= REPEATS; round++) {
+      for (const [name, factory] of [['rectangle', rectangle], ['freedraw', freedraw]]) {
+        const data = await scenario(name, sender, receivers, meetingId, factory(`${name}${n}r${round}`));
+        const row = { N: n, round, ...data };
+        results.push(row);
+        if (process.argv.includes('--jsonl')) console.log(JSON.stringify(row));
+      }
+    }
+  } finally {
+    for (const socket of sockets) socket.disconnect();
+    await api(`/meetings/${meetingId}/end`, { token: tokens[0] });
+    if (process.argv.includes('--dissolve')) await api(`/rooms/${roomId}/dissolve`, { token: tokens[0] });
+  }
 }
-console.table(results);
+if (!process.argv.includes('--jsonl')) console.table(results);

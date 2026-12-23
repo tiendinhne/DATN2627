@@ -1,0 +1,72 @@
+Policies already present. Monitoring only.
+T14_READY: start load on app EC2. Keep this window open.
+2026-12-20T15:42:22+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:42:34+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:42:46+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:42:58+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:43:10+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:43:22+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:43:34+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:43:46+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:43:58+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:44:11+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:44:23+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:44:35+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:44:47+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:44:59+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:45:11+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:45:23+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:45:35+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:45:47+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:46:00+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:46:12+00:00 Desired=1 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:46:24+00:00 Desired=2 InService=1 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:46:36+00:00 Desired=2 InService=2 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:46:48+00:00 Desired=2 InService=2 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:47:00+00:00 Desired=2 InService=2 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:47:12+00:00 Desired=2 InService=2 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:47:24+00:00 Desired=2 InService=2 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:47:37+00:00 Desired=2 InService=2 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:47:49+00:00 Desired=2 InService=2 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:48:01+00:00 Desired=2 InService=2 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:48:13+00:00 Desired=2 InService=2 Healthy=1 i-03b8b5e2fc596639e
+2026-12-20T15:48:25+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:48:37+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:48:49+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:49:01+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:49:14+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:49:26+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:49:38+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:49:50+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:50:02+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:50:14+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:50:26+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:50:38+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:50:51+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:51:03+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:51:15+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:51:27+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:51:39+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:51:51+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:52:03+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:52:15+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:52:28+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:52:40+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:52:52+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:53:04+00:00 Desired=2 InService=2 Healthy=2 i-03b8b5e2fc596639e i-03e354ea3d37b32c3
+2026-12-20T15:53:16+00:00 Desired=1 InService=1 Healthy=1 i-03e354ea3d37b32c3
+Healthy capacity observed: [1, 2, 1]
+2026-12-20T15:53:13.311000+00:00 WaitingForELBConnectionDraining At 2026-12-20T15:53:05Z a monitor alarm datn-t14-in in state ALARM triggered policy datn-t14-in changing the desired capacity from 2 to 1.  At 2026-12-20T15:53:12Z an instance was taken out of service in response to a difference between desired and actual capacity, shrinking the capacity from 2 to 1.  At 2026-12-20T15:53:13Z instance i-03b8b5e2fc596639e was selected for termination.
+2026-12-20T15:46:24.379000+00:00 Successful At 2026-12-20T15:46:15Z a monitor alarm datn-t14-out in state ALARM triggered policy datn-t14-out changing the desired capacity from 1 to 2.  At 2026-12-20T15:46:22Z an instance was started in response to a difference between desired and actual capacity, increasing the capacity from 1 to 2.
+2026-12-20T15:32:25.241000+00:00 Successful At 2026-12-20T15:32:21Z a user request created an AutoScalingGroup changing the desired capacity from 0 to 1.  At 2026-12-20T15:32:23Z an instance was started in response to a difference between desired and actual capacity, increasing the capacity from 0 to 1.
+2026-12-20T15:42:00+00:00 RequestCount 0.0
+2026-12-20T15:43:00+00:00 RequestCount 118.0
+2026-12-20T15:44:00+00:00 RequestCount 242.0
+2026-12-20T15:45:00+00:00 RequestCount 242.0
+2026-12-20T15:46:00+00:00 RequestCount 242.0
+2026-12-20T15:47:00+00:00 RequestCount 241.0
+2026-12-20T15:48:00+00:00 RequestCount 130.0
+2026-12-20T15:49:00+00:00 RequestCount 8.0
+2026-12-20T15:50:00+00:00 RequestCount 8.0
+2026-12-20T15:51:00+00:00 RequestCount 8.0
+Save t14-scale.log. ALB, ASG, policies and alarms remain active.
