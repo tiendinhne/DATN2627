@@ -353,7 +353,8 @@ test.describe('Nối lại Socket.IO sau khi backend rời cụm', () => {
 
     await page.goto(`/rooms/${ROOM_ID}`);
     await page.getByRole('button', { name: 'Trò chuyện', exact: true }).click();
-    await expect.poll(() => server.count('room:subscribe')).toBe(1);
+    // 2 socket cùng gửi room:subscribe: RoomView (chấm đỏ tab Trò chuyện, từ PR #29) + chat
+    await expect.poll(() => server.count('room:subscribe')).toBe(2);
 
     // Không còn backend nào nhận: lần nối lại đầu thất bại → chat báo lỗi
     server.down = true;
@@ -363,7 +364,7 @@ test.describe('Nối lại Socket.IO sau khi backend rời cụm', () => {
 
     // Backend khác sẵn sàng → lần thử sau nối được, đăng ký lại phòng
     server.down = false;
-    await expect.poll(() => server.count('room:subscribe'), { timeout: 10_000, intervals: [50] }).toBe(2);
+    await expect.poll(() => server.count('room:subscribe'), { timeout: 10_000, intervals: [50] }).toBe(4);
     await expect(alert).toBeHidden({ timeout: 500 });
   });
 
@@ -374,10 +375,11 @@ test.describe('Nối lại Socket.IO sau khi backend rời cụm', () => {
 
     await page.goto(`/rooms/${ROOM_ID}`);
     await page.getByRole('button', { name: 'Trò chuyện', exact: true }).click();
-    await expect.poll(() => server.count('room:subscribe')).toBe(1);
+    // 2 socket (RoomView + chat) mỗi socket subscribe 1 lần; nối lại thì cả 2 subscribe lại → 4
+    await expect.poll(() => server.count('room:subscribe')).toBe(2);
 
     await server.dropAll();
-    await expect.poll(() => server.count('room:subscribe'), { timeout: 10_000 }).toBe(2);
+    await expect.poll(() => server.count('room:subscribe'), { timeout: 10_000 }).toBe(4);
 
     // Tin mới tới qua socket, đồng thời đã nằm trong lịch sử REST (tải lại khi connect) → vẫn chỉ hiện 1 lần
     const message = {
@@ -410,7 +412,8 @@ test.describe('Nối lại Socket.IO sau khi backend rời cụm', () => {
 
     await page.goto(`/rooms/${ROOM_ID}`);
     await page.getByRole('button', { name: 'Trò chuyện', exact: true }).click();
-    await expect.poll(() => server.count('room:subscribe')).toBe(1);
+    // 2 socket (RoomView + chat) đều subscribe
+    await expect.poll(() => server.count('room:subscribe')).toBe(2);
 
     await page.getByRole('button', { name: 'Đăng xuất' }).first().click();
     await page.getByRole('button', { name: 'Đăng xuất' }).last().click();
