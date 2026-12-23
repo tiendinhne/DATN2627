@@ -2,7 +2,7 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 
 ## 2026-12-24 — Đồng bộ báo cáo kiểm thử T08–T15 và script đo từ `staging-ec2` sang `dev` [phát sinh kỹ thuật]
 
-- **Đã làm:** nhánh `docs/sync-staging-tests` tách từ `dev` (`9a693a5`), chưa commit. Lấy từ `staging-ec2`: `docs/testing/T08-aws.md`, `T10-aws.md`, `T11-benchmark.md`, `T11/charts/*`, `T11/summary.{json,md}`, `T13-app.md`, `T14-aws.md`, `T14/*`, `T15-cicd.md`, các script `tests/load/` (T10/T11), và các mục T08–T15 trong file này (ghép trước các mục 22–23/12 của `dev`, không mất dòng nào).
+- **Đã làm:** nhánh `docs/sync-staging-tests` tách từ `dev` (`9a693a5`), commit `bcd0bf8`, PR vào `dev`. `staging-ec2` đã merge `dev` ở `d54f4d5`. Lấy từ `staging-ec2`: `docs/testing/T08-aws.md`, `T10-aws.md`, `T11-benchmark.md`, `T11/charts/*`, `T11/summary.{json,md}`, `T13-app.md`, `T14-aws.md`, `T14/*`, `T15-cicd.md`, các script `tests/load/` (T10/T11), và các mục T08–T15 trong file này (ghép trước các mục 22–23/12 của `dev`, không mất dòng nào).
 - **Không đưa sang:** `infrastructure/` (staging-ec2, t14-asg, t14-data, livekit/staging-ec2), `.github/workflows/staging-ec2.yml`, `.gitignore`. Đây là cấu hình riêng của `staging-ec2`.
 - **Quyết định:** giữ dữ liệu đo thô T11 (`docs/testing/T11/local/`, `sfu/`, commit `20fa09c`) trong git trên `dev`. Đã kiểm tra: chạy lại `t11-summarize.py` trên dữ liệu này cho ra `summary.json`, `summary.md` giống hệt bản trên `staging-ec2` (chỉ khác ký tự xuống dòng) và 6 chart giống hệt từng byte. `staging-ec2` bỏ hai dòng ignore T11 trong `.gitignore` cho khớp.
 - **Lệch:** 41 link tương đối tới `infrastructure/` (trong file này, T10, T14, T14/README, T15) đổi thành link GitHub tới nhánh `staging-ec2`, vì `dev` không có thư mục đó.
