@@ -1,0 +1,3 @@
+label=B1-n6 run=3 room=t11-b1-n6-r3-055251 duration=60s utc=2026-12-20T05:52:51Z
+lk_args=--video-publishers 6 --audio-publishers 6 --subscribers 6 --video-resolution medium --video-codec h264 --layout 4x4
+lk=3.0.2 livekit-server=v1.13.7 sfu=t3.micro loadgen=t3.small

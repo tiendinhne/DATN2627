@@ -1,0 +1,286 @@
+created t11-b3-n30-r1-070513
+start 2026-12-20T07:05:23Z url=wss://datn2627-rtc.duckdns.org room=t11-b3-n30-r1-070513 args=--audio-publishers 30 --subscribers 30 --layout 5x5
+Using url, api-key, api-secret from environment
+Starting load test with 30 audio publishers, 30 subscribers, room: t11-b3-n30-r1-070513
+publishing audio track - xrcxu_pub_0
+publishing audio track - xrcxu_pub_1
+publishing audio track - xrcxu_pub_2
+publishing audio track - xrcxu_pub_3
+publishing audio track - xrcxu_pub_4
+publishing audio track - xrcxu_pub_5
+publishing audio track - xrcxu_pub_6
+publishing audio track - xrcxu_pub_7
+publishing audio track - xrcxu_pub_8
+publishing audio track - xrcxu_pub_9
+publishing audio track - xrcxu_pub_10
+publishing audio track - xrcxu_pub_11
+publishing audio track - xrcxu_pub_12
+publishing audio track - xrcxu_pub_13
+publishing audio track - xrcxu_pub_14
+publishing audio track - xrcxu_pub_15
+publishing audio track - xrcxu_pub_16
+publishing audio track - xrcxu_pub_17
+publishing audio track - xrcxu_pub_18
+publishing audio track - xrcxu_pub_19
+publishing audio track - xrcxu_pub_20
+publishing audio track - xrcxu_pub_21
+publishing audio track - xrcxu_pub_22
+publishing audio track - xrcxu_pub_23
+publishing audio track - xrcxu_pub_24
+publishing audio track - xrcxu_pub_25
+publishing audio track - xrcxu_pub_26
+subscribed to track xrcxu_44 TR_AM5nteTjKyq8mq audio 2/25
+subscribed to track xrcxu_44 TR_AMmSprn2kcLAgL audio 3/25
+subscribed to track xrcxu_44 TR_AMPKts6dgXsv3c audio 3/25
+subscribed to track xrcxu_44 TR_AMFqeLybnktZtp audio 4/25
+subscribed to track xrcxu_44 TR_AMq8ExraPbhXz6 audio 5/25
+subscribed to track xrcxu_44 TR_AM2LJS3zeRLgJn audio 6/25
+subscribed to track xrcxu_44 TR_AM5qK97CPEqcQF audio 7/25
+subscribed to track xrcxu_44 TR_AMgveXEcJcNYZW audio 8/25
+subscribed to track xrcxu_44 TR_AM2mfArUVY2Zi9 audio 9/25
+subscribed to track xrcxu_44 TR_AMsHFgJUyDQraC audio 10/25
+subscribed to track xrcxu_44 TR_AMcNhiEqwpM52T audio 11/25
+subscribed to track xrcxu_44 TR_AMPRzCS5dXCeJn audio 12/25
+subscribed to track xrcxu_44 TR_AM96u4zWtrHFjS audio 13/25
+subscribed to track xrcxu_44 TR_AMEVPwnxJ2GGHt audio 15/25
+subscribed to track xrcxu_44 TR_AMy6SoVmXsBnej audio 16/25
+subscribed to track xrcxu_44 TR_AMGVqHwMXjviky audio 16/25
+subscribed to track xrcxu_44 TR_AMCKmzdSGyaZUF audio 17/25
+subscribed to track xrcxu_44 TR_AMDK9zMEJdVmfi audio 19/25
+subscribed to track xrcxu_44 TR_AMEaqBZi7LXFup audio 19/25
+subscribed to track xrcxu_44 TR_AMMgzzC5ejPY4V audio 20/25
+subscribed to track xrcxu_44 TR_AMypSpSj43WiZy audio 21/25
+subscribed to track xrcxu_44 TR_AMa7efP5iMiLHM audio 23/25
+subscribed to track xrcxu_44 TR_AM5a7AkFHMY9hM audio 23/25
+subscribed to track xrcxu_44 TR_AMQAPMf3YUEAd4 audio 24/25
+subscribed to track xrcxu_44 TR_AMfNxxLnG2ieYq audio 25/25
+subscribed to track xrcxu_49 TR_AMfNxxLnG2ieYq audio 1/25
+subscribed to track xrcxu_49 TR_AMa7efP5iMiLHM audio 2/25
+subscribed to track xrcxu_49 TR_AM2LJS3zeRLgJn audio 3/25
+subscribed to track xrcxu_49 TR_AMcNhiEqwpM52T audio 4/25
+subscribed to track xrcxu_49 TR_AMy6SoVmXsBnej audio 5/25
+subscribed to track xrcxu_49 TR_AMEVPwnxJ2GGHt audio 6/25
+subscribed to track xrcxu_49 TR_AMypSpSj43WiZy audio 7/25
+subscribed to track xrcxu_49 TR_AMFqeLybnktZtp audio 8/25
+subscribed to track xrcxu_49 TR_AM5qK97CPEqcQF audio 9/25
+subscribed to track xrcxu_49 TR_AMGVqHwMXjviky audio 10/25
+subscribed to track xrcxu_49 TR_AMmSprn2kcLAgL audio 11/25
+subscribed to track xrcxu_49 TR_AMQAPMf3YUEAd4 audio 12/25
+subscribed to track xrcxu_49 TR_AMsHFgJUyDQraC audio 13/25
+subscribed to track xrcxu_49 TR_AM5a7AkFHMY9hM audio 14/25
+subscribed to track xrcxu_49 TR_AM8vLcd5bsqzTP audio 15/25
+subscribed to track xrcxu_49 TR_AMPKts6dgXsv3c audio 16/25
+subscribed to track xrcxu_49 TR_AMq8ExraPbhXz6 audio 17/25
+subscribed to track xrcxu_49 TR_AM2mfArUVY2Zi9 audio 18/25
+subscribed to track xrcxu_49 TR_AMCKmzdSGyaZUF audio 19/25
+subscribed to track xrcxu_49 TR_AMgveXEcJcNYZW audio 20/25
+subscribed to track xrcxu_49 TR_AMMgzzC5ejPY4V audio 21/25
+subscribed to track xrcxu_49 TR_AMPRzCS5dXCeJn audio 22/25
+subscribed to track xrcxu_49 TR_AMDK9zMEJdVmfi audio 23/25
+subscribed to track xrcxu_49 TR_AM96u4zWtrHFjS audio 24/25
+subscribed to track xrcxu_49 TR_AMEaqBZi7LXFup audio 25/25
+subscribed to track xrcxu_50 TR_AMsHFgJUyDQraC audio 1/25
+subscribed to track xrcxu_50 TR_AM2LJS3zeRLgJn audio 2/25
+subscribed to track xrcxu_50 TR_AMQAPMf3YUEAd4 audio 3/25
+subscribed to track xrcxu_50 TR_AMPRzCS5dXCeJn audio 4/25
+subscribed to track xrcxu_50 TR_AMgveXEcJcNYZW audio 5/25
+subscribed to track xrcxu_50 TR_AMFqeLybnktZtp audio 6/25
+subscribed to track xrcxu_50 TR_AMCKmzdSGyaZUF audio 7/25
+subscribed to track xrcxu_50 TR_AMPKts6dgXsv3c audio 8/25
+subscribed to track xrcxu_50 TR_AMDK9zMEJdVmfi audio 9/25
+subscribed to track xrcxu_50 TR_AMypSpSj43WiZy audio 10/25
+subscribed to track xrcxu_50 TR_AMy6SoVmXsBnej audio 11/25
+subscribed to track xrcxu_50 TR_AM2mfArUVY2Zi9 audio 12/25
+subscribed to track xrcxu_50 TR_AMEaqBZi7LXFup audio 13/25
+subscribed to track xrcxu_50 TR_AMfNxxLnG2ieYq audio 14/25
+subscribed to track xrcxu_50 TR_AMcNhiEqwpM52T audio 15/25
+subscribed to track xrcxu_50 TR_AMEVPwnxJ2GGHt audio 16/25
+subscribed to track xrcxu_50 TR_AMGVqHwMXjviky audio 17/25
+subscribed to track xrcxu_50 TR_AM5nteTjKyq8mq audio 18/25
+subscribed to track xrcxu_50 TR_AMMgzzC5ejPY4V audio 19/25
+subscribed to track xrcxu_50 TR_AM5a7AkFHMY9hM audio 20/25
+subscribed to track xrcxu_50 TR_AMmSprn2kcLAgL audio 21/25
+subscribed to track xrcxu_50 TR_AM96u4zWtrHFjS audio 23/25
+subscribed to track xrcxu_50 TR_AMq8ExraPbhXz6 audio 22/25
+subscribed to track xrcxu_50 TR_AMa7efP5iMiLHM audio 24/25
+subscribed to track xrcxu_50 TR_AM5qK97CPEqcQF audio 25/25
+publishing audio track - xrcxu_pub_29
+could not connect Pub 27: could not connect after timeout
+could not connect Pub 28: could not connect after timeout
+could not connect Sub 30: could not connect after timeout
+could not connect Sub 31: could not connect after timeout
+could not connect Sub 32: could not connect after timeout
+could not connect Sub 33: could not connect after timeout
+could not connect Sub 34: could not connect after timeout
+could not connect Sub 35: could not connect after timeout
+could not connect Sub 36: could not connect after timeout
+could not connect Sub 37: could not connect after timeout
+could not connect Sub 38: could not connect after timeout
+could not connect Sub 39: could not connect after timeout
+could not connect Sub 40: could not connect after timeout
+could not connect Sub 41: could not connect after timeout
+could not connect Sub 42: could not connect after timeout
+could not connect Sub 43: could not connect after timeout
+could not connect Sub 45: could not connect after timeout
+could not connect Sub 46: could not connect after timeout
+could not connect Sub 47: could not connect after timeout
+could not connect Sub 48: could not connect after timeout
+could not connect Sub 51: could not connect after timeout
+could not connect Sub 52: could not connect after timeout
+could not connect Sub 53: could not connect after timeout
+could not connect Sub 54: could not connect after timeout
+could not connect Sub 55: could not connect after timeout
+could not connect Sub 56: could not connect after timeout
+could not connect Sub 57: could not connect after timeout
+could not connect Sub 58: could not connect after timeout
+could not connect Sub 59: could not connect after timeout
+Finished connecting to room, waiting 1m0s
+
+Track loading:
+┌────────┬───────────────────┬───────┬───────┬─────────┬───────────┐
+│ Tester │ Track             │ Kind  │ Pkts. │ Bitrate │ Pkt. Loss │
+├────────┼───────────────────┼───────┼───────┼─────────┼───────────┤
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│ Sub 44 │ TR_AMy6SoVmXsBnej │ audio │ 704   │ 2.8kbps │ 0 (0%)    │
+│        │ TR_AMa7efP5iMiLHM │ audio │ 702   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMCKmzdSGyaZUF │ audio │ 703   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMEVPwnxJ2GGHt │ audio │ 704   │ 2.5kbps │ 0 (0%)    │
+│        │ TR_AMgveXEcJcNYZW │ audio │ 704   │ 2.5kbps │ 0 (0%)    │
+│        │ TR_AMDK9zMEJdVmfi │ audio │ 702   │ 2.5kbps │ 0 (0%)    │
+│        │ TR_AMmSprn2kcLAgL │ audio │ 703   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AM2LJS3zeRLgJn │ audio │ 702   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AM5qK97CPEqcQF │ audio │ 704   │ 2.7kbps │ 0 (0%)    │
+│        │ TR_AMGVqHwMXjviky │ audio │ 702   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMPRzCS5dXCeJn │ audio │ 704   │ 2.7kbps │ 0 (0%)    │
+│        │ TR_AMMgzzC5ejPY4V │ audio │ 703   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMEaqBZi7LXFup │ audio │ 702   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMfNxxLnG2ieYq │ audio │ 703   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AM5a7AkFHMY9hM │ audio │ 702   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMypSpSj43WiZy │ audio │ 702   │ 2.5kbps │ 0 (0%)    │
+│        │ TR_AM96u4zWtrHFjS │ audio │ 702   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMFqeLybnktZtp │ audio │ 703   │ 2.4kbps │ 0 (0%)    │
+│        │ TR_AMPKts6dgXsv3c │ audio │ 703   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMQAPMf3YUEAd4 │ audio │ 702   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AM5nteTjKyq8mq │ audio │ 603   │ 2.1kbps │ 0 (0%)    │
+│        │ TR_AMcNhiEqwpM52T │ audio │ 703   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMsHFgJUyDQraC │ audio │ 704   │ 2.7kbps │ 0 (0%)    │
+│        │ TR_AMq8ExraPbhXz6 │ audio │ 703   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AM2mfArUVY2Zi9 │ audio │ 702   │ 2.5kbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│ Sub 49 │ TR_AMgveXEcJcNYZW │ audio │ 603   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AM2mfArUVY2Zi9 │ audio │ 601   │ 2.5kbps │ 0 (0%)    │
+│        │ TR_AMmSprn2kcLAgL │ audio │ 702   │ 2.7kbps │ 0 (0%)    │
+│        │ TR_AMsHFgJUyDQraC │ audio │ 704   │ 2.9kbps │ 0 (0%)    │
+│        │ TR_AMQAPMf3YUEAd4 │ audio │ 702   │ 2.8kbps │ 0 (0%)    │
+│        │ TR_AMypSpSj43WiZy │ audio │ 601   │ 2.4kbps │ 0 (0%)    │
+│        │ TR_AMEVPwnxJ2GGHt │ audio │ 602   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AMPKts6dgXsv3c │ audio │ 602   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AM5qK97CPEqcQF │ audio │ 604   │ 2.4kbps │ 0 (0%)    │
+│        │ TR_AMy6SoVmXsBnej │ audio │ 604   │ 2.5kbps │ 0 (0%)    │
+│        │ TR_AMPRzCS5dXCeJn │ audio │ 703   │ 2.9kbps │ 0 (0%)    │
+│        │ TR_AMa7efP5iMiLHM │ audio │ 601   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AMDK9zMEJdVmfi │ audio │ 600   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AM8vLcd5bsqzTP │ audio │ 702   │ 2.7kbps │ 0 (0%)    │
+│        │ TR_AM96u4zWtrHFjS │ audio │ 701   │ 2.8kbps │ 0 (0%)    │
+│        │ TR_AMq8ExraPbhXz6 │ audio │ 602   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AMEaqBZi7LXFup │ audio │ 601   │ 2.4kbps │ 0 (0%)    │
+│        │ TR_AMMgzzC5ejPY4V │ audio │ 601   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AM2LJS3zeRLgJn │ audio │ 602   │ 2.6kbps │ 0 (0%)    │
+│        │ TR_AMCKmzdSGyaZUF │ audio │ 602   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AMGVqHwMXjviky │ audio │ 600   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AMcNhiEqwpM52T │ audio │ 602   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AMfNxxLnG2ieYq │ audio │ 603   │ 2.3kbps │ 0 (0%)    │
+│        │ TR_AMFqeLybnktZtp │ audio │ 703   │ 2.5kbps │ 0 (0%)    │
+│        │ TR_AM5a7AkFHMY9hM │ audio │ 600   │ 2.3kbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 50 │ TR_AMGVqHwMXjviky │ audio │ 702   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AM5a7AkFHMY9hM │ audio │ 702   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMDK9zMEJdVmfi │ audio │ 703   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMypSpSj43WiZy │ audio │ 703   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMy6SoVmXsBnej │ audio │ 704   │ 3.8kbps │ 0 (0%)    │
+│        │ TR_AM5qK97CPEqcQF │ audio │ 704   │ 3.7kbps │ 0 (0%)    │
+│        │ TR_AMEaqBZi7LXFup │ audio │ 703   │ 3.5kbps │ 0 (0%)    │
+│        │ TR_AMCKmzdSGyaZUF │ audio │ 704   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMPRzCS5dXCeJn │ audio │ 705   │ 3.9kbps │ 0 (0%)    │
+│        │ TR_AM2LJS3zeRLgJn │ audio │ 703   │ 3.7kbps │ 0 (0%)    │
+│        │ TR_AMgveXEcJcNYZW │ audio │ 704   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMsHFgJUyDQraC │ audio │ 705   │ 3.8kbps │ 0 (0%)    │
+│        │ TR_AMQAPMf3YUEAd4 │ audio │ 703   │ 3.5kbps │ 0 (0%)    │
+│        │ TR_AM2mfArUVY2Zi9 │ audio │ 703   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMEVPwnxJ2GGHt │ audio │ 704   │ 3.4kbps │ 0 (0%)    │
+│        │ TR_AMfNxxLnG2ieYq │ audio │ 703   │ 3.3kbps │ 0 (0%)    │
+│        │ TR_AMMgzzC5ejPY4V │ audio │ 703   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AM96u4zWtrHFjS │ audio │ 702   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMmSprn2kcLAgL │ audio │ 702   │ 3.4kbps │ 0 (0%)    │
+│        │ TR_AM5nteTjKyq8mq │ audio │ 702   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMFqeLybnktZtp │ audio │ 704   │ 3.3kbps │ 0 (0%)    │
+│        │ TR_AMcNhiEqwpM52T │ audio │ 703   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMPKts6dgXsv3c │ audio │ 703   │ 3.7kbps │ 0 (0%)    │
+│        │ TR_AMa7efP5iMiLHM │ audio │ 702   │ 3.6kbps │ 0 (0%)    │
+│        │ TR_AMq8ExraPbhXz6 │ audio │ 702   │ 3.6kbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+│        │                   │       │       │         │           │
+└────────┴───────────────────┴───────┴───────┴─────────┴───────────┘
+
+Subscriber summaries:
+┌────────┬────────┬─────────────────────────┬─────────────────┬─────────────────────────────────┐
+│ Tester │ Tracks │ Bitrate                 │ Total Pkt. Loss │ Error                           │
+├────────┼────────┼─────────────────────────┼─────────────────┼─────────────────────────────────┤
+│ Sub 30 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 31 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 32 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 33 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 34 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 35 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 36 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 37 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 38 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 39 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 40 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 41 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 42 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 43 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 44 │ 25/30  │ 64.1kbps                │ 0 (0%)          │ -                               │
+│ Sub 45 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 46 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 47 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 48 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 49 │ 25/30  │ 61.9kbps                │ 0 (0%)          │ -                               │
+│ Sub 50 │ 25/30  │ 90.0kbps                │ 0 (0%)          │ -                               │
+│ Sub 51 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 52 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 53 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 54 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 55 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 56 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 57 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 58 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Sub 59 │ 0/30   │ NaNmbps                 │  -              │ could not connect after timeout │
+│ Total  │ 75/900 │ 186.4kbps (6.2kbps avg) │ 0 (0%)          │ 27                              │
+└────────┴────────┴─────────────────────────┴─────────────────┴─────────────────────────────────┘
+end 2026-12-20T07:07:35Z lk_exit=0
+deleted t11-b3-n30-r1-070513

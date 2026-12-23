@@ -33,6 +33,8 @@ function build() {
       message: { id: 'message-id', roomId, content: 'hello' },
     }),
     nextSequence: vi.fn().mockResolvedValue(1),
+    listPinned: vi.fn().mockResolvedValue([]),
+    setPinned: vi.fn().mockResolvedValue(null),
   };
   const whiteboard = {
     assertCanJoin: vi.fn().mockResolvedValue({ roomId }),
@@ -115,6 +117,84 @@ describe('MeetingGateway chat events', () => {
 
     expect(roomAccess.assertRoomAccess).toHaveBeenCalledWith(userId, roomId);
     expect(socket.join).toHaveBeenCalledWith(`room:${roomId}`);
+  });
+
+  it('gửi danh sách tin ghim riêng cho socket vừa subscribe', async () => {
+    const { gateway, chat, socket } = build();
+    chat.listPinned.mockResolvedValue([{ id: 'm1' }]);
+
+    await gateway.handleRoomSubscribe(socket as any, { roomId });
+
+    expect(chat.listPinned).toHaveBeenCalledWith(roomId);
+    expect(socket.emit).toHaveBeenCalledWith(
+      'chat:pins_changed',
+      expect.objectContaining({
+        seq: null,
+        roomId,
+        meetingId: null,
+        data: { items: [{ id: 'm1' }] },
+      }),
+    );
+  });
+
+  it('không gửi tin ghim khi không có quyền vào phòng', async () => {
+    const { gateway, roomAccess, chat, socket } = build();
+    roomAccess.assertRoomAccess.mockRejectedValue(new ForbiddenException());
+
+    await gateway.handleRoomSubscribe(socket as any, { roomId });
+
+    expect(chat.listPinned).not.toHaveBeenCalled();
+    expect(socket.emit).not.toHaveBeenCalledWith('chat:pins_changed', expect.anything());
+  });
+
+  it('chat:pin: phát toàn bộ danh sách ghim mới tới cả phòng', async () => {
+    const { gateway, chat, socket, to, emit } = build();
+    const messageId = '507f1f77bcf86cd799439055';
+    chat.setPinned.mockResolvedValue([{ id: messageId }]);
+
+    await gateway.handleChatPin(socket as any, { roomId, messageId, pinned: true });
+
+    expect(chat.setPinned).toHaveBeenCalledWith(userId, { roomId, messageId, pinned: true });
+    expect(to).toHaveBeenCalledWith(`room:${roomId}`);
+    expect(emit).toHaveBeenCalledWith(
+      'chat:pins_changed',
+      expect.objectContaining({
+        seq: null,
+        actorId: userId,
+        roomId,
+        meetingId: null,
+        data: { items: [{ id: messageId }] },
+      }),
+    );
+  });
+
+  it('chat:pin: không đổi gì (null) thì không phát', async () => {
+    const { gateway, socket, emit } = build();
+
+    await gateway.handleChatPin(socket as any, {
+      roomId,
+      messageId: '507f1f77bcf86cd799439055',
+      pinned: true,
+    });
+
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('chat:pin: payload sai hoặc không có quyền thì báo lỗi, không phát', async () => {
+    const { gateway, chat, socket, emit } = build();
+
+    await gateway.handleChatPin(socket as any, { roomId, messageId: 'x', pinned: 'yes' });
+    expect(chat.setPinned).not.toHaveBeenCalled();
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 400 }));
+
+    chat.setPinned.mockRejectedValue(new ForbiddenException());
+    await gateway.handleChatPin(socket as any, {
+      roomId,
+      messageId: '507f1f77bcf86cd799439055',
+      pinned: true,
+    });
+    expect(socket.emit).toHaveBeenCalledWith('error', expect.objectContaining({ statusCode: 403 }));
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it('subscribes room-page presence, sends a snapshot, and broadcasts the first online transition', async () => {

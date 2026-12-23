@@ -61,6 +61,8 @@ export class AiAssistantService {
   async generate(input: GenerateInput): Promise<GenerateOutcome> {
     const startedAt = Date.now();
     const usage = { inputTokens: null as number | null, outputTokens: null as number | null };
+    // Model đã trả lời lần cuối (adapter có thể chuyển sang model dự phòng); chưa có thì dùng model chính
+    let usedModel = this.provider.model;
 
     // Ghi đúng 1 dòng ai_requests rồi trả kết quả. Ghi lỗi (vd trùng requestId) chỉ log — không đổi kết quả (spec §7 bước 5)
     const finish = async (
@@ -80,7 +82,7 @@ export class AiAssistantService {
           status,
           errorCode,
           latencyMs: Date.now() - startedAt,
-          model: this.provider.model,
+          model: usedModel,
           inputTokens: usage.inputTokens,
           outputTokens: usage.outputTokens,
           elementCount,
@@ -116,6 +118,7 @@ export class AiAssistantService {
         const reply = await this.provider.generateDiagram({ kind: input.kind, prompt: input.prompt, signal });
         usage.inputTokens = addTokens(usage.inputTokens, reply.inputTokens);
         usage.outputTokens = addTokens(usage.outputTokens, reply.outputTokens);
+        if (reply.model) usedModel = reply.model;
         const parsed = parseDiagramDsl(reply.text);
         if (parsed.ok) dsl = parsed.dsl;
         else failure = { status: AiRequestStatus.INVALID_OUTPUT, errorCode: parsed.errorCode };

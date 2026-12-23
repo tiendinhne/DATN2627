@@ -143,11 +143,13 @@ export const chatService = {
   async getDownloadUrl(
     token: string,
     roomId: string,
-    fileId: string
+    fileId: string,
+    // true = link ép tải về (attachment) cho nút tải xuống; mặc định ảnh mở inline để xem trước
+    download = false
   ): Promise<string> {
     const response = await request<{ url: string }>(
       token,
-      `/rooms/${encodeURIComponent(roomId)}/files/${encodeURIComponent(fileId)}/download-url`
+      `/rooms/${encodeURIComponent(roomId)}/files/${encodeURIComponent(fileId)}/download-url${download ? "?download=1" : ""}`
     );
     return response.url;
   },

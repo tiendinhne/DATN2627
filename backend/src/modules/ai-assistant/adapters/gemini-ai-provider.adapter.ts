@@ -13,8 +13,11 @@ export const geminiEnvSchema = z.object({
 
 // Model free tier đã chọn (ADR-034): 15 request/phút, 500 request/ngày cho cả project
 export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+// Model dự phòng khi model chính quá tải (503) / hết lượt (429). Quota free tier tính riêng theo từng model.
+// Gọi thật 2026-12-21: cả họ flash-lite (3.5, 3.1) cùng 503, gemini-3-flash-preview trả 200 sau ~9 s đúng schema
+export const GEMINI_FALLBACK_MODEL = 'gemini-3-flash-preview';
 // REST v1beta generateContent — dạng request đã gọi thật 2026-11-11 (spec §5.2)
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const geminiUrl = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 // Schema output (dạng OpenAPI của Gemini, type viết hoa). Gemini áp dụng enum + minItems / maxItems;
 // KHÔNG áp dụng minLength / maxLength → độ dài nhãn do Zod kiểm (domain/diagram-dsl.ts)
@@ -103,15 +106,34 @@ export class GeminiAiProviderAdapter implements AiProviderPort {
   }
 
   async generateDiagram(input: { kind: AiRequestKind; prompt: string; signal: AbortSignal }) {
+    try {
+      return await this.callModel(GEMINI_MODEL, input);
+    } catch (err) {
+      // Model chính quá tải / hết lượt → gọi ngay model dự phòng (cùng signal = cùng hạn AI_TIMEOUT_MS). Lỗi khác ném tiếp
+      const overloaded = err instanceof AiProviderError && ['GEMINI_5XX', 'GEMINI_429'].includes(err.errorCode);
+      if (!overloaded) throw err;
+      this.logger.warn(`${GEMINI_MODEL} ${err.errorCode} → chuyển sang ${GEMINI_FALLBACK_MODEL}`);
+      return this.callModel(GEMINI_FALLBACK_MODEL, input);
+    }
+  }
+
+  // Gọi 1 model cụ thể; trả kèm tên model để service ghi đúng vào ai_requests.model
+  private async callModel(model: string, input: { kind: AiRequestKind; prompt: string; signal: AbortSignal }) {
     let response: Response;
     try {
-      response = await fetch(GEMINI_URL, {
+      response = await fetch(geminiUrl(model), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: buildSystemPrompt(input.kind) }] },
           contents: [{ role: 'user', parts: [{ text: input.prompt }] }],
-          generationConfig: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA },
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: RESPONSE_SCHEMA,
+            // minimal = gần như không "suy nghĩ" → nhanh. Mặc định của 3.5-flash-lite là minimal, của gemini-3-flash là high
+            // (chậm, đo thật 2026-12-21: hết hạn 30 s) — docs ai.google.dev/gemini-api/docs/gemini-3
+            thinkingConfig: { thinkingLevel: 'minimal' },
+          },
         }),
         signal: input.signal,
       });
@@ -124,7 +146,7 @@ export class GeminiAiProviderAdapter implements AiProviderPort {
     if (!response.ok) {
       // Chỉ log mã HTTP + đoạn đầu thông báo của Google — không log key, không log prompt
       const detail = await response.text().catch(() => '');
-      this.logger.warn(`Gemini HTTP ${response.status}: ${detail.slice(0, 200)}`);
+      this.logger.warn(`Gemini ${model} HTTP ${response.status}: ${detail.slice(0, 200)}`);
       throw httpError(response.status);
     }
 
@@ -144,6 +166,7 @@ export class GeminiAiProviderAdapter implements AiProviderPort {
       text,
       inputTokens: body.usageMetadata?.promptTokenCount ?? null,
       outputTokens: body.usageMetadata?.candidatesTokenCount ?? null,
+      model,
     };
   }
 }

@@ -313,6 +313,10 @@ export function useWhiteboardSync({
     socket.on("error", (error: { message?: string | string[] }) => {
       const message = Array.isArray(error?.message) ? error.message.join(", ") : error?.message;
       setNotice(message || "Lỗi đồng bộ bảng vẽ.");
+      // Server từ chối ai:generate (payload sai, chưa vào buổi học...) chỉ gửi "error", không gửi ai:status
+      // → đang chờ AI thì dừng chờ ngay, không bắt user đợi hết 40 s mới báo "quá lâu".
+      // "error" không kèm requestId: hiếm khi trùng lỗi của thao tác khác lúc đang chờ — khi đó user tạo lại là được
+      if (pendingAi) endAi("error", message || "AI không xử lý được yêu cầu, hãy thử lại.");
     });
     socket.on("connect_error", () => setNotice("Mất kết nối bảng vẽ, đang thử lại..."));
 

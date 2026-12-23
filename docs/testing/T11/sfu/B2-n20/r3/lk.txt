@@ -1,0 +1,80 @@
+created t11-b2-n20-r3-063623
+start 2026-12-20T06:36:32Z url=wss://datn2627-rtc.duckdns.org room=t11-b2-n20-r3-063623 args=--video-publishers 1 --subscribers 20 --video-resolution high --video-codec h264 --layout speaker
+Using url, api-key, api-secret from environment
+Starting load test with 1 video publishers, 20 subscribers, room: t11-b2-n20-r3-063623
+could not connect Pub 0: could not connect after timeout
+could not connect Sub 0: could not connect after timeout
+could not connect Sub 1: could not connect after timeout
+could not connect Sub 2: could not connect after timeout
+could not connect Sub 3: could not connect after timeout
+could not connect Sub 4: could not connect after timeout
+could not connect Sub 5: could not connect after timeout
+could not connect Sub 6: could not connect after timeout
+could not connect Sub 7: could not connect after timeout
+could not connect Sub 8: could not connect after timeout
+could not connect Sub 9: could not connect after timeout
+could not connect Sub 10: could not connect after timeout
+could not connect Sub 11: could not connect after timeout
+could not connect Sub 12: could not connect after timeout
+could not connect Sub 13: could not connect after timeout
+could not connect Sub 14: could not connect after timeout
+could not connect Sub 15: could not connect after timeout
+could not connect Sub 16: could not connect after timeout
+could not connect Sub 17: could not connect after timeout
+could not connect Sub 18: could not connect after timeout
+could not connect Sub 19: could not connect after timeout
+Finished connecting to room, waiting 1m0s
+
+Track loading:
+┌────────┬───────┬──────┬───────┬─────────┬───────────┐
+│ Tester │ Track │ Kind │ Pkts. │ Bitrate │ Pkt. Loss │
+├────────┼───────┼──────┼───────┼─────────┼───────────┤
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+└────────┴───────┴──────┴───────┴─────────┴───────────┘
+
+Subscriber summaries:
+┌────────┬────────┬───────────────────────┬─────────────────┬─────────────────────────────────┐
+│ Tester │ Tracks │ Bitrate               │ Total Pkt. Loss │ Error                           │
+├────────┼────────┼───────────────────────┼─────────────────┼─────────────────────────────────┤
+│ Sub 0  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 1  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 10 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 11 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 12 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 13 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 14 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 15 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 16 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 17 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 18 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 19 │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 2  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 3  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 4  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 5  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 6  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 7  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 8  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 9  │ 0/1    │ NaNmbps               │  -              │ could not connect after timeout │
+│ Total  │ 0/20   │ NaNmbps (NaNmbps avg) │  -              │ 20                              │
+└────────┴────────┴───────────────────────┴─────────────────┴─────────────────────────────────┘
+end 2026-12-20T06:38:36Z lk_exit=0
+twirp error unknown: requested room does not exist

@@ -10,12 +10,12 @@ export type AiFailureStatus = Exclude<AiRequestStatus, AiRequestStatus.SUCCESS>;
 export interface AiProviderPort {
   readonly model: string; // ghi vào ai_requests.model
   readonly timeoutMs: number; // hạn cho CẢ request (AI_TIMEOUT_MS) — service không đọc env
-  // Trả chuỗi JSON thô CHƯA kiểm + số token. Lỗi → ném AiProviderError
+  // Trả chuỗi JSON thô CHƯA kiểm + số token + model đã thật sự trả lời (có thể là model dự phòng). Lỗi → ném AiProviderError
   generateDiagram(input: {
     kind: AiRequestKind;
     prompt: string;
     signal: AbortSignal;
-  }): Promise<{ text: string; inputTokens: number | null; outputTokens: number | null }>;
+  }): Promise<{ text: string; inputTokens: number | null; outputTokens: number | null; model?: string }>;
 }
 
 // Lỗi đã chuẩn hoá — không lộ kiểu lỗi / mã HTTP của vendor ra ngoài adapter (spec §5.4)

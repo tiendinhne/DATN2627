@@ -1,8 +1,13 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import { FileStatus } from '../rooms/schemas/file.schema.js';
 import { MessageType } from '../../shared/enums.js';
+import { RoomAction } from '../../shared/permissions.js';
 import { ChatService, validateChatFileMetadata } from './chat.service.js';
 
 const userId = new Types.ObjectId().toString();
@@ -25,6 +30,8 @@ function build() {
     findOne: vi.fn(() => query(null)),
     find: vi.fn(() => query([])),
     create: vi.fn(),
+    updateOne: vi.fn(() => query({ modifiedCount: 1 })),
+    countDocuments: vi.fn(() => query(0)),
   };
   const fileModel = {
     create: vi.fn(),
@@ -36,6 +43,7 @@ function build() {
   };
   const roomAccess = {
     assertRoomAccess: vi.fn().mockResolvedValue({}),
+    assertRoomPermission: vi.fn().mockResolvedValue({}),
     assertMeetingTag: vi.fn().mockResolvedValue(undefined),
   };
   const redis = { incr: vi.fn().mockResolvedValue(1) };
@@ -253,6 +261,30 @@ describe('createDownloadUrl', () => {
     });
     expect(result).not.toHaveProperty('storageKey');
   });
+
+  it('nút tải xuống (download = true) xin link attachment, xem trước thì không', async () => {
+    const { service, fileModel, storage } = build();
+    fileModel.findOne.mockReturnValue(
+      query({
+        _id: new Types.ObjectId(),
+        storageKey: `chat/${roomId}/opaque-key`,
+        originalName: 'image.png',
+        mimeType: 'image/png',
+        status: FileStatus.READY,
+      }),
+    );
+    const fileId = new Types.ObjectId().toString();
+
+    await service.createDownloadUrl(userId, roomId, fileId, true);
+    expect(storage.createDownloadUrl).toHaveBeenLastCalledWith(
+      expect.objectContaining({ download: true }),
+    );
+
+    await service.createDownloadUrl(userId, roomId, fileId);
+    expect(storage.createDownloadUrl).toHaveBeenLastCalledWith(
+      expect.objectContaining({ download: false }),
+    );
+  });
 });
 
 describe('sendMessage', () => {
@@ -437,6 +469,134 @@ describe('searchMessages', () => {
         meetingId: null,
       }),
     );
+  });
+});
+
+describe('setPinned', () => {
+  const messageId = new Types.ObjectId().toString();
+  const pinnedMessage = {
+    _id: new Types.ObjectId(messageId),
+    roomId: new Types.ObjectId(roomId),
+    meetingId: null,
+    senderId: new Types.ObjectId(userId),
+    senderName: 'Student',
+    type: MessageType.TEXT,
+    content: 'pinned',
+    fileId: null,
+    createdAt: new Date(),
+  };
+
+  it('chỉ HOST được ghim: kiểm quyền PIN_MESSAGE trước khi đụng DB', async () => {
+    const { service, roomAccess, messageModel } = build();
+    roomAccess.assertRoomPermission.mockRejectedValue(new ForbiddenException());
+
+    await expect(
+      service.setPinned(userId, { roomId, messageId, pinned: true }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(roomAccess.assertRoomPermission).toHaveBeenCalledWith(
+      userId,
+      roomId,
+      RoomAction.PIN_MESSAGE,
+    );
+    expect(messageModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('từ chối tin không thuộc Room hoặc đã xoá', async () => {
+    const { service, messageModel } = build();
+    messageModel.findOne.mockReturnValue(query(null));
+
+    await expect(
+      service.setPinned(userId, { roomId, messageId, pinned: true }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(messageModel.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: messageId, roomId, deletedAt: null }),
+    );
+    expect(messageModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('ghim tin và trả về danh sách ghim mới', async () => {
+    const { service, messageModel } = build();
+    messageModel.findOne.mockReturnValue(query({ _id: pinnedMessage._id, pinnedAt: null }));
+    messageModel.find.mockReturnValue(query([pinnedMessage]));
+
+    const items = await service.setPinned(userId, { roomId, messageId, pinned: true });
+
+    expect(messageModel.updateOne).toHaveBeenCalledWith(
+      { _id: pinnedMessage._id, pinnedAt: null },
+      { $set: { pinnedAt: expect.any(Date), pinnedBy: new Types.ObjectId(userId) } },
+    );
+    expect(items).toEqual([expect.objectContaining({ id: messageId, content: 'pinned' })]);
+  });
+
+  it('từ chối tin thứ 4 khi Room đã có 3 tin ghim', async () => {
+    const { service, messageModel } = build();
+    messageModel.findOne.mockReturnValue(query({ _id: pinnedMessage._id, pinnedAt: null }));
+    messageModel.countDocuments.mockReturnValue(query(3));
+
+    await expect(
+      service.setPinned(userId, { roomId, messageId, pinned: true }),
+    ).rejects.toThrow('Tối đa 3 tin nhắn được ghim');
+    expect(messageModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('hai lệnh ghim cùng lúc vượt 3 thì gỡ lại tin vừa ghim', async () => {
+    const { service, messageModel } = build();
+    messageModel.findOne.mockReturnValue(query({ _id: pinnedMessage._id, pinnedAt: null }));
+    // Lúc kiểm còn 2, ghim xong đếm lại thành 4 (tab khác vừa ghim)
+    messageModel.countDocuments
+      .mockReturnValueOnce(query(2))
+      .mockReturnValueOnce(query(4));
+
+    await expect(
+      service.setPinned(userId, { roomId, messageId, pinned: true }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(messageModel.updateOne).toHaveBeenLastCalledWith(
+      { _id: pinnedMessage._id },
+      { $set: { pinnedAt: null, pinnedBy: null } },
+    );
+  });
+
+  it('ghim lại tin đã ghim / bỏ ghim tin chưa ghim thì không đổi gì (null)', async () => {
+    const { service, messageModel } = build();
+    messageModel.findOne.mockReturnValue(query({ _id: pinnedMessage._id, pinnedAt: new Date() }));
+    expect(await service.setPinned(userId, { roomId, messageId, pinned: true })).toBeNull();
+
+    messageModel.findOne.mockReturnValue(query({ _id: pinnedMessage._id, pinnedAt: null }));
+    expect(await service.setPinned(userId, { roomId, messageId, pinned: false })).toBeNull();
+
+    expect(messageModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('bỏ ghim tin đang ghim', async () => {
+    const { service, messageModel } = build();
+    messageModel.findOne.mockReturnValue(query({ _id: pinnedMessage._id, pinnedAt: new Date() }));
+    messageModel.find.mockReturnValue(query([]));
+
+    const items = await service.setPinned(userId, { roomId, messageId, pinned: false });
+
+    expect(messageModel.updateOne).toHaveBeenCalledWith(
+      { _id: pinnedMessage._id },
+      { $set: { pinnedAt: null, pinnedBy: null } },
+    );
+    expect(items).toEqual([]);
+  });
+});
+
+describe('listPinned', () => {
+  it('đọc tin ghim qua partial index, mới ghim trước, tối đa 3', async () => {
+    const { service, messageModel } = build();
+    const chain = query([]);
+    messageModel.find.mockReturnValue(chain);
+
+    await service.listPinned(roomId);
+
+    expect(messageModel.find).toHaveBeenCalledWith({
+      roomId: new Types.ObjectId(roomId),
+      pinnedAt: { $type: 'date' },
+      deletedAt: null,
+    });
+    expect(chain.sort).toHaveBeenCalledWith({ pinnedAt: -1 });
+    expect(chain.limit).toHaveBeenCalledWith(3);
   });
 });
 

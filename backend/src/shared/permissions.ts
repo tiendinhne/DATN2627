@@ -11,6 +11,7 @@ export enum RoomAction {
   IMPORT_MEMBERS = 'IMPORT_MEMBERS',
   EXPORT_MEMBERS = 'EXPORT_MEMBERS',
   MANAGE_MEETING = 'MANAGE_MEETING', // tạo / kết thúc meeting — module meeting dùng
+  PIN_MESSAGE = 'PIN_MESSAGE', // ghim / bỏ ghim tin nhắn Room Chat
 }
 
 // Bảng tra: hành động → những role được phép (§15 — dữ liệu, không phải if-else)
@@ -22,6 +23,7 @@ export const ROOM_PERMISSIONS: Record<RoomAction, readonly RoomRole[]> = {
   [RoomAction.IMPORT_MEMBERS]: [RoomRole.HOST],
   [RoomAction.EXPORT_MEMBERS]: [RoomRole.HOST],
   [RoomAction.MANAGE_MEETING]: [RoomRole.HOST],
+  [RoomAction.PIN_MESSAGE]: [RoomRole.HOST],
 };
 
 export function can(role: RoomRole, action: RoomAction): boolean {

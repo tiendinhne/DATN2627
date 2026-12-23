@@ -1,0 +1,879 @@
+created t11-b3-n20-r1-065937
+start 2026-12-20T06:59:47Z url=wss://datn2627-rtc.duckdns.org room=t11-b3-n20-r1-065937 args=--audio-publishers 20 --subscribers 20 --layout 5x5
+Using url, api-key, api-secret from environment
+Starting load test with 20 audio publishers, 20 subscribers, room: t11-b3-n20-r1-065937
+publishing audio track - qwnyv_pub_0
+publishing audio track - qwnyv_pub_1
+publishing audio track - qwnyv_pub_2
+publishing audio track - qwnyv_pub_3
+publishing audio track - qwnyv_pub_4
+publishing audio track - qwnyv_pub_5
+publishing audio track - qwnyv_pub_6
+publishing audio track - qwnyv_pub_7
+publishing audio track - qwnyv_pub_8
+publishing audio track - qwnyv_pub_9
+publishing audio track - qwnyv_pub_10
+publishing audio track - qwnyv_pub_11
+publishing audio track - qwnyv_pub_12
+publishing audio track - qwnyv_pub_13
+publishing audio track - qwnyv_pub_14
+publishing audio track - qwnyv_pub_15
+publishing audio track - qwnyv_pub_16
+publishing audio track - qwnyv_pub_17
+publishing audio track - qwnyv_pub_18
+publishing audio track - qwnyv_pub_19
+subscribed to track qwnyv_20 TR_AMJxUEYBKWizFV audio 1/20
+subscribed to track qwnyv_20 TR_AMganK7X2BwkWX audio 2/20
+subscribed to track qwnyv_20 TR_AMZDoUSAi7k6RA audio 3/20
+subscribed to track qwnyv_20 TR_AMfpyfVi3Vg4Rb audio 4/20
+subscribed to track qwnyv_20 TR_AMQC5MXbjtisbd audio 5/20
+subscribed to track qwnyv_20 TR_AMrCaFKw3bYL5b audio 6/20
+subscribed to track qwnyv_20 TR_AMBPiqgLM6D7Yr audio 7/20
+subscribed to track qwnyv_20 TR_AM4kKN544cFVKN audio 8/20
+subscribed to track qwnyv_20 TR_AMVzk8r3JisnCT audio 10/20
+subscribed to track qwnyv_20 TR_AMJazk5VZ7cpCU audio 11/20
+subscribed to track qwnyv_20 TR_AMyHr6R9X857gV audio 12/20
+subscribed to track qwnyv_20 TR_AML38LcdwWdxv4 audio 13/20
+subscribed to track qwnyv_20 TR_AM4EKJpRdCavJE audio 14/20
+subscribed to track qwnyv_20 TR_AMNwSRHKUaTDLV audio 15/20
+subscribed to track qwnyv_20 TR_AMm7fkoUkk5PQb audio 16/20
+subscribed to track qwnyv_20 TR_AMdgBHcRkiVdpW audio 16/20
+subscribed to track qwnyv_20 TR_AMiQQSkj73WJwr audio 17/20
+subscribed to track qwnyv_20 TR_AMDGnEL6uAeiXz audio 18/20
+subscribed to track qwnyv_20 TR_AMWJRMYHtS9kkf audio 19/20
+subscribed to track qwnyv_20 TR_AMCYxYmRCETBiE audio 20/20
+subscribed to track qwnyv_21 TR_AMganK7X2BwkWX audio 1/20
+subscribed to track qwnyv_21 TR_AMQC5MXbjtisbd audio 3/20
+subscribed to track qwnyv_21 TR_AMrCaFKw3bYL5b audio 3/20
+subscribed to track qwnyv_21 TR_AMfpyfVi3Vg4Rb audio 4/20
+subscribed to track qwnyv_21 TR_AMZDoUSAi7k6RA audio 5/20
+subscribed to track qwnyv_21 TR_AMBPiqgLM6D7Yr audio 6/20
+subscribed to track qwnyv_21 TR_AM4kKN544cFVKN audio 7/20
+subscribed to track qwnyv_21 TR_AMJazk5VZ7cpCU audio 8/20
+subscribed to track qwnyv_21 TR_AMVzk8r3JisnCT audio 9/20
+subscribed to track qwnyv_21 TR_AML38LcdwWdxv4 audio 10/20
+subscribed to track qwnyv_21 TR_AMdgBHcRkiVdpW audio 11/20
+subscribed to track qwnyv_21 TR_AMNwSRHKUaTDLV audio 12/20
+subscribed to track qwnyv_21 TR_AM4EKJpRdCavJE audio 13/20
+subscribed to track qwnyv_21 TR_AMyHr6R9X857gV audio 15/20
+subscribed to track qwnyv_21 TR_AMiQQSkj73WJwr audio 16/20
+subscribed to track qwnyv_21 TR_AMm7fkoUkk5PQb audio 14/20
+subscribed to track qwnyv_21 TR_AMDGnEL6uAeiXz audio 17/20
+subscribed to track qwnyv_21 TR_AMCYxYmRCETBiE audio 18/20
+subscribed to track qwnyv_21 TR_AMWJRMYHtS9kkf audio 19/20
+subscribed to track qwnyv_21 TR_AMJxUEYBKWizFV audio 20/20
+subscribed to track qwnyv_22 TR_AMVzk8r3JisnCT audio 1/20
+subscribed to track qwnyv_22 TR_AMDGnEL6uAeiXz audio 2/20
+subscribed to track qwnyv_22 TR_AMiQQSkj73WJwr audio 3/20
+subscribed to track qwnyv_22 TR_AMWJRMYHtS9kkf audio 4/20
+subscribed to track qwnyv_22 TR_AMyHr6R9X857gV audio 5/20
+subscribed to track qwnyv_22 TR_AMm7fkoUkk5PQb audio 6/20
+subscribed to track qwnyv_22 TR_AM4EKJpRdCavJE audio 7/20
+subscribed to track qwnyv_22 TR_AMCYxYmRCETBiE audio 8/20
+subscribed to track qwnyv_22 TR_AMQC5MXbjtisbd audio 9/20
+subscribed to track qwnyv_22 TR_AMrCaFKw3bYL5b audio 10/20
+subscribed to track qwnyv_22 TR_AMfpyfVi3Vg4Rb audio 11/20
+subscribed to track qwnyv_22 TR_AMJxUEYBKWizFV audio 12/20
+subscribed to track qwnyv_22 TR_AMganK7X2BwkWX audio 13/20
+subscribed to track qwnyv_22 TR_AMBPiqgLM6D7Yr audio 14/20
+subscribed to track qwnyv_22 TR_AMJazk5VZ7cpCU audio 15/20
+subscribed to track qwnyv_22 TR_AMZDoUSAi7k6RA audio 16/20
+subscribed to track qwnyv_22 TR_AMNwSRHKUaTDLV audio 17/20
+subscribed to track qwnyv_22 TR_AM4kKN544cFVKN audio 18/20
+subscribed to track qwnyv_22 TR_AML38LcdwWdxv4 audio 19/20
+subscribed to track qwnyv_22 TR_AMdgBHcRkiVdpW audio 20/20
+subscribed to track qwnyv_23 TR_AM4kKN544cFVKN audio 1/20
+subscribed to track qwnyv_23 TR_AMyHr6R9X857gV audio 2/20
+subscribed to track qwnyv_23 TR_AMJazk5VZ7cpCU audio 3/20
+subscribed to track qwnyv_23 TR_AML38LcdwWdxv4 audio 4/20
+subscribed to track qwnyv_23 TR_AMNwSRHKUaTDLV audio 5/20
+subscribed to track qwnyv_23 TR_AMm7fkoUkk5PQb audio 6/20
+subscribed to track qwnyv_23 TR_AMWJRMYHtS9kkf audio 7/20
+subscribed to track qwnyv_23 TR_AMiQQSkj73WJwr audio 8/20
+subscribed to track qwnyv_23 TR_AMVzk8r3JisnCT audio 9/20
+subscribed to track qwnyv_23 TR_AMCYxYmRCETBiE audio 10/20
+subscribed to track qwnyv_23 TR_AMDGnEL6uAeiXz audio 11/20
+subscribed to track qwnyv_23 TR_AMJxUEYBKWizFV audio 12/20
+subscribed to track qwnyv_23 TR_AM4EKJpRdCavJE audio 13/20
+subscribed to track qwnyv_23 TR_AMdgBHcRkiVdpW audio 14/20
+subscribed to track qwnyv_23 TR_AMganK7X2BwkWX audio 15/20
+subscribed to track qwnyv_23 TR_AMQC5MXbjtisbd audio 17/20
+subscribed to track qwnyv_23 TR_AMrCaFKw3bYL5b audio 18/20
+subscribed to track qwnyv_23 TR_AMfpyfVi3Vg4Rb audio 18/20
+subscribed to track qwnyv_23 TR_AMZDoUSAi7k6RA audio 19/20
+subscribed to track qwnyv_23 TR_AMBPiqgLM6D7Yr audio 20/20
+subscribed to track qwnyv_24 TR_AM4kKN544cFVKN audio 1/20
+subscribed to track qwnyv_24 TR_AMBPiqgLM6D7Yr audio 2/20
+subscribed to track qwnyv_24 TR_AMyHr6R9X857gV audio 3/20
+subscribed to track qwnyv_24 TR_AMiQQSkj73WJwr audio 4/20
+subscribed to track qwnyv_24 TR_AMNwSRHKUaTDLV audio 5/20
+subscribed to track qwnyv_24 TR_AM4EKJpRdCavJE audio 6/20
+subscribed to track qwnyv_24 TR_AMWJRMYHtS9kkf audio 7/20
+subscribed to track qwnyv_24 TR_AMVzk8r3JisnCT audio 8/20
+subscribed to track qwnyv_24 TR_AMJazk5VZ7cpCU audio 9/20
+subscribed to track qwnyv_24 TR_AMDGnEL6uAeiXz audio 10/20
+subscribed to track qwnyv_24 TR_AML38LcdwWdxv4 audio 11/20
+subscribed to track qwnyv_24 TR_AMdgBHcRkiVdpW audio 12/20
+subscribed to track qwnyv_24 TR_AMm7fkoUkk5PQb audio 13/20
+subscribed to track qwnyv_24 TR_AMganK7X2BwkWX audio 14/20
+subscribed to track qwnyv_24 TR_AMCYxYmRCETBiE audio 15/20
+subscribed to track qwnyv_24 TR_AMJxUEYBKWizFV audio 16/20
+subscribed to track qwnyv_24 TR_AMfpyfVi3Vg4Rb audio 17/20
+subscribed to track qwnyv_24 TR_AMQC5MXbjtisbd audio 18/20
+subscribed to track qwnyv_24 TR_AMrCaFKw3bYL5b audio 19/20
+subscribed to track qwnyv_24 TR_AMZDoUSAi7k6RA audio 20/20
+subscribed to track qwnyv_25 TR_AMQC5MXbjtisbd audio 1/20
+subscribed to track qwnyv_25 TR_AMrCaFKw3bYL5b audio 2/20
+subscribed to track qwnyv_25 TR_AMfpyfVi3Vg4Rb audio 3/20
+subscribed to track qwnyv_25 TR_AMZDoUSAi7k6RA audio 4/20
+subscribed to track qwnyv_25 TR_AMBPiqgLM6D7Yr audio 5/20
+subscribed to track qwnyv_25 TR_AM4kKN544cFVKN audio 6/20
+subscribed to track qwnyv_25 TR_AMJazk5VZ7cpCU audio 7/20
+subscribed to track qwnyv_25 TR_AMdgBHcRkiVdpW audio 8/20
+subscribed to track qwnyv_25 TR_AMVzk8r3JisnCT audio 9/20
+subscribed to track qwnyv_25 TR_AMm7fkoUkk5PQb audio 10/20
+subscribed to track qwnyv_25 TR_AMNwSRHKUaTDLV audio 11/20
+subscribed to track qwnyv_25 TR_AML38LcdwWdxv4 audio 12/20
+subscribed to track qwnyv_25 TR_AM4EKJpRdCavJE audio 13/20
+subscribed to track qwnyv_25 TR_AMyHr6R9X857gV audio 14/20
+subscribed to track qwnyv_25 TR_AMiQQSkj73WJwr audio 15/20
+subscribed to track qwnyv_25 TR_AMDGnEL6uAeiXz audio 16/20
+subscribed to track qwnyv_25 TR_AMWJRMYHtS9kkf audio 17/20
+subscribed to track qwnyv_25 TR_AMCYxYmRCETBiE audio 18/20
+subscribed to track qwnyv_25 TR_AMJxUEYBKWizFV audio 19/20
+subscribed to track qwnyv_25 TR_AMganK7X2BwkWX audio 20/20
+subscribed to track qwnyv_26 TR_AM4kKN544cFVKN audio 1/20
+subscribed to track qwnyv_26 TR_AMyHr6R9X857gV audio 2/20
+subscribed to track qwnyv_26 TR_AML38LcdwWdxv4 audio 3/20
+subscribed to track qwnyv_26 TR_AMVzk8r3JisnCT audio 4/20
+subscribed to track qwnyv_26 TR_AMdgBHcRkiVdpW audio 5/20
+subscribed to track qwnyv_26 TR_AMm7fkoUkk5PQb audio 6/20
+subscribed to track qwnyv_26 TR_AMiQQSkj73WJwr audio 7/20
+subscribed to track qwnyv_26 TR_AMNwSRHKUaTDLV audio 8/20
+subscribed to track qwnyv_26 TR_AM4EKJpRdCavJE audio 9/20
+subscribed to track qwnyv_26 TR_AMWJRMYHtS9kkf audio 10/20
+subscribed to track qwnyv_26 TR_AMJazk5VZ7cpCU audio 11/20
+subscribed to track qwnyv_26 TR_AMDGnEL6uAeiXz audio 13/20
+subscribed to track qwnyv_26 TR_AMCYxYmRCETBiE audio 12/20
+subscribed to track qwnyv_26 TR_AMganK7X2BwkWX audio 14/20
+subscribed to track qwnyv_26 TR_AMJxUEYBKWizFV audio 15/20
+subscribed to track qwnyv_26 TR_AMrCaFKw3bYL5b audio 16/20
+subscribed to track qwnyv_26 TR_AMQC5MXbjtisbd audio 17/20
+subscribed to track qwnyv_26 TR_AMfpyfVi3Vg4Rb audio 18/20
+subscribed to track qwnyv_26 TR_AMZDoUSAi7k6RA audio 19/20
+subscribed to track qwnyv_26 TR_AMBPiqgLM6D7Yr audio 20/20
+subscribed to track qwnyv_27 TR_AMfpyfVi3Vg4Rb audio 1/20
+subscribed to track qwnyv_27 TR_AMrCaFKw3bYL5b audio 2/20
+subscribed to track qwnyv_27 TR_AMQC5MXbjtisbd audio 3/20
+subscribed to track qwnyv_27 TR_AM4kKN544cFVKN audio 4/20
+subscribed to track qwnyv_27 TR_AMBPiqgLM6D7Yr audio 5/20
+subscribed to track qwnyv_27 TR_AMJazk5VZ7cpCU audio 6/20
+subscribed to track qwnyv_27 TR_AMdgBHcRkiVdpW audio 7/20
+subscribed to track qwnyv_27 TR_AMNwSRHKUaTDLV audio 8/20
+subscribed to track qwnyv_27 TR_AMVzk8r3JisnCT audio 9/20
+subscribed to track qwnyv_27 TR_AM4EKJpRdCavJE audio 10/20
+subscribed to track qwnyv_27 TR_AML38LcdwWdxv4 audio 11/20
+subscribed to track qwnyv_27 TR_AMyHr6R9X857gV audio 12/20
+subscribed to track qwnyv_27 TR_AMJxUEYBKWizFV audio 13/20
+subscribed to track qwnyv_27 TR_AMZDoUSAi7k6RA audio 14/20
+subscribed to track qwnyv_27 TR_AMm7fkoUkk5PQb audio 15/20
+subscribed to track qwnyv_27 TR_AMiQQSkj73WJwr audio 16/20
+subscribed to track qwnyv_27 TR_AMDGnEL6uAeiXz audio 17/20
+subscribed to track qwnyv_27 TR_AMCYxYmRCETBiE audio 18/20
+subscribed to track qwnyv_27 TR_AMWJRMYHtS9kkf audio 19/20
+subscribed to track qwnyv_27 TR_AMganK7X2BwkWX audio 20/20
+subscribed to track qwnyv_28 TR_AM4EKJpRdCavJE audio 2/20
+subscribed to track qwnyv_28 TR_AMCYxYmRCETBiE audio 3/20
+subscribed to track qwnyv_28 TR_AMDGnEL6uAeiXz audio 4/20
+subscribed to track qwnyv_28 TR_AMyHr6R9X857gV audio 5/20
+subscribed to track qwnyv_28 TR_AMWJRMYHtS9kkf audio 6/20
+subscribed to track qwnyv_28 TR_AMZDoUSAi7k6RA audio 7/20
+subscribed to track qwnyv_28 TR_AMiQQSkj73WJwr audio 7/20
+subscribed to track qwnyv_28 TR_AMJxUEYBKWizFV audio 8/20
+subscribed to track qwnyv_28 TR_AMganK7X2BwkWX audio 9/20
+subscribed to track qwnyv_28 TR_AMfpyfVi3Vg4Rb audio 10/20
+subscribed to track qwnyv_28 TR_AMQC5MXbjtisbd audio 11/20
+subscribed to track qwnyv_28 TR_AMrCaFKw3bYL5b audio 12/20
+subscribed to track qwnyv_28 TR_AMBPiqgLM6D7Yr audio 13/20
+subscribed to track qwnyv_28 TR_AM4kKN544cFVKN audio 14/20
+subscribed to track qwnyv_28 TR_AMJazk5VZ7cpCU audio 15/20
+subscribed to track qwnyv_28 TR_AMVzk8r3JisnCT audio 16/20
+subscribed to track qwnyv_28 TR_AMNwSRHKUaTDLV audio 17/20
+subscribed to track qwnyv_28 TR_AMm7fkoUkk5PQb audio 18/20
+subscribed to track qwnyv_28 TR_AMdgBHcRkiVdpW audio 19/20
+subscribed to track qwnyv_28 TR_AML38LcdwWdxv4 audio 20/20
+subscribed to track qwnyv_29 TR_AMdgBHcRkiVdpW audio 1/20
+subscribed to track qwnyv_29 TR_AM4kKN544cFVKN audio 2/20
+subscribed to track qwnyv_29 TR_AMyHr6R9X857gV audio 3/20
+subscribed to track qwnyv_29 TR_AMm7fkoUkk5PQb audio 4/20
+subscribed to track qwnyv_29 TR_AMNwSRHKUaTDLV audio 5/20
+subscribed to track qwnyv_29 TR_AML38LcdwWdxv4 audio 6/20
+subscribed to track qwnyv_29 TR_AMWJRMYHtS9kkf audio 7/20
+subscribed to track qwnyv_29 TR_AMiQQSkj73WJwr audio 8/20
+subscribed to track qwnyv_29 TR_AMZDoUSAi7k6RA audio 9/20
+subscribed to track qwnyv_29 TR_AM4EKJpRdCavJE audio 10/20
+subscribed to track qwnyv_29 TR_AMCYxYmRCETBiE audio 11/20
+subscribed to track qwnyv_29 TR_AMJazk5VZ7cpCU audio 12/20
+subscribed to track qwnyv_29 TR_AMVzk8r3JisnCT audio 13/20
+subscribed to track qwnyv_29 TR_AMJxUEYBKWizFV audio 15/20
+subscribed to track qwnyv_29 TR_AMganK7X2BwkWX audio 14/20
+subscribed to track qwnyv_29 TR_AMDGnEL6uAeiXz audio 16/20
+subscribed to track qwnyv_29 TR_AMfpyfVi3Vg4Rb audio 17/20
+subscribed to track qwnyv_29 TR_AMrCaFKw3bYL5b audio 18/20
+subscribed to track qwnyv_29 TR_AMQC5MXbjtisbd audio 19/20
+subscribed to track qwnyv_29 TR_AMBPiqgLM6D7Yr audio 20/20
+subscribed to track qwnyv_30 TR_AMDGnEL6uAeiXz audio 1/20
+subscribed to track qwnyv_30 TR_AMWJRMYHtS9kkf audio 2/20
+subscribed to track qwnyv_30 TR_AMZDoUSAi7k6RA audio 3/20
+subscribed to track qwnyv_30 TR_AMganK7X2BwkWX audio 4/20
+subscribed to track qwnyv_30 TR_AMJxUEYBKWizFV audio 5/20
+subscribed to track qwnyv_30 TR_AMCYxYmRCETBiE audio 6/20
+subscribed to track qwnyv_30 TR_AMrCaFKw3bYL5b audio 7/20
+subscribed to track qwnyv_30 TR_AMQC5MXbjtisbd audio 8/20
+subscribed to track qwnyv_30 TR_AMfpyfVi3Vg4Rb audio 9/20
+subscribed to track qwnyv_30 TR_AM4kKN544cFVKN audio 10/20
+subscribed to track qwnyv_30 TR_AMJazk5VZ7cpCU audio 11/20
+subscribed to track qwnyv_30 TR_AMBPiqgLM6D7Yr audio 12/20
+subscribed to track qwnyv_30 TR_AM4EKJpRdCavJE audio 13/20
+subscribed to track qwnyv_30 TR_AML38LcdwWdxv4 audio 14/20
+subscribed to track qwnyv_30 TR_AMm7fkoUkk5PQb audio 15/20
+subscribed to track qwnyv_30 TR_AMNwSRHKUaTDLV audio 16/20
+subscribed to track qwnyv_30 TR_AMyHr6R9X857gV audio 17/20
+subscribed to track qwnyv_30 TR_AMdgBHcRkiVdpW audio 18/20
+subscribed to track qwnyv_30 TR_AMVzk8r3JisnCT audio 19/20
+subscribed to track qwnyv_30 TR_AMiQQSkj73WJwr audio 20/20
+subscribed to track qwnyv_31 TR_AMJxUEYBKWizFV audio 1/20
+subscribed to track qwnyv_31 TR_AMCYxYmRCETBiE audio 2/20
+subscribed to track qwnyv_31 TR_AMganK7X2BwkWX audio 3/20
+subscribed to track qwnyv_31 TR_AMrCaFKw3bYL5b audio 4/20
+subscribed to track qwnyv_31 TR_AMQC5MXbjtisbd audio 5/20
+subscribed to track qwnyv_31 TR_AMfpyfVi3Vg4Rb audio 6/20
+subscribed to track qwnyv_31 TR_AM4kKN544cFVKN audio 7/20
+subscribed to track qwnyv_31 TR_AMBPiqgLM6D7Yr audio 8/20
+subscribed to track qwnyv_31 TR_AMNwSRHKUaTDLV audio 9/20
+subscribed to track qwnyv_31 TR_AMm7fkoUkk5PQb audio 10/20
+subscribed to track qwnyv_31 TR_AMVzk8r3JisnCT audio 11/20
+subscribed to track qwnyv_31 TR_AM4EKJpRdCavJE audio 12/20
+subscribed to track qwnyv_31 TR_AMyHr6R9X857gV audio 13/20
+subscribed to track qwnyv_31 TR_AML38LcdwWdxv4 audio 14/20
+subscribed to track qwnyv_31 TR_AMWJRMYHtS9kkf audio 15/20
+subscribed to track qwnyv_31 TR_AMJazk5VZ7cpCU audio 16/20
+subscribed to track qwnyv_31 TR_AMiQQSkj73WJwr audio 17/20
+subscribed to track qwnyv_31 TR_AMDGnEL6uAeiXz audio 18/20
+subscribed to track qwnyv_31 TR_AMdgBHcRkiVdpW audio 19/20
+subscribed to track qwnyv_31 TR_AMZDoUSAi7k6RA audio 20/20
+subscribed to track qwnyv_32 TR_AMBPiqgLM6D7Yr audio 1/20
+subscribed to track qwnyv_32 TR_AMiQQSkj73WJwr audio 2/20
+subscribed to track qwnyv_32 TR_AMZDoUSAi7k6RA audio 3/20
+subscribed to track qwnyv_32 TR_AMDGnEL6uAeiXz audio 4/20
+subscribed to track qwnyv_32 TR_AMVzk8r3JisnCT audio 5/20
+subscribed to track qwnyv_32 TR_AMNwSRHKUaTDLV audio 6/20
+subscribed to track qwnyv_32 TR_AMyHr6R9X857gV audio 7/20
+subscribed to track qwnyv_32 TR_AMWJRMYHtS9kkf audio 8/20
+subscribed to track qwnyv_32 TR_AMganK7X2BwkWX audio 9/20
+subscribed to track qwnyv_32 TR_AMJxUEYBKWizFV audio 10/20
+subscribed to track qwnyv_32 TR_AMfpyfVi3Vg4Rb audio 11/20
+subscribed to track qwnyv_32 TR_AMQC5MXbjtisbd audio 12/20
+subscribed to track qwnyv_32 TR_AMrCaFKw3bYL5b audio 13/20
+subscribed to track qwnyv_32 TR_AMCYxYmRCETBiE audio 14/20
+subscribed to track qwnyv_32 TR_AMdgBHcRkiVdpW audio 15/20
+subscribed to track qwnyv_32 TR_AM4kKN544cFVKN audio 16/20
+subscribed to track qwnyv_32 TR_AMJazk5VZ7cpCU audio 17/20
+subscribed to track qwnyv_32 TR_AML38LcdwWdxv4 audio 18/20
+subscribed to track qwnyv_32 TR_AMm7fkoUkk5PQb audio 19/20
+subscribed to track qwnyv_32 TR_AM4EKJpRdCavJE audio 20/20
+subscribed to track qwnyv_33 TR_AMganK7X2BwkWX audio 1/20
+subscribed to track qwnyv_33 TR_AMfpyfVi3Vg4Rb audio 2/20
+subscribed to track qwnyv_33 TR_AMrCaFKw3bYL5b audio 3/20
+subscribed to track qwnyv_33 TR_AMQC5MXbjtisbd audio 4/20
+subscribed to track qwnyv_33 TR_AM4kKN544cFVKN audio 5/20
+subscribed to track qwnyv_33 TR_AMBPiqgLM6D7Yr audio 6/20
+subscribed to track qwnyv_33 TR_AMZDoUSAi7k6RA audio 7/20
+subscribed to track qwnyv_33 TR_AMdgBHcRkiVdpW audio 8/20
+subscribed to track qwnyv_33 TR_AMNwSRHKUaTDLV audio 9/20
+subscribed to track qwnyv_33 TR_AMm7fkoUkk5PQb audio 10/20
+subscribed to track qwnyv_33 TR_AMJazk5VZ7cpCU audio 11/20
+subscribed to track qwnyv_33 TR_AML38LcdwWdxv4 audio 12/20
+subscribed to track qwnyv_33 TR_AM4EKJpRdCavJE audio 13/20
+subscribed to track qwnyv_33 TR_AMyHr6R9X857gV audio 14/20
+subscribed to track qwnyv_33 TR_AMJxUEYBKWizFV audio 15/20
+subscribed to track qwnyv_33 TR_AMiQQSkj73WJwr audio 16/20
+subscribed to track qwnyv_33 TR_AMDGnEL6uAeiXz audio 17/20
+subscribed to track qwnyv_33 TR_AMWJRMYHtS9kkf audio 18/20
+subscribed to track qwnyv_33 TR_AMVzk8r3JisnCT audio 19/20
+subscribed to track qwnyv_33 TR_AMCYxYmRCETBiE audio 20/20
+subscribed to track qwnyv_34 TR_AMdgBHcRkiVdpW audio 1/20
+subscribed to track qwnyv_34 TR_AMWJRMYHtS9kkf audio 2/20
+subscribed to track qwnyv_34 TR_AML38LcdwWdxv4 audio 3/20
+subscribed to track qwnyv_34 TR_AMJazk5VZ7cpCU audio 4/20
+subscribed to track qwnyv_34 TR_AMganK7X2BwkWX audio 5/20
+subscribed to track qwnyv_34 TR_AMDGnEL6uAeiXz audio 6/20
+subscribed to track qwnyv_34 TR_AMZDoUSAi7k6RA audio 7/20
+subscribed to track qwnyv_34 TR_AMJxUEYBKWizFV audio 8/20
+subscribed to track qwnyv_34 TR_AMCYxYmRCETBiE audio 9/20
+subscribed to track qwnyv_34 TR_AMVzk8r3JisnCT audio 10/20
+subscribed to track qwnyv_34 TR_AMiQQSkj73WJwr audio 11/20
+subscribed to track qwnyv_34 TR_AMfpyfVi3Vg4Rb audio 12/20
+subscribed to track qwnyv_34 TR_AMBPiqgLM6D7Yr audio 13/20
+subscribed to track qwnyv_34 TR_AMQC5MXbjtisbd audio 14/20
+subscribed to track qwnyv_34 TR_AMrCaFKw3bYL5b audio 15/20
+subscribed to track qwnyv_34 TR_AM4kKN544cFVKN audio 16/20
+subscribed to track qwnyv_34 TR_AMNwSRHKUaTDLV audio 17/20
+subscribed to track qwnyv_34 TR_AMyHr6R9X857gV audio 18/20
+subscribed to track qwnyv_34 TR_AM4EKJpRdCavJE audio 19/20
+subscribed to track qwnyv_34 TR_AMm7fkoUkk5PQb audio 20/20
+subscribed to track qwnyv_35 TR_AMfpyfVi3Vg4Rb audio 1/20
+subscribed to track qwnyv_35 TR_AMrCaFKw3bYL5b audio 2/20
+subscribed to track qwnyv_35 TR_AMQC5MXbjtisbd audio 3/20
+subscribed to track qwnyv_35 TR_AM4kKN544cFVKN audio 4/20
+subscribed to track qwnyv_35 TR_AML38LcdwWdxv4 audio 5/20
+subscribed to track qwnyv_35 TR_AMJazk5VZ7cpCU audio 6/20
+subscribed to track qwnyv_35 TR_AMyHr6R9X857gV audio 7/20
+subscribed to track qwnyv_35 TR_AMm7fkoUkk5PQb audio 8/20
+subscribed to track qwnyv_35 TR_AMNwSRHKUaTDLV audio 9/20
+subscribed to track qwnyv_35 TR_AM4EKJpRdCavJE audio 10/20
+subscribed to track qwnyv_35 TR_AMdgBHcRkiVdpW audio 11/20
+subscribed to track qwnyv_35 TR_AMWJRMYHtS9kkf audio 12/20
+subscribed to track qwnyv_35 TR_AMDGnEL6uAeiXz audio 13/20
+subscribed to track qwnyv_35 TR_AMZDoUSAi7k6RA audio 14/20
+subscribed to track qwnyv_35 TR_AMCYxYmRCETBiE audio 15/20
+subscribed to track qwnyv_35 TR_AMJxUEYBKWizFV audio 16/20
+subscribed to track qwnyv_35 TR_AMVzk8r3JisnCT audio 17/20
+subscribed to track qwnyv_35 TR_AMganK7X2BwkWX audio 18/20
+subscribed to track qwnyv_35 TR_AMiQQSkj73WJwr audio 19/20
+subscribed to track qwnyv_35 TR_AMBPiqgLM6D7Yr audio 20/20
+subscribed to track qwnyv_36 TR_AMJxUEYBKWizFV audio 1/20
+subscribed to track qwnyv_36 TR_AMWJRMYHtS9kkf audio 2/20
+subscribed to track qwnyv_36 TR_AMganK7X2BwkWX audio 3/20
+subscribed to track qwnyv_36 TR_AMVzk8r3JisnCT audio 4/20
+subscribed to track qwnyv_36 TR_AMJazk5VZ7cpCU audio 5/20
+subscribed to track qwnyv_36 TR_AMdgBHcRkiVdpW audio 6/20
+subscribed to track qwnyv_36 TR_AML38LcdwWdxv4 audio 7/20
+subscribed to track qwnyv_36 TR_AMDGnEL6uAeiXz audio 8/20
+subscribed to track qwnyv_36 TR_AMiQQSkj73WJwr audio 9/20
+subscribed to track qwnyv_36 TR_AMZDoUSAi7k6RA audio 10/20
+subscribed to track qwnyv_36 TR_AMCYxYmRCETBiE audio 11/20
+subscribed to track qwnyv_36 TR_AM4EKJpRdCavJE audio 12/20
+subscribed to track qwnyv_36 TR_AMBPiqgLM6D7Yr audio 13/20
+subscribed to track qwnyv_36 TR_AMrCaFKw3bYL5b audio 14/20
+subscribed to track qwnyv_36 TR_AM4kKN544cFVKN audio 15/20
+subscribed to track qwnyv_36 TR_AMNwSRHKUaTDLV audio 16/20
+subscribed to track qwnyv_36 TR_AMyHr6R9X857gV audio 17/20
+subscribed to track qwnyv_36 TR_AMQC5MXbjtisbd audio 18/20
+subscribed to track qwnyv_36 TR_AMm7fkoUkk5PQb audio 19/20
+subscribed to track qwnyv_36 TR_AMfpyfVi3Vg4Rb audio 20/20
+subscribed to track qwnyv_37 TR_AMCYxYmRCETBiE audio 1/20
+subscribed to track qwnyv_37 TR_AMganK7X2BwkWX audio 2/20
+subscribed to track qwnyv_37 TR_AMJazk5VZ7cpCU audio 3/20
+subscribed to track qwnyv_37 TR_AMDGnEL6uAeiXz audio 4/20
+subscribed to track qwnyv_37 TR_AMdgBHcRkiVdpW audio 5/20
+subscribed to track qwnyv_37 TR_AMWJRMYHtS9kkf audio 6/20
+subscribed to track qwnyv_37 TR_AMVzk8r3JisnCT audio 7/20
+subscribed to track qwnyv_37 TR_AMJxUEYBKWizFV audio 8/20
+subscribed to track qwnyv_37 TR_AMZDoUSAi7k6RA audio 9/20
+subscribed to track qwnyv_37 TR_AML38LcdwWdxv4 audio 10/20
+subscribed to track qwnyv_37 TR_AMrCaFKw3bYL5b audio 11/20
+subscribed to track qwnyv_37 TR_AMfpyfVi3Vg4Rb audio 12/20
+subscribed to track qwnyv_37 TR_AMBPiqgLM6D7Yr audio 13/20
+subscribed to track qwnyv_37 TR_AMiQQSkj73WJwr audio 14/20
+subscribed to track qwnyv_37 TR_AMQC5MXbjtisbd audio 15/20
+subscribed to track qwnyv_37 TR_AMm7fkoUkk5PQb audio 16/20
+subscribed to track qwnyv_37 TR_AM4kKN544cFVKN audio 17/20
+subscribed to track qwnyv_37 TR_AMyHr6R9X857gV audio 18/20
+subscribed to track qwnyv_37 TR_AMNwSRHKUaTDLV audio 19/20
+subscribed to track qwnyv_37 TR_AM4EKJpRdCavJE audio 20/20
+subscribed to track qwnyv_38 TR_AMfpyfVi3Vg4Rb audio 1/20
+subscribed to track qwnyv_38 TR_AMiQQSkj73WJwr audio 2/20
+subscribed to track qwnyv_38 TR_AML38LcdwWdxv4 audio 3/20
+subscribed to track qwnyv_38 TR_AMBPiqgLM6D7Yr audio 5/20
+subscribed to track qwnyv_38 TR_AMQC5MXbjtisbd audio 4/20
+subscribed to track qwnyv_38 TR_AMJazk5VZ7cpCU audio 6/20
+subscribed to track qwnyv_38 TR_AM4kKN544cFVKN audio 7/20
+subscribed to track qwnyv_38 TR_AMdgBHcRkiVdpW audio 8/20
+subscribed to track qwnyv_38 TR_AMWJRMYHtS9kkf audio 9/20
+subscribed to track qwnyv_38 TR_AM4EKJpRdCavJE audio 10/20
+subscribed to track qwnyv_38 TR_AMNwSRHKUaTDLV audio 11/20
+subscribed to track qwnyv_38 TR_AMDGnEL6uAeiXz audio 12/20
+subscribed to track qwnyv_38 TR_AMyHr6R9X857gV audio 13/20
+subscribed to track qwnyv_38 TR_AMZDoUSAi7k6RA audio 14/20
+subscribed to track qwnyv_38 TR_AMm7fkoUkk5PQb audio 15/20
+subscribed to track qwnyv_38 TR_AMVzk8r3JisnCT audio 16/20
+subscribed to track qwnyv_38 TR_AMCYxYmRCETBiE audio 17/20
+subscribed to track qwnyv_38 TR_AMganK7X2BwkWX audio 18/20
+subscribed to track qwnyv_38 TR_AMJxUEYBKWizFV audio 19/20
+subscribed to track qwnyv_38 TR_AMrCaFKw3bYL5b audio 20/20
+Finished connecting to room, waiting 1m0s
+subscribed to track qwnyv_39 TR_AMCYxYmRCETBiE audio 1/20
+subscribed to track qwnyv_39 TR_AMVzk8r3JisnCT audio 2/20
+subscribed to track qwnyv_39 TR_AMganK7X2BwkWX audio 3/20
+subscribed to track qwnyv_39 TR_AMJxUEYBKWizFV audio 4/20
+subscribed to track qwnyv_39 TR_AMiQQSkj73WJwr audio 5/20
+subscribed to track qwnyv_39 TR_AMfpyfVi3Vg4Rb audio 6/20
+subscribed to track qwnyv_39 TR_AMdgBHcRkiVdpW audio 7/20
+subscribed to track qwnyv_39 TR_AMBPiqgLM6D7Yr audio 8/20
+subscribed to track qwnyv_39 TR_AMQC5MXbjtisbd audio 9/20
+subscribed to track qwnyv_39 TR_AMm7fkoUkk5PQb audio 10/20
+subscribed to track qwnyv_39 TR_AML38LcdwWdxv4 audio 11/20
+subscribed to track qwnyv_39 TR_AM4kKN544cFVKN audio 12/20
+subscribed to track qwnyv_39 TR_AMyHr6R9X857gV audio 13/20
+subscribed to track qwnyv_39 TR_AM4EKJpRdCavJE audio 14/20
+subscribed to track qwnyv_39 TR_AMNwSRHKUaTDLV audio 15/20
+subscribed to track qwnyv_39 TR_AMJazk5VZ7cpCU audio 16/20
+subscribed to track qwnyv_39 TR_AMrCaFKw3bYL5b audio 17/20
+subscribed to track qwnyv_39 TR_AMWJRMYHtS9kkf audio 18/20
+subscribed to track qwnyv_39 TR_AMDGnEL6uAeiXz audio 19/20
+subscribed to track qwnyv_39 TR_AMZDoUSAi7k6RA audio 20/20
+
+Track loading:
+┌────────┬───────────────────┬───────┬───────┬──────────┬───────────┐
+│ Tester │ Track             │ Kind  │ Pkts. │ Bitrate  │ Pkt. Loss │
+├────────┼───────────────────┼───────┼───────┼──────────┼───────────┤
+│ Sub 20 │ TR_AMDGnEL6uAeiXz │ audio │ 3059  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 3062  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 3068  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 3075  │ 20.6kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 3068  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 3071  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 3069  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 3056  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 3064  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 3065  │ 19.7kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 3072  │ 20.3kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 3061  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 3048  │ 19.8kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 3065  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 3062  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 3051  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 3065  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 3053  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 3054  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 3069  │ 18.7kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 21 │ TR_AMganK7X2BwkWX │ audio │ 3058  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 3058  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 3065  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 3050  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 3052  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 3057  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 3066  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 3049  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 3055  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 3067  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 3048  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 3059  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 3067  │ 20.6kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 3037  │ 19.7kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 3057  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 3048  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 3062  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 3061  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 3063  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 3059  │ 18.8kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 22 │ TR_AMVzk8r3JisnCT │ audio │ 3052  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 3036  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 3046  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 3037  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 3041  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 3047  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 3054  │ 20.3kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 3052  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 3029  │ 19.7kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 3041  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 3045  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 3049  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 3032  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 3056  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 3044  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 3036  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 3043  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 3046  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 3049  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 3050  │ 19.2kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 23 │ TR_AMyHr6R9X857gV │ audio │ 3034  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 3034  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 3042  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 3047  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 3031  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 3044  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 3038  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 3027  │ 19.7kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 3027  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 3044  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 3051  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 3046  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 3036  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 3036  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 3037  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 3041  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 3035  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 3026  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 3036  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 3043  │ 19.6kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 24 │ TR_AMfpyfVi3Vg4Rb │ audio │ 3015  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 3024  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 3026  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 3022  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 3027  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 3025  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 3030  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 3024  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 3023  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 3013  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 3009  │ 19.7kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 3035  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 3032  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 3030  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 3026  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 3011  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 3031  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 3030  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 3034  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 3016  │ 19.2kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 25 │ TR_AML38LcdwWdxv4 │ audio │ 3013  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 3020  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 3019  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2999  │ 19.7kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 3006  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 3002  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 3016  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 3019  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 3013  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 3011  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 3016  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 3006  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 3003  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 3012  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 3020  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 3014  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 3016  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 3022  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 3025  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 3026  │ 20.5kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 26 │ TR_AMJxUEYBKWizFV │ audio │ 2991  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2998  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 3002  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 3005  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2996  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 3011  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2994  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 3005  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 3005  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 3014  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2997  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 3005  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 3012  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 3012  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 3006  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 3017  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 3011  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 3011  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 3007  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 3007  │ 19.1kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 27 │ TR_AMJazk5VZ7cpCU │ audio │ 3000  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2981  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2999  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2983  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2997  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2995  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2986  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 3002  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2995  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 3004  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2996  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2992  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 3000  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2996  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2997  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2994  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2986  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 3002  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 3008  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2987  │ 19.2kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 28 │ TR_AMQC5MXbjtisbd │ audio │ 3004  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2980  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2992  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2993  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2996  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2992  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2981  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2989  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2988  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 3001  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2996  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2996  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2976  │ 19.7kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2994  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2984  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2996  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 3001  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2991  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2983  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2992  │ 18.8kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 29 │ TR_AMJxUEYBKWizFV │ audio │ 2961  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2986  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2974  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2975  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2967  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2975  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2965  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2963  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2966  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2978  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2981  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2983  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2987  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2975  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2981  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2976  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2974  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2981  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2982  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2977  │ 19.5kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 30 │ TR_AMDGnEL6uAeiXz │ audio │ 2959  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2956  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2964  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2949  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2966  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2969  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2963  │ 18.4kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2969  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2963  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2955  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2966  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2970  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2977  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2974  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2970  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2965  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2969  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2964  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2953  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2956  │ 19.1kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 31 │ TR_AMDGnEL6uAeiXz │ audio │ 2950  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2946  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2942  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2955  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2957  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2967  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2946  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2961  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2940  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2955  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2947  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2959  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2962  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2956  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2954  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2956  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2964  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2957  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2962  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2960  │ 18.8kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 32 │ TR_AMVzk8r3JisnCT │ audio │ 2961  │ 20.6kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2951  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2955  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2945  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2950  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2951  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2938  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2932  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2958  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2960  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2954  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2954  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2953  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2950  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2954  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2950  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2950  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2942  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2941  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2942  │ 19.2kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 33 │ TR_AMiQQSkj73WJwr │ audio │ 2940  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2918  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2933  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2939  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2935  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2922  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2941  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2938  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2924  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2940  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2930  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2946  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2936  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2932  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2936  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2943  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2936  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2934  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2926  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2925  │ 19.2kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 34 │ TR_AMJxUEYBKWizFV │ audio │ 2911  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2925  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2916  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2935  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2938  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2931  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2916  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2913  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2932  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2922  │ 18.5kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2917  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2925  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2932  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2932  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2926  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2930  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2926  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2924  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2927  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2925  │ 18.6kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 35 │ TR_AMCYxYmRCETBiE │ audio │ 2904  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2914  │ 19.6kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2916  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2906  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2923  │ 20.3kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2901  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2920  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2915  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2918  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2918  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2921  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2906  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2899  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2910  │ 18.4kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2920  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2912  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2914  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2927  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2913  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2914  │ 19.1kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 36 │ TR_AMDGnEL6uAeiXz │ audio │ 2901  │ 18.4kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2885  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2906  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2891  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2905  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2903  │ 18.6kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2904  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2901  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2906  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2909  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2894  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2906  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2894  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2904  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2911  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2902  │ 19.7kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2909  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2912  │ 20.3kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2910  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2895  │ 19.0kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 37 │ TR_AMfpyfVi3Vg4Rb │ audio │ 2895  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2904  │ 18.4kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2897  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2899  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2896  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2907  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2917  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2892  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2904  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2917  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2911  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2906  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2909  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2907  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2905  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2906  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2907  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2918  │ 20.6kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2908  │ 19.8kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2906  │ 19.2kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 38 │ TR_AMWJRMYHtS9kkf │ audio │ 2887  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2893  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2893  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2891  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMiQQSkj73WJwr │ audio │ 2895  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2897  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2879  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2894  │ 19.8kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2898  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2883  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2884  │ 19.1kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2891  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2881  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2894  │ 19.3kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2893  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2899  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2894  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2904  │ 20.4kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2885  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2890  │ 18.4kbps │ 0 (0%)    │
+│        │                   │       │       │          │           │
+│ Sub 39 │ TR_AMiQQSkj73WJwr │ audio │ 2880  │ 18.8kbps │ 0 (0%)    │
+│        │ TR_AMJxUEYBKWizFV │ audio │ 2861  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AM4EKJpRdCavJE │ audio │ 2877  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMNwSRHKUaTDLV │ audio │ 2873  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMdgBHcRkiVdpW │ audio │ 2863  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMCYxYmRCETBiE │ audio │ 2866  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMJazk5VZ7cpCU │ audio │ 2881  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMrCaFKw3bYL5b │ audio │ 2875  │ 18.9kbps │ 0 (0%)    │
+│        │ TR_AMBPiqgLM6D7Yr │ audio │ 2876  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMZDoUSAi7k6RA │ audio │ 2884  │ 20.3kbps │ 0 (0%)    │
+│        │ TR_AMWJRMYHtS9kkf │ audio │ 2874  │ 18.7kbps │ 0 (0%)    │
+│        │ TR_AMQC5MXbjtisbd │ audio │ 2888  │ 20.6kbps │ 0 (0%)    │
+│        │ TR_AMm7fkoUkk5PQb │ audio │ 2882  │ 19.5kbps │ 0 (0%)    │
+│        │ TR_AMDGnEL6uAeiXz │ audio │ 2871  │ 18.4kbps │ 0 (0%)    │
+│        │ TR_AMfpyfVi3Vg4Rb │ audio │ 2866  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AMganK7X2BwkWX │ audio │ 2875  │ 19.0kbps │ 0 (0%)    │
+│        │ TR_AM4kKN544cFVKN │ audio │ 2880  │ 19.2kbps │ 0 (0%)    │
+│        │ TR_AMyHr6R9X857gV │ audio │ 2868  │ 19.4kbps │ 0 (0%)    │
+│        │ TR_AMVzk8r3JisnCT │ audio │ 2883  │ 20.5kbps │ 0 (0%)    │
+│        │ TR_AML38LcdwWdxv4 │ audio │ 2874  │ 19.7kbps │ 0 (0%)    │
+└────────┴───────────────────┴───────┴───────┴──────────┴───────────┘
+
+Subscriber summaries:
+┌────────┬─────────┬─────────────────────────┬─────────────────┬───────┐
+│ Tester │ Tracks  │ Bitrate                 │ Total Pkt. Loss │ Error │
+├────────┼─────────┼─────────────────────────┼─────────────────┼───────┤
+│ Sub 20 │ 20/20   │ 387.4kbps               │ 0 (0%)          │ -     │
+│ Sub 21 │ 20/20   │ 387.4kbps               │ 0 (0%)          │ -     │
+│ Sub 22 │ 20/20   │ 386.8kbps               │ 0 (0%)          │ -     │
+│ Sub 23 │ 20/20   │ 386.9kbps               │ 0 (0%)          │ -     │
+│ Sub 24 │ 20/20   │ 386.3kbps               │ 0 (0%)          │ -     │
+│ Sub 25 │ 20/20   │ 386.0kbps               │ 0 (0%)          │ -     │
+│ Sub 26 │ 20/20   │ 385.9kbps               │ 0 (0%)          │ -     │
+│ Sub 27 │ 20/20   │ 385.8kbps               │ 0 (0%)          │ -     │
+│ Sub 28 │ 20/20   │ 386.4kbps               │ 0 (0%)          │ -     │
+│ Sub 29 │ 20/20   │ 385.6kbps               │ 0 (0%)          │ -     │
+│ Sub 30 │ 20/20   │ 385.5kbps               │ 0 (0%)          │ -     │
+│ Sub 31 │ 20/20   │ 385.7kbps               │ 0 (0%)          │ -     │
+│ Sub 32 │ 20/20   │ 386.7kbps               │ 0 (0%)          │ -     │
+│ Sub 33 │ 20/20   │ 385.8kbps               │ 0 (0%)          │ -     │
+│ Sub 34 │ 20/20   │ 386.0kbps               │ 0 (0%)          │ -     │
+│ Sub 35 │ 20/20   │ 386.1kbps               │ 0 (0%)          │ -     │
+│ Sub 36 │ 20/20   │ 386.1kbps               │ 0 (0%)          │ -     │
+│ Sub 37 │ 20/20   │ 387.8kbps               │ 0 (0%)          │ -     │
+│ Sub 38 │ 20/20   │ 387.3kbps               │ 0 (0%)          │ -     │
+│ Sub 39 │ 20/20   │ 386.7kbps               │ 0 (0%)          │ -     │
+│ Total  │ 400/400 │ 7.5mbps (375.1kbps avg) │ 0 (0%)          │ 0     │
+└────────┴─────────┴─────────────────────────┴─────────────────┴───────┘
+end 2026-12-20T07:00:56Z lk_exit=0
+deleted t11-b3-n20-r1-065937

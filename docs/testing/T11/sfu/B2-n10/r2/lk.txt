@@ -1,0 +1,60 @@
+created t11-b2-n10-r2-062826
+start 2026-12-20T06:28:35Z url=wss://datn2627-rtc.duckdns.org room=t11-b2-n10-r2-062826 args=--video-publishers 1 --subscribers 10 --video-resolution high --video-codec h264 --layout speaker
+Using url, api-key, api-secret from environment
+Starting load test with 1 video publishers, 10 subscribers, room: t11-b2-n10-r2-062826
+publishing simulcast video track - cibim_pub_0
+subscribed to track cibim_1 TR_VCUZp2zzqocyc2 video 1/1
+subscribed to track cibim_2 TR_VCUZp2zzqocyc2 video 1/1
+subscribed to track cibim_3 TR_VCUZp2zzqocyc2 video 1/1
+subscribed to track cibim_4 TR_VCUZp2zzqocyc2 video 1/1
+subscribed to track cibim_5 TR_VCUZp2zzqocyc2 video 1/1
+subscribed to track cibim_6 TR_VCUZp2zzqocyc2 video 1/1
+subscribed to track cibim_7 TR_VCUZp2zzqocyc2 video 1/1
+subscribed to track cibim_8 TR_VCUZp2zzqocyc2 video 1/1
+subscribed to track cibim_9 TR_VCUZp2zzqocyc2 video 1/1
+Finished connecting to room, waiting 1m0s
+subscribed to track cibim_10 TR_VCUZp2zzqocyc2 video 1/1
+
+Track loading:
+┌────────┬───────────────────┬───────┬───────┬─────────┬───────────┐
+│ Tester │ Track             │ Kind  │ Pkts. │ Bitrate │ Pkt. Loss │
+├────────┼───────────────────┼───────┼───────┼─────────┼───────────┤
+│ Sub 0  │ TR_VCUZp2zzqocyc2 │ video │ 9611  │ 1.3mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 1  │ TR_VCUZp2zzqocyc2 │ video │ 9610  │ 1.3mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 2  │ TR_VCUZp2zzqocyc2 │ video │ 9608  │ 1.3mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 3  │ TR_VCUZp2zzqocyc2 │ video │ 9606  │ 1.3mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 4  │ TR_VCUZp2zzqocyc2 │ video │ 9604  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 5  │ TR_VCUZp2zzqocyc2 │ video │ 9602  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 6  │ TR_VCUZp2zzqocyc2 │ video │ 9600  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 7  │ TR_VCUZp2zzqocyc2 │ video │ 9598  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 8  │ TR_VCUZp2zzqocyc2 │ video │ 9596  │ 1.4mbps │ 0 (0%)    │
+│        │                   │       │       │         │           │
+│ Sub 9  │ TR_VCUZp2zzqocyc2 │ video │ 9594  │ 1.4mbps │ 0 (0%)    │
+└────────┴───────────────────┴───────┴───────┴─────────┴───────────┘
+
+Subscriber summaries:
+┌────────┬────────┬────────────────────────┬─────────────────┬───────┐
+│ Tester │ Tracks │ Bitrate                │ Total Pkt. Loss │ Error │
+├────────┼────────┼────────────────────────┼─────────────────┼───────┤
+│ Sub 0  │ 1/1    │ 1.3mbps                │ 0 (0%)          │ -     │
+│ Sub 1  │ 1/1    │ 1.3mbps                │ 0 (0%)          │ -     │
+│ Sub 2  │ 1/1    │ 1.3mbps                │ 0 (0%)          │ -     │
+│ Sub 3  │ 1/1    │ 1.3mbps                │ 0 (0%)          │ -     │
+│ Sub 4  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 5  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 6  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 7  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 8  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Sub 9  │ 1/1    │ 1.4mbps                │ 0 (0%)          │ -     │
+│ Total  │ 10/10  │ 13.4mbps (1.3mbps avg) │ 0 (0%)          │ 0     │
+└────────┴────────┴────────────────────────┴─────────────────┴───────┘
+end 2026-12-20T06:29:38Z lk_exit=0
+deleted t11-b2-n10-r2-062826

@@ -1,0 +1,99 @@
+created t11-b1-n4-r2-054525
+start 2026-12-20T05:45:35Z url=wss://datn2627-rtc.duckdns.org room=t11-b1-n4-r2-054525 args=--video-publishers 4 --audio-publishers 4 --subscribers 4 --video-resolution medium --video-codec h264 --layout 4x4
+Using url, api-key, api-secret from environment
+Starting load test with 4 video publishers, 4 audio publishers, 4 subscribers, room: t11-b1-n4-r2-054525
+publishing audio track - phagp_pub_0
+publishing audio track - phagp_pub_1
+publishing simulcast video track - phagp_pub_1
+publishing simulcast video track - phagp_pub_0
+publishing audio track - phagp_pub_2
+publishing simulcast video track - phagp_pub_2
+publishing audio track - phagp_pub_3
+publishing simulcast video track - phagp_pub_3
+subscribed to track phagp_4 TR_AMWqNgfEeUJN94 audio 1/8
+subscribed to track phagp_4 TR_AMik6FrAjfvZPG audio 2/8
+subscribed to track phagp_4 TR_AMPN2LJMMHBMHi audio 3/8
+subscribed to track phagp_4 TR_AMeDrf5Pozbycj audio 4/8
+subscribed to track phagp_4 TR_VCerSJEck6mwXU video 5/8
+subscribed to track phagp_4 TR_VC4wG3MqcXEb7v video 6/8
+subscribed to track phagp_4 TR_VCEGN5YugsAYbv video 7/8
+subscribed to track phagp_4 TR_VCcrLEetGFtDfT video 8/8
+subscribed to track phagp_5 TR_AMWqNgfEeUJN94 audio 1/8
+subscribed to track phagp_5 TR_AMPN2LJMMHBMHi audio 2/8
+subscribed to track phagp_5 TR_AMik6FrAjfvZPG audio 3/8
+subscribed to track phagp_5 TR_AMeDrf5Pozbycj audio 4/8
+subscribed to track phagp_5 TR_VCcrLEetGFtDfT video 5/8
+subscribed to track phagp_5 TR_VCEGN5YugsAYbv video 7/8
+subscribed to track phagp_5 TR_VC4wG3MqcXEb7v video 7/8
+subscribed to track phagp_5 TR_VCerSJEck6mwXU video 8/8
+subscribed to track phagp_6 TR_AMPN2LJMMHBMHi audio 1/8
+subscribed to track phagp_6 TR_AMeDrf5Pozbycj audio 2/8
+subscribed to track phagp_6 TR_AMWqNgfEeUJN94 audio 3/8
+subscribed to track phagp_6 TR_AMik6FrAjfvZPG audio 4/8
+subscribed to track phagp_6 TR_VCEGN5YugsAYbv video 6/8
+subscribed to track phagp_6 TR_VCcrLEetGFtDfT video 7/8
+subscribed to track phagp_6 TR_VC4wG3MqcXEb7v video 7/8
+subscribed to track phagp_6 TR_VCerSJEck6mwXU video 8/8
+subscribed to track phagp_7 TR_AMeDrf5Pozbycj audio 1/8
+Finished connecting to room, waiting 1m0s
+subscribed to track phagp_7 TR_AMWqNgfEeUJN94 audio 2/8
+subscribed to track phagp_7 TR_AMik6FrAjfvZPG audio 3/8
+subscribed to track phagp_7 TR_AMPN2LJMMHBMHi audio 4/8
+subscribed to track phagp_7 TR_VCerSJEck6mwXU video 5/8
+subscribed to track phagp_7 TR_VCcrLEetGFtDfT video 7/8
+subscribed to track phagp_7 TR_VCEGN5YugsAYbv video 6/8
+subscribed to track phagp_7 TR_VC4wG3MqcXEb7v video 8/8
+
+Track loading:
+┌────────┬───────────────────┬───────┬───────┬───────────┬───────────┐
+│ Tester │ Track             │ Kind  │ Pkts. │ Bitrate   │ Pkt. Loss │
+├────────┼───────────────────┼───────┼───────┼───────────┼───────────┤
+│ Sub 0  │ TR_AMik6FrAjfvZPG │ audio │ 3030  │ 20.8kbps  │ 0 (0%)    │
+│        │ TR_AMWqNgfEeUJN94 │ audio │ 3035  │ 19.7kbps  │ 0 (0%)    │
+│        │ TR_AMPN2LJMMHBMHi │ audio │ 3032  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMeDrf5Pozbycj │ audio │ 3039  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_VCcrLEetGFtDfT │ video │ 1218  │ 114.2kbps │ 0 (0%)    │
+│        │ TR_VCEGN5YugsAYbv │ video │ 1770  │ 201.4kbps │ 0 (0%)    │
+│        │ TR_VC4wG3MqcXEb7v │ video │ 1068  │ 115.2kbps │ 0 (0%)    │
+│        │ TR_VCerSJEck6mwXU │ video │ 946   │ 99.3kbps  │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 1  │ TR_AMWqNgfEeUJN94 │ audio │ 3024  │ 19.7kbps  │ 0 (0%)    │
+│        │ TR_AMeDrf5Pozbycj │ audio │ 3028  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMPN2LJMMHBMHi │ audio │ 3021  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMik6FrAjfvZPG │ audio │ 3019  │ 20.8kbps  │ 0 (0%)    │
+│        │ TR_VCcrLEetGFtDfT │ video │ 1215  │ 114.5kbps │ 0 (0%)    │
+│        │ TR_VCEGN5YugsAYbv │ video │ 1767  │ 202.0kbps │ 0 (0%)    │
+│        │ TR_VC4wG3MqcXEb7v │ video │ 1068  │ 115.6kbps │ 0 (0%)    │
+│        │ TR_VCerSJEck6mwXU │ video │ 946   │ 99.6kbps  │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 2  │ TR_AMPN2LJMMHBMHi │ audio │ 3013  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMWqNgfEeUJN94 │ audio │ 3015  │ 19.7kbps  │ 0 (0%)    │
+│        │ TR_AMeDrf5Pozbycj │ audio │ 3020  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMik6FrAjfvZPG │ audio │ 3010  │ 20.8kbps  │ 0 (0%)    │
+│        │ TR_VCEGN5YugsAYbv │ video │ 1766  │ 202.6kbps │ 0 (0%)    │
+│        │ TR_VCcrLEetGFtDfT │ video │ 1214  │ 114.8kbps │ 0 (0%)    │
+│        │ TR_VC4wG3MqcXEb7v │ video │ 1068  │ 116.0kbps │ 0 (0%)    │
+│        │ TR_VCerSJEck6mwXU │ video │ 946   │ 99.9kbps  │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 3  │ TR_AMik6FrAjfvZPG │ audio │ 3000  │ 20.8kbps  │ 0 (0%)    │
+│        │ TR_AMeDrf5Pozbycj │ audio │ 3010  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMPN2LJMMHBMHi │ audio │ 3002  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMWqNgfEeUJN94 │ audio │ 3005  │ 19.7kbps  │ 0 (0%)    │
+│        │ TR_VC4wG3MqcXEb7v │ video │ 1067  │ 116.3kbps │ 0 (0%)    │
+│        │ TR_VCcrLEetGFtDfT │ video │ 1212  │ 115.1kbps │ 0 (0%)    │
+│        │ TR_VCEGN5YugsAYbv │ video │ 1764  │ 203.2kbps │ 0 (0%)    │
+│        │ TR_VCerSJEck6mwXU │ video │ 946   │ 100.3kbps │ 0 (0%)    │
+└────────┴───────────────────┴───────┴───────┴───────────┴───────────┘
+
+Subscriber summaries:
+┌────────┬────────┬─────────────────────────┬─────────────────┬───────┐
+│ Tester │ Tracks │ Bitrate                 │ Total Pkt. Loss │ Error │
+├────────┼────────┼─────────────────────────┼─────────────────┼───────┤
+│ Sub 0  │ 8/8    │ 611.5kbps               │ 0 (0%)          │ -     │
+│ Sub 1  │ 8/8    │ 613.2kbps               │ 0 (0%)          │ -     │
+│ Sub 2  │ 8/8    │ 614.5kbps               │ 0 (0%)          │ -     │
+│ Sub 3  │ 8/8    │ 616.0kbps               │ 0 (0%)          │ -     │
+│ Total  │ 32/32  │ 2.4mbps (610.8kbps avg) │ 0 (0%)          │ 0     │
+└────────┴────────┴─────────────────────────┴─────────────────┴───────┘
+end 2026-12-20T05:46:37Z lk_exit=0
+deleted t11-b1-n4-r2-054525
