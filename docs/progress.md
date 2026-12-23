@@ -8,7 +8,7 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 
 ## 2026-12-23 — Ghim tin nhắn Room Chat (tối đa 3, chỉ HOST) [phát sinh kỹ thuật]
 
-- **Đã làm:** nhánh `staging-ec2`, chưa commit. Spec/plan: `docs/task/chat/pinned-messages-spec-plan.md`, ADR-045.
+- **Đã làm:** nhánh `fix/21Dec`, commit `c0e3c96` (gộp chung với các mục cùng ngày). Backend container phải `docker compose restart backend` mới chạy code mới (watch không bắt được thay đổi trên Windows). Spec/plan: `docs/task/chat/pinned-messages-spec-plan.md`, ADR-045.
   - Backend: `RoomAction.PIN_MESSAGE` (HOST); `messages.pinnedAt` / `pinnedBy` + partial index `{ roomId, pinnedAt }`; `ChatService.listPinned` / `setPinned` (kiểm HOST, tin thuộc Room và chưa xoá, tối đa 3, đếm lại sau khi ghim để chặn 2 tab bấm cùng lúc); DTO `ChatPinDto`; gateway `chat:pin`, `room:subscribe` gửi kèm danh sách ghim; `RealtimePublisher.publishChatPins`.
   - Frontend: `useRoomChat` thêm cờ `pinsEnabled`, state `pinnedMessages`, hàm `setPinned`; `RoomChat` có thanh "Tin đã ghim" (bấm để nhảy tới tin, dùng lại `around`), nút ghim khi hover (chỉ HOST, đủ 3 thì vô hiệu); `RoomView` truyền `isHost`. CSS có chế độ night.
 - **Quyết định lúc thiết kế:** bỏ REST `GET /messages/pinned` đã định ban đầu, gửi danh sách ngay sau `room:subscribe` (ít hơn 1 vòng HTTP mỗi lần mở tab / reconnect). Ghim đi qua gateway vì `RealtimeModule` đã import `ChatModule`, `ChatService` gọi publisher sẽ tạo vòng import.
@@ -17,7 +17,7 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 
 ## 2026-12-23 — Chỉnh giao diện meeting [phát sinh kỹ thuật]
 
-- **Đã làm:** nhánh `staging-ec2`, chưa commit. Chỉ frontend (`MeetingWorkspace.tsx`, `VideoRail.tsx`, `globals.css`), không đổi API / schema / realtime.
+- **Đã làm:** nhánh `fix/21Dec`, commit `c0e3c96`. Thêm sau: menu cuộc họp ở hàng cuối xổ lên trên (`:last-child`). Chỉ frontend (`MeetingWorkspace.tsx`, `VideoRail.tsx`, `globals.css`), không đổi API / schema / realtime.
   - Kéo đổi độ rộng panel bên phải (278px → 45% màn hình, tối đa 560px) và video-rail (150px → 35%, tối đa 420px). Độ rộng không lưu.
   - Video-rail chia cột theo độ rộng, ô 4:3; ≤3 track thì một cột. Chiều cao ô tối đa 35vh (rail) / 70vh (lưới).
   - `chat-context` trong panel meeting luôn dùng màu tối (panel luôn nền tối).
