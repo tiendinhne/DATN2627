@@ -573,8 +573,11 @@ export function RoomView({
         />
       )}
 
-      {tab === "Cuộc họp" && (
+      {tab === "Cuộc họp" && token && (
         <MeetingsTab
+          token={token}
+          roomId={roomId}
+          roomName={roomName}
           meetings={meetings}
           onMeeting={handleJoinExistingMeeting}
           onReview={(meetingId) =>

@@ -19,7 +19,7 @@ Trong code nhớ ghi chú cơ bản dễ nhìn vào dễ hiểu
 | 4 | `docs/progress.md` | Đang làm tới đâu. Cập nhật sau **mỗi** task |
 | 5 | `docs/api/endpoint.md`, `docs/database/DB_DESIGN.md` | Chi tiết endpoint, schema |
 
-**Quy tắc truy vết:** mọi yêu cầu ở mục 2–3 phải trace được về mục 1. Nếu không (GVHD nói miệng, hoặc phát sinh kỹ thuật khi thiết kế/code), gắn nhãn `[GVHD-verbal]` hoặc `[phát sinh kỹ thuật]` ngay tại chỗ, kèm lý do — không viết như thể đã có trong văn bản gốc. Đây là lý do duy nhất khiến một ADR bị coi là sai dù kỹ thuật đúng.
+**Quy tắc truy vết:** mọi yêu cầu ở mục 2–3 phải trace được về mục 1. Nếu không (GVHD nói miệng, hoặc phát sinh kỹ thuật khi thiết kế/code), gắn nhãn `[GVHD-verbal]` hoặc `[phát sinh kỹ thuật]` hoặc `[phát triển thêm]` ngay tại chỗ, kèm lý do — không viết như thể đã có trong văn bản gốc. Đây là lý do duy nhất khiến một ADR bị coi là sai dù kỹ thuật đúng.
 
 **Khi skill/plugin mâu thuẫn với 5 mục trên:** dừng lại, nói rõ mâu thuẫn, không tự chọn bên nào. (Nguyên tắc làm việc, PROJECT_CONTEXT.md §23)
 
