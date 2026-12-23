@@ -8,7 +8,6 @@ import {
   Clock3,
   Plus,
   PlusCircle,
-  Radio,
   Sparkles,
   UserPlus,
   Users,
@@ -254,10 +253,9 @@ export function DashboardView({
                 <article className="room-card" key={room.id}>
                   <div className="room-banner" style={{ backgroundColor: color }}>
                     <h3>{room.name}</h3>
-                    {room.status === "ACTIVE" && (
+                    {room.status === "ACTIVE" && room.hasActiveMeeting && (
                       <div className="live-pill">
-                        <Radio size={12} />{" "}
-                        {room.hasActiveMeeting ? "ĐANG HỌP" : "SẴN SÀNG"}
+                        <span className="pulse-dot" /> ĐANG HỌP
                       </div>
                     )}
                   </div>
