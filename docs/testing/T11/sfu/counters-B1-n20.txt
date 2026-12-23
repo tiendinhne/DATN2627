@@ -1,0 +1,4 @@
+16.178.142.60 07:31:08 RcvbufErrors=0  bw_in_allowance_exceeded: 0  bw_out_allowance_exceeded: 0  pps_allowance_exceeded: 0 
+13.239.86.119 07:31:11 RcvbufErrors=26798  bw_in_allowance_exceeded: 27  bw_out_allowance_exceeded: 0  pps_allowance_exceeded: 32 
+16.178.142.60 07:33:05 RcvbufErrors=0  bw_in_allowance_exceeded: 0  bw_out_allowance_exceeded: 0  pps_allowance_exceeded: 0 
+13.239.86.119 07:33:09 RcvbufErrors=45066  bw_in_allowance_exceeded: 27  bw_out_allowance_exceeded: 0  pps_allowance_exceeded: 32 

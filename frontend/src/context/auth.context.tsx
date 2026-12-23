@@ -155,7 +155,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Lỗi tạm thời → giữ token hiện tại (còn ~60 s) và thử lại; chỉ 4xx mới xoá phiên
     const refresh = () =>
       requestRefresh()
-        .then(applySession)
+        // Effect đã dọn (logout đặt token = null) → bỏ kết quả về muộn, không khôi phục phiên đã đăng xuất
+        .then((session) => {
+          if (!stopped) applySession(session);
+        })
         .catch(() => {
           clearTimeout(timer); // chỉ giữ 1 hẹn giờ thử lại (refresh có thể chạy song song từ visibilitychange)
           if (!stopped) timer = setTimeout(refresh, REFRESH_RETRY_MS);

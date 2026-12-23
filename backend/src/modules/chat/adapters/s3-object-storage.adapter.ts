@@ -59,10 +59,14 @@ export class S3ObjectStorageAdapter
     key: string;
     mimeType: string;
     fileName: string;
+    download?: boolean;
   }) {
-    const disposition = input.mimeType.startsWith('image/')
-      ? 'inline'
-      : 'attachment';
+    // Ảnh inline để <img> xem trước; nút tải xuống xin download = true → attachment
+    // (thuộc tính download của <a> bị trình duyệt bỏ qua với link khác origin như S3)
+    const disposition =
+      input.mimeType.startsWith('image/') && !input.download
+        ? 'inline'
+        : 'attachment';
     const encodedName = encodeURIComponent(input.fileName).replace(
       /[!'()*]/g,
       (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,

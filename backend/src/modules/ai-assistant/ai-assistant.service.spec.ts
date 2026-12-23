@@ -120,11 +120,18 @@ describe('AiAssistantService.generate', () => {
     expect(redis.expire).toHaveBeenCalledWith(DAY_KEY, 86_400);
   });
 
-  it('JSON hỏng lần 1, lần 2 được → SUCCESS, token cộng 2 lần gọi', async () => {
-    const { service, provider, aiRequestModel } = build(['không phải json', VALID]);
+  it('JSON hỏng lần 1, lần 2 được → SUCCESS, token cộng 2 lần gọi, ai_requests.model = model trả lời lần cuối (dự phòng)', async () => {
+    const { service, provider, aiRequestModel } = build(['không phải json']);
+    // Lần 2 adapter chuyển sang model dự phòng → service ghi đúng model đó
+    provider.generateDiagram.mockResolvedValueOnce({ text: VALID, inputTokens: 10, outputTokens: 20, model: 'fallback-model' });
     expect((await service.generate(input)).ok).toBe(true);
     expect(provider.generateDiagram).toHaveBeenCalledTimes(2);
-    expect(logged(aiRequestModel)).toMatchObject({ status: AiRequestStatus.SUCCESS, inputTokens: 20, outputTokens: 40 });
+    expect(logged(aiRequestModel)).toMatchObject({
+      status: AiRequestStatus.SUCCESS,
+      inputTokens: 20,
+      outputTokens: 40,
+      model: 'fallback-model',
+    });
   });
 
   it('DSL sai cả 2 lần → INVALID_OUTPUT / BAD_DSL, không gọi lần 3', async () => {

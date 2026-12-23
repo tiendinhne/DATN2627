@@ -10,11 +10,13 @@ import { randomUUID } from 'node:crypto';
 import { Model, Types } from 'mongoose';
 import { RedisService } from '../../common/services/redis.service.js';
 import { FilePurpose, MessageType } from '../../shared/enums.js';
+import { RoomAction } from '../../shared/permissions.js';
 import { RoomAccessService } from '../room-members/room-access.service.js';
 import { Meeting } from '../meetings/schemas/meeting.schema.js';
 import type { MeetingDocument } from '../meetings/schemas/meeting.schema.js';
 import { File, FileStatus } from '../rooms/schemas/file.schema.js';
 import type { FileDocument } from '../rooms/schemas/file.schema.js';
+import { ChatPinDto } from './dto/chat-pin.dto.js';
 import { ChatSendDto } from './dto/chat-send.dto.js';
 import {
   CHAT_FILE_MIME_TYPES,
@@ -26,6 +28,8 @@ import { OBJECT_STORAGE_PORT } from './ports/object-storage.port.js';
 import type { ObjectStoragePort } from './ports/object-storage.port.js';
 
 const UPLOAD_URL_TTL_SECONDS = 5 * 60;
+// Số tin ghim tối đa mỗi Room (spec pinned-messages)
+const MAX_PINNED_MESSAGES = 3;
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -189,7 +193,12 @@ export class ChatService {
     return this.toFileResponse(file);
   }
 
-  async createDownloadUrl(userId: string, roomId: string, fileId: string) {
+  async createDownloadUrl(
+    userId: string,
+    roomId: string,
+    fileId: string,
+    download = false,
+  ) {
     await this.roomAccess.assertRoomAccess(userId, roomId);
     if (!Types.ObjectId.isValid(fileId))
       throw new BadRequestException('fileId không hợp lệ');
@@ -210,6 +219,7 @@ export class ChatService {
         key: file.storageKey,
         mimeType: file.mimeType,
         fileName: file.originalName,
+        download,
       }),
       expiresInSeconds: 15 * 60,
     };
@@ -554,6 +564,74 @@ export class ChatService {
         hasMore && messages.length
           ? String(messages[messages.length - 1]._id)
           : null,
+    };
+  }
+
+  // Danh sách tin ghim của Room, mới ghim trước. Không kiểm quyền ở đây:
+  // gateway gọi sau khi room:subscribe đã assertRoomAccess, setPinned gọi sau khi đã kiểm HOST
+  async listPinned(roomId: string) {
+    const messages = await this.messageModel
+      .find(this.pinnedFilter(roomId))
+      .sort({ pinnedAt: -1 })
+      .limit(MAX_PINNED_MESSAGES)
+      .lean()
+      .exec();
+    return Promise.all(messages.map((message) => this.toMessageResponse(message)));
+  }
+
+  // Ghim / bỏ ghim (chỉ HOST). Trả danh sách ghim mới, hoặc null nếu không có gì thay đổi
+  async setPinned(userId: string, dto: ChatPinDto) {
+    await this.roomAccess.assertRoomPermission(
+      userId,
+      dto.roomId,
+      RoomAction.PIN_MESSAGE,
+    );
+    const message = await this.messageModel
+      .findOne({ _id: dto.messageId, roomId: dto.roomId, deletedAt: null })
+      .select('_id pinnedAt')
+      .lean()
+      .exec();
+    if (!message) throw new NotFoundException('Tin nhắn không tồn tại');
+
+    const unpin = { $set: { pinnedAt: null, pinnedBy: null } };
+    if (!dto.pinned) {
+      if (!message.pinnedAt) return null; // vốn chưa ghim
+      await this.messageModel.updateOne({ _id: message._id }, unpin).exec();
+      return this.listPinned(dto.roomId);
+    }
+
+    if (message.pinnedAt) return null; // đã ghim rồi
+    if ((await this.countPinned(dto.roomId)) >= MAX_PINNED_MESSAGES) {
+      throw new BadRequestException(
+        `Tối đa ${MAX_PINNED_MESSAGES} tin nhắn được ghim`,
+      );
+    }
+    await this.messageModel
+      .updateOne(
+        { _id: message._id, pinnedAt: null },
+        { $set: { pinnedAt: new Date(), pinnedBy: new Types.ObjectId(userId) } },
+      )
+      .exec();
+    // HOST mở 2 tab bấm ghim cùng lúc có thể vượt giới hạn: đếm lại, vượt thì gỡ tin vừa ghim
+    if ((await this.countPinned(dto.roomId)) > MAX_PINNED_MESSAGES) {
+      await this.messageModel.updateOne({ _id: message._id }, unpin).exec();
+      throw new BadRequestException(
+        `Tối đa ${MAX_PINNED_MESSAGES} tin nhắn được ghim`,
+      );
+    }
+    return this.listPinned(dto.roomId);
+  }
+
+  private countPinned(roomId: string) {
+    return this.messageModel.countDocuments(this.pinnedFilter(roomId)).exec();
+  }
+
+  // pinnedAt: { $type: 'date' } khớp partialFilterExpression của index → Mongo dùng được index nhỏ
+  private pinnedFilter(roomId: string) {
+    return {
+      roomId: new Types.ObjectId(roomId),
+      pinnedAt: { $type: 'date' as const },
+      deletedAt: null,
     };
   }
 

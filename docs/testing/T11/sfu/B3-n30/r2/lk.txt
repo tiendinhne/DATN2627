@@ -1,0 +1,139 @@
+created t11-b3-n30-r2-070743
+start 2026-12-20T07:07:52Z url=wss://datn2627-rtc.duckdns.org room=t11-b3-n30-r2-070743 args=--audio-publishers 30 --subscribers 30 --layout 5x5
+Using url, api-key, api-secret from environment
+Starting load test with 30 audio publishers, 30 subscribers, room: t11-b3-n30-r2-070743
+publishing audio track - olsjp_pub_1
+could not connect Pub 0: could not connect after timeout
+could not connect Pub 2: could not connect after timeout
+could not connect Pub 3: could not connect after timeout
+could not connect Pub 4: could not connect after timeout
+could not connect Pub 5: could not connect after timeout
+could not connect Pub 6: could not connect after timeout
+could not connect Pub 7: could not connect after timeout
+could not connect Pub 8: could not connect after timeout
+could not connect Pub 9: could not connect after timeout
+could not connect Pub 10: could not connect after timeout
+could not connect Pub 11: could not connect after timeout
+could not connect Pub 12: could not connect after timeout
+could not connect Pub 13: could not connect after timeout
+could not connect Pub 14: could not connect after timeout
+could not connect Pub 15: could not connect after timeout
+could not connect Pub 16: could not connect after timeout
+could not connect Pub 17: could not connect after timeout
+could not connect Pub 18: could not connect after timeout
+could not connect Pub 19: could not connect after timeout
+could not connect Pub 20: could not connect after timeout
+could not connect Pub 21: could not connect after timeout
+could not connect Pub 22: could not connect after timeout
+could not connect Pub 23: could not connect after timeout
+could not connect Pub 24: could not connect after timeout
+could not connect Pub 25: could not connect after timeout
+could not connect Pub 26: could not connect after timeout
+could not connect Pub 27: could not connect after timeout
+could not connect Pub 28: could not connect after timeout
+could not connect Pub 29: could not connect after timeout
+could not connect Sub 30: could not connect after timeout
+could not connect Sub 31: could not connect after timeout
+could not connect Sub 32: could not connect after timeout
+could not connect Sub 33: could not connect after timeout
+could not connect Sub 34: could not connect after timeout
+could not connect Sub 35: could not connect after timeout
+could not connect Sub 36: could not connect after timeout
+could not connect Sub 37: could not connect after timeout
+could not connect Sub 38: could not connect after timeout
+could not connect Sub 39: could not connect after timeout
+could not connect Sub 40: could not connect after timeout
+could not connect Sub 41: could not connect after timeout
+could not connect Sub 42: could not connect after timeout
+could not connect Sub 43: could not connect after timeout
+could not connect Sub 44: could not connect after timeout
+could not connect Sub 45: could not connect after timeout
+could not connect Sub 46: could not connect after timeout
+could not connect Sub 47: could not connect after timeout
+could not connect Sub 48: could not connect after timeout
+could not connect Sub 49: could not connect after timeout
+could not connect Sub 50: could not connect after timeout
+could not connect Sub 51: could not connect after timeout
+could not connect Sub 52: could not connect after timeout
+could not connect Sub 53: could not connect after timeout
+could not connect Sub 54: could not connect after timeout
+could not connect Sub 55: could not connect after timeout
+could not connect Sub 56: could not connect after timeout
+could not connect Sub 57: could not connect after timeout
+could not connect Sub 58: could not connect after timeout
+could not connect Sub 59: could not connect after timeout
+Finished connecting to room, waiting 1m0s
+
+Track loading:
+┌────────┬───────┬──────┬───────┬─────────┬───────────┐
+│ Tester │ Track │ Kind │ Pkts. │ Bitrate │ Pkt. Loss │
+├────────┼───────┼──────┼───────┼─────────┼───────────┤
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+│        │       │      │       │         │           │
+└────────┴───────┴──────┴───────┴─────────┴───────────┘
+
+Subscriber summaries:
+┌────────┬────────┬───────────────────────┬─────────────────┬─────────────────────────────────┐
+│ Tester │ Tracks │ Bitrate               │ Total Pkt. Loss │ Error                           │
+├────────┼────────┼───────────────────────┼─────────────────┼─────────────────────────────────┤
+│ Sub 30 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 31 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 32 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 33 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 34 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 35 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 36 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 37 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 38 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 39 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 40 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 41 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 42 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 43 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 44 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 45 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 46 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 47 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 48 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 49 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 50 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 51 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 52 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 53 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 54 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 55 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 56 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 57 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 58 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Sub 59 │ 0/30   │ NaNmbps               │  -              │ could not connect after timeout │
+│ Total  │ 0/900  │ NaNmbps (NaNmbps avg) │  -              │ 30                              │
+└────────┴────────┴───────────────────────┴─────────────────┴─────────────────────────────────┘
+end 2026-12-20T07:10:04Z lk_exit=0
+twirp error unknown: requested room does not exist

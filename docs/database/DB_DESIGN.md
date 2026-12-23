@@ -341,11 +341,18 @@ export class Message {
 
   @Prop({ type: Date, required: false, default: null })
   deletedAt?: Date | null;
+
+  @Prop({ type: Date, default: null })
+  pinnedAt?: Date | null;           // ghim tin (chỉ HOST, tối đa 3 / Room) — ADR-045 [phát sinh kỹ thuật]
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', default: null })
+  pinnedBy?: Types.ObjectId | null;
 }
 ```
 
 **Index:**
 - `{ roomId: 1, createdAt: -1 }` ← luồng chat của room, query nóng nhất
+- `{ roomId: 1, pinnedAt: -1 }` partial `{ pinnedAt: { $type: 'date' } }` ← danh sách tin ghim + đếm giới hạn 3; chỉ index tin đang ghim (ADR-045)
 - `{ roomId: 1, clientMsgId: 1 }` **unique** ← **idempotent** khi client reconnect gửi lại (thay `{meetingId, clientMsgId}` cũ — không còn đúng khi `meetingId` null)
 - `{ meetingId: 1, createdAt: -1 }` partial `{ meetingId: { $type: 'objectId' } }` ← khung chat trong meeting + `meeting:snapshot.recentMessages`; chỉ index tin có tag
 
@@ -544,6 +551,7 @@ Việc đang chờ của một người với một phòng: người đó nhập
 | messages | `{ roomId: 1, createdAt: -1 }` | — | luồng chat room |
 | messages | `{ roomId: 1, clientMsgId: 1 }` | **unique** | chống gửi trùng |
 | messages | `{ meetingId: 1, createdAt: -1 }` | partial (có tag) | khung chat meeting |
+| messages | `{ roomId: 1, pinnedAt: -1 }` | partial (đang ghim) | tin ghim Room Chat (ADR-045) |
 | whiteboards | `{ meetingId: 1 }` | unique | 1–1 |
 | files | `{ storageKey: 1 }` | unique | |
 | files | `{ meetingId: 1, createdAt: -1 }` | — | file trong meeting |

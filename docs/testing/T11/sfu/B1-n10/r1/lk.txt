@@ -1,0 +1,459 @@
+created t11-b1-n10-r1-060116
+start 2026-12-20T06:01:26Z url=wss://datn2627-rtc.duckdns.org room=t11-b1-n10-r1-060116 args=--video-publishers 10 --audio-publishers 10 --subscribers 10 --video-resolution medium --video-codec h264 --layout 4x4
+Using url, api-key, api-secret from environment
+Starting load test with 10 video publishers, 10 audio publishers, 10 subscribers, room: t11-b1-n10-r1-060116
+publishing audio track - ilwog_pub_1
+publishing audio track - ilwog_pub_0
+publishing simulcast video track - ilwog_pub_1
+publishing simulcast video track - ilwog_pub_0
+publishing audio track - ilwog_pub_2
+publishing simulcast video track - ilwog_pub_2
+publishing audio track - ilwog_pub_3
+publishing simulcast video track - ilwog_pub_3
+publishing audio track - ilwog_pub_4
+publishing simulcast video track - ilwog_pub_4
+publishing audio track - ilwog_pub_5
+publishing simulcast video track - ilwog_pub_5
+publishing audio track - ilwog_pub_6
+publishing simulcast video track - ilwog_pub_6
+publishing audio track - ilwog_pub_7
+publishing simulcast video track - ilwog_pub_7
+publishing audio track - ilwog_pub_8
+publishing simulcast video track - ilwog_pub_8
+publishing audio track - ilwog_pub_9
+publishing simulcast video track - ilwog_pub_9
+subscribed to track ilwog_10 TR_AMz7MEopwZvHDg audio 1/20
+subscribed to track ilwog_10 TR_AMSgjyvGCoxe4C audio 2/20
+subscribed to track ilwog_10 TR_AMFEnavguQmuQy audio 3/20
+subscribed to track ilwog_10 TR_AMpBqFCioHkxj7 audio 4/20
+subscribed to track ilwog_10 TR_AMxGxaAEyGraoM audio 5/20
+subscribed to track ilwog_10 TR_AMgWLemppiCbJn audio 6/20
+subscribed to track ilwog_10 TR_AMoDHQgvMefgXx audio 7/20
+subscribed to track ilwog_10 TR_AMqrckQ9TNV7vZ audio 8/20
+subscribed to track ilwog_10 TR_AMq6aCCMxFrCkr audio 9/20
+subscribed to track ilwog_10 TR_AMGU7tpe87Gxxv audio 10/20
+subscribed to track ilwog_10 TR_VChPPbpRGkaUgF video 12/20
+subscribed to track ilwog_10 TR_VCuBJ6RSKkHGxb video 12/20
+subscribed to track ilwog_10 TR_VCSJDzKb7tF7A3 video 13/20
+subscribed to track ilwog_10 TR_VCRoVFcFQhpMhe video 14/20
+subscribed to track ilwog_10 TR_VCFoBeTa2cjTPv video 15/20
+subscribed to track ilwog_10 TR_VCUEENs9oxhRoJ video 16/20
+subscribed to track ilwog_10 TR_VCsuodYrL5nQQE video 17/20
+subscribed to track ilwog_10 TR_VCNTS285rm5bvn video 18/20
+subscribed to track ilwog_10 TR_VCQD3YzLyZNSnW video 19/20
+subscribed to track ilwog_10 TR_VCYo2tCWXR36aJ video 20/20
+subscribed to track ilwog_11 TR_AMpBqFCioHkxj7 audio 1/20
+subscribed to track ilwog_11 TR_AMxGxaAEyGraoM audio 2/20
+subscribed to track ilwog_11 TR_AMgWLemppiCbJn audio 3/20
+subscribed to track ilwog_11 TR_AMqrckQ9TNV7vZ audio 4/20
+subscribed to track ilwog_11 TR_AMq6aCCMxFrCkr audio 5/20
+subscribed to track ilwog_11 TR_AMoDHQgvMefgXx audio 6/20
+subscribed to track ilwog_11 TR_AMFEnavguQmuQy audio 7/20
+subscribed to track ilwog_11 TR_AMz7MEopwZvHDg audio 8/20
+subscribed to track ilwog_11 TR_AMSgjyvGCoxe4C audio 9/20
+subscribed to track ilwog_11 TR_AMGU7tpe87Gxxv audio 10/20
+subscribed to track ilwog_11 TR_VCNTS285rm5bvn video 11/20
+subscribed to track ilwog_11 TR_VCUEENs9oxhRoJ video 13/20
+subscribed to track ilwog_11 TR_VCuBJ6RSKkHGxb video 15/20
+subscribed to track ilwog_11 TR_VCSJDzKb7tF7A3 video 15/20
+subscribed to track ilwog_11 TR_VCFoBeTa2cjTPv video 14/20
+subscribed to track ilwog_11 TR_VCRoVFcFQhpMhe video 16/20
+subscribed to track ilwog_11 TR_VCsuodYrL5nQQE video 17/20
+subscribed to track ilwog_11 TR_VChPPbpRGkaUgF video 18/20
+subscribed to track ilwog_11 TR_VCQD3YzLyZNSnW video 19/20
+subscribed to track ilwog_11 TR_VCYo2tCWXR36aJ video 20/20
+subscribed to track ilwog_12 TR_AMgWLemppiCbJn audio 1/20
+subscribed to track ilwog_12 TR_AMFEnavguQmuQy audio 2/20
+subscribed to track ilwog_12 TR_AMoDHQgvMefgXx audio 4/20
+subscribed to track ilwog_12 TR_AMq6aCCMxFrCkr audio 5/20
+subscribed to track ilwog_12 TR_AMqrckQ9TNV7vZ audio 3/20
+subscribed to track ilwog_12 TR_AMSgjyvGCoxe4C audio 6/20
+subscribed to track ilwog_12 TR_AMz7MEopwZvHDg audio 7/20
+subscribed to track ilwog_12 TR_AMGU7tpe87Gxxv audio 8/20
+subscribed to track ilwog_12 TR_AMxGxaAEyGraoM audio 9/20
+subscribed to track ilwog_12 TR_AMpBqFCioHkxj7 audio 10/20
+subscribed to track ilwog_12 TR_VCSJDzKb7tF7A3 video 11/20
+subscribed to track ilwog_12 TR_VCuBJ6RSKkHGxb video 12/20
+subscribed to track ilwog_12 TR_VCQD3YzLyZNSnW video 13/20
+subscribed to track ilwog_12 TR_VCNTS285rm5bvn video 14/20
+subscribed to track ilwog_12 TR_VCsuodYrL5nQQE video 15/20
+subscribed to track ilwog_12 TR_VCUEENs9oxhRoJ video 16/20
+subscribed to track ilwog_12 TR_VCRoVFcFQhpMhe video 17/20
+subscribed to track ilwog_12 TR_VCFoBeTa2cjTPv video 18/20
+subscribed to track ilwog_12 TR_VCYo2tCWXR36aJ video 19/20
+subscribed to track ilwog_12 TR_VChPPbpRGkaUgF video 20/20
+subscribed to track ilwog_13 TR_AMoDHQgvMefgXx audio 1/20
+subscribed to track ilwog_13 TR_AMq6aCCMxFrCkr audio 2/20
+subscribed to track ilwog_13 TR_AMgWLemppiCbJn audio 3/20
+subscribed to track ilwog_13 TR_AMqrckQ9TNV7vZ audio 4/20
+subscribed to track ilwog_13 TR_AMz7MEopwZvHDg audio 5/20
+subscribed to track ilwog_13 TR_AMSgjyvGCoxe4C audio 6/20
+subscribed to track ilwog_13 TR_AMGU7tpe87Gxxv audio 7/20
+subscribed to track ilwog_13 TR_AMxGxaAEyGraoM audio 8/20
+subscribed to track ilwog_13 TR_AMpBqFCioHkxj7 audio 9/20
+subscribed to track ilwog_13 TR_AMFEnavguQmuQy audio 10/20
+subscribed to track ilwog_13 TR_VCUEENs9oxhRoJ video 12/20
+subscribed to track ilwog_13 TR_VCNTS285rm5bvn video 13/20
+subscribed to track ilwog_13 TR_VCYo2tCWXR36aJ video 14/20
+subscribed to track ilwog_13 TR_VCQD3YzLyZNSnW video 15/20
+subscribed to track ilwog_13 TR_VChPPbpRGkaUgF video 16/20
+subscribed to track ilwog_13 TR_VCRoVFcFQhpMhe video 17/20
+subscribed to track ilwog_13 TR_VCSJDzKb7tF7A3 video 18/20
+subscribed to track ilwog_13 TR_VCuBJ6RSKkHGxb video 17/20
+subscribed to track ilwog_13 TR_VCsuodYrL5nQQE video 19/20
+subscribed to track ilwog_13 TR_VCFoBeTa2cjTPv video 20/20
+subscribed to track ilwog_14 TR_AMq6aCCMxFrCkr audio 1/20
+subscribed to track ilwog_14 TR_AMz7MEopwZvHDg audio 2/20
+subscribed to track ilwog_14 TR_AMSgjyvGCoxe4C audio 3/20
+subscribed to track ilwog_14 TR_AMxGxaAEyGraoM audio 4/20
+subscribed to track ilwog_14 TR_AMgWLemppiCbJn audio 5/20
+subscribed to track ilwog_14 TR_AMGU7tpe87Gxxv audio 6/20
+subscribed to track ilwog_14 TR_AMpBqFCioHkxj7 audio 7/20
+subscribed to track ilwog_14 TR_AMoDHQgvMefgXx audio 8/20
+subscribed to track ilwog_14 TR_AMqrckQ9TNV7vZ audio 9/20
+subscribed to track ilwog_14 TR_AMFEnavguQmuQy audio 10/20
+subscribed to track ilwog_14 TR_VCFoBeTa2cjTPv video 12/20
+subscribed to track ilwog_14 TR_VCQD3YzLyZNSnW video 14/20
+subscribed to track ilwog_14 TR_VCUEENs9oxhRoJ video 14/20
+subscribed to track ilwog_14 TR_VCNTS285rm5bvn video 15/20
+subscribed to track ilwog_14 TR_VCsuodYrL5nQQE video 14/20
+subscribed to track ilwog_14 TR_VCYo2tCWXR36aJ video 17/20
+subscribed to track ilwog_14 TR_VCuBJ6RSKkHGxb video 18/20
+subscribed to track ilwog_14 TR_VChPPbpRGkaUgF video 16/20
+subscribed to track ilwog_14 TR_VCRoVFcFQhpMhe video 19/20
+subscribed to track ilwog_14 TR_VCSJDzKb7tF7A3 video 20/20
+subscribed to track ilwog_15 TR_AMFEnavguQmuQy audio 1/20
+subscribed to track ilwog_15 TR_AMoDHQgvMefgXx audio 2/20
+subscribed to track ilwog_15 TR_AMqrckQ9TNV7vZ audio 3/20
+subscribed to track ilwog_15 TR_AMq6aCCMxFrCkr audio 4/20
+subscribed to track ilwog_15 TR_AMz7MEopwZvHDg audio 5/20
+subscribed to track ilwog_15 TR_AMSgjyvGCoxe4C audio 6/20
+subscribed to track ilwog_15 TR_AMGU7tpe87Gxxv audio 7/20
+subscribed to track ilwog_15 TR_AMxGxaAEyGraoM audio 8/20
+subscribed to track ilwog_15 TR_AMgWLemppiCbJn audio 9/20
+subscribed to track ilwog_15 TR_AMpBqFCioHkxj7 audio 10/20
+subscribed to track ilwog_15 TR_VCUEENs9oxhRoJ video 12/20
+subscribed to track ilwog_15 TR_VCQD3YzLyZNSnW video 14/20
+subscribed to track ilwog_15 TR_VCsuodYrL5nQQE video 14/20
+subscribed to track ilwog_15 TR_VCFoBeTa2cjTPv video 15/20
+subscribed to track ilwog_15 TR_VCYo2tCWXR36aJ video 13/20
+subscribed to track ilwog_15 TR_VCSJDzKb7tF7A3 video 17/20
+subscribed to track ilwog_15 TR_VCRoVFcFQhpMhe video 18/20
+subscribed to track ilwog_15 TR_VCNTS285rm5bvn video 18/20
+subscribed to track ilwog_15 TR_VCuBJ6RSKkHGxb video 19/20
+subscribed to track ilwog_15 TR_VChPPbpRGkaUgF video 20/20
+subscribed to track ilwog_16 TR_AMz7MEopwZvHDg audio 1/20
+subscribed to track ilwog_16 TR_AMSgjyvGCoxe4C audio 2/20
+subscribed to track ilwog_16 TR_AMqrckQ9TNV7vZ audio 3/20
+subscribed to track ilwog_16 TR_AMGU7tpe87Gxxv audio 4/20
+subscribed to track ilwog_16 TR_AMgWLemppiCbJn audio 5/20
+subscribed to track ilwog_16 TR_AMxGxaAEyGraoM audio 6/20
+subscribed to track ilwog_16 TR_AMpBqFCioHkxj7 audio 7/20
+subscribed to track ilwog_16 TR_AMoDHQgvMefgXx audio 8/20
+subscribed to track ilwog_16 TR_AMFEnavguQmuQy audio 9/20
+subscribed to track ilwog_16 TR_AMq6aCCMxFrCkr audio 10/20
+subscribed to track ilwog_16 TR_VCQD3YzLyZNSnW video 11/20
+subscribed to track ilwog_16 TR_VCUEENs9oxhRoJ video 12/20
+subscribed to track ilwog_16 TR_VCSJDzKb7tF7A3 video 13/20
+subscribed to track ilwog_16 TR_VCuBJ6RSKkHGxb video 14/20
+subscribed to track ilwog_16 TR_VCsuodYrL5nQQE video 15/20
+subscribed to track ilwog_16 TR_VCFoBeTa2cjTPv video 16/20
+subscribed to track ilwog_16 TR_VCYo2tCWXR36aJ video 17/20
+subscribed to track ilwog_16 TR_VCNTS285rm5bvn video 18/20
+subscribed to track ilwog_16 TR_VCRoVFcFQhpMhe video 19/20
+subscribed to track ilwog_16 TR_VChPPbpRGkaUgF video 20/20
+subscribed to track ilwog_17 TR_AMGU7tpe87Gxxv audio 1/20
+subscribed to track ilwog_17 TR_AMz7MEopwZvHDg audio 2/20
+subscribed to track ilwog_17 TR_AMSgjyvGCoxe4C audio 3/20
+subscribed to track ilwog_17 TR_AMxGxaAEyGraoM audio 4/20
+subscribed to track ilwog_17 TR_AMpBqFCioHkxj7 audio 5/20
+subscribed to track ilwog_17 TR_AMgWLemppiCbJn audio 6/20
+subscribed to track ilwog_17 TR_AMoDHQgvMefgXx audio 8/20
+subscribed to track ilwog_17 TR_AMFEnavguQmuQy audio 8/20
+subscribed to track ilwog_17 TR_AMqrckQ9TNV7vZ audio 9/20
+subscribed to track ilwog_17 TR_AMq6aCCMxFrCkr audio 10/20
+subscribed to track ilwog_17 TR_VCUEENs9oxhRoJ video 11/20
+subscribed to track ilwog_17 TR_VCsuodYrL5nQQE video 12/20
+subscribed to track ilwog_17 TR_VCFoBeTa2cjTPv video 13/20
+subscribed to track ilwog_17 TR_VCSJDzKb7tF7A3 video 14/20
+subscribed to track ilwog_17 TR_VCYo2tCWXR36aJ video 15/20
+subscribed to track ilwog_17 TR_VCQD3YzLyZNSnW video 16/20
+subscribed to track ilwog_17 TR_VCNTS285rm5bvn video 17/20
+subscribed to track ilwog_17 TR_VCRoVFcFQhpMhe video 18/20
+subscribed to track ilwog_17 TR_VCuBJ6RSKkHGxb video 19/20
+subscribed to track ilwog_17 TR_VChPPbpRGkaUgF video 20/20
+subscribed to track ilwog_18 TR_AMGU7tpe87Gxxv audio 1/20
+subscribed to track ilwog_18 TR_AMz7MEopwZvHDg audio 2/20
+subscribed to track ilwog_18 TR_AMSgjyvGCoxe4C audio 3/20
+subscribed to track ilwog_18 TR_AMpBqFCioHkxj7 audio 4/20
+subscribed to track ilwog_18 TR_AMxGxaAEyGraoM audio 5/20
+subscribed to track ilwog_18 TR_AMgWLemppiCbJn audio 6/20
+subscribed to track ilwog_18 TR_AMqrckQ9TNV7vZ audio 7/20
+subscribed to track ilwog_18 TR_AMoDHQgvMefgXx audio 8/20
+subscribed to track ilwog_18 TR_AMFEnavguQmuQy audio 9/20
+subscribed to track ilwog_18 TR_AMq6aCCMxFrCkr audio 10/20
+subscribed to track ilwog_18 TR_VCQD3YzLyZNSnW video 11/20
+subscribed to track ilwog_18 TR_VCFoBeTa2cjTPv video 12/20
+subscribed to track ilwog_18 TR_VChPPbpRGkaUgF video 13/20
+subscribed to track ilwog_18 TR_VCYo2tCWXR36aJ video 14/20
+subscribed to track ilwog_18 TR_VCUEENs9oxhRoJ video 15/20
+subscribed to track ilwog_18 TR_VCRoVFcFQhpMhe video 16/20
+subscribed to track ilwog_18 TR_VCsuodYrL5nQQE video 17/20
+subscribed to track ilwog_18 TR_VCuBJ6RSKkHGxb video 18/20
+subscribed to track ilwog_18 TR_VCSJDzKb7tF7A3 video 19/20
+subscribed to track ilwog_18 TR_VCNTS285rm5bvn video 20/20
+Finished connecting to room, waiting 1m0s
+subscribed to track ilwog_19 TR_AMSgjyvGCoxe4C audio 1/20
+subscribed to track ilwog_19 TR_AMz7MEopwZvHDg audio 2/20
+subscribed to track ilwog_19 TR_AMGU7tpe87Gxxv audio 3/20
+subscribed to track ilwog_19 TR_AMoDHQgvMefgXx audio 4/20
+subscribed to track ilwog_19 TR_AMFEnavguQmuQy audio 5/20
+subscribed to track ilwog_19 TR_AMpBqFCioHkxj7 audio 6/20
+subscribed to track ilwog_19 TR_AMqrckQ9TNV7vZ audio 7/20
+subscribed to track ilwog_19 TR_AMxGxaAEyGraoM audio 8/20
+subscribed to track ilwog_19 TR_AMq6aCCMxFrCkr audio 9/20
+subscribed to track ilwog_19 TR_AMgWLemppiCbJn audio 10/20
+subscribed to track ilwog_19 TR_VCYo2tCWXR36aJ video 11/20
+subscribed to track ilwog_19 TR_VCQD3YzLyZNSnW video 12/20
+subscribed to track ilwog_19 TR_VCRoVFcFQhpMhe video 14/20
+subscribed to track ilwog_19 TR_VCNTS285rm5bvn video 15/20
+subscribed to track ilwog_19 TR_VChPPbpRGkaUgF video 16/20
+subscribed to track ilwog_19 TR_VCSJDzKb7tF7A3 video 16/20
+subscribed to track ilwog_19 TR_VCsuodYrL5nQQE video 17/20
+subscribed to track ilwog_19 TR_VCUEENs9oxhRoJ video 18/20
+subscribed to track ilwog_19 TR_VCuBJ6RSKkHGxb video 19/20
+subscribed to track ilwog_19 TR_VCFoBeTa2cjTPv video 20/20
+
+Track loading:
+┌────────┬───────────────────┬───────┬───────┬───────────┬───────────┐
+│ Tester │ Track             │ Kind  │ Pkts. │ Bitrate   │ Pkt. Loss │
+├────────┼───────────────────┼───────┼───────┼───────────┼───────────┤
+│ Sub 0  │ TR_AMpBqFCioHkxj7 │ audio │ 3099  │ 21.4kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3095  │ 19.6kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3092  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3093  │ 20.1kbps  │ 0 (0%)    │
+│        │ TR_AMqrckQ9TNV7vZ │ audio │ 3093  │ 20.1kbps  │ 0 (0%)    │
+│        │ TR_AMz7MEopwZvHDg │ audio │ 3090  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMq6aCCMxFrCkr │ audio │ 3092  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3096  │ 19.5kbps  │ 0 (0%)    │
+│        │ TR_AMFEnavguQmuQy │ audio │ 3099  │ 21.4kbps  │ 0 (0%)    │
+│        │ TR_AMoDHQgvMefgXx │ audio │ 3097  │ 19.8kbps  │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1238  │ 113.6kbps │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1241  │ 114.0kbps │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1807  │ 201.4kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1828  │ 204.6kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1094  │ 116.0kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1091  │ 115.3kbps │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1249  │ 115.1kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1081  │ 114.2kbps │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1095  │ 116.3kbps │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1819  │ 203.2kbps │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 1  │ TR_AMFEnavguQmuQy │ audio │ 3090  │ 21.4kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3083  │ 20.1kbps  │ 0 (0%)    │
+│        │ TR_AMz7MEopwZvHDg │ audio │ 3080  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMpBqFCioHkxj7 │ audio │ 3090  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMq6aCCMxFrCkr │ audio │ 3083  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMoDHQgvMefgXx │ audio │ 3088  │ 19.8kbps  │ 0 (0%)    │
+│        │ TR_AMqrckQ9TNV7vZ │ audio │ 3084  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3083  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3086  │ 19.6kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3087  │ 19.5kbps  │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1239  │ 114.3kbps │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1818  │ 203.8kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1090  │ 115.6kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1080  │ 114.4kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1092  │ 116.1kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1882  │ 213.0kbps │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1095  │ 116.7kbps │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1236  │ 113.9kbps │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1806  │ 202.0kbps │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1285  │ 120.4kbps │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 2  │ TR_AMqrckQ9TNV7vZ │ audio │ 3073  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMoDHQgvMefgXx │ audio │ 3077  │ 19.8kbps  │ 0 (0%)    │
+│        │ TR_AMpBqFCioHkxj7 │ audio │ 3078  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3072  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMq6aCCMxFrCkr │ audio │ 3072  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMFEnavguQmuQy │ audio │ 3079  │ 21.4kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3075  │ 19.4kbps  │ 0 (0%)    │
+│        │ TR_AMz7MEopwZvHDg │ audio │ 3069  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3072  │ 20.1kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3075  │ 19.6kbps  │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1803  │ 202.6kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1080  │ 114.8kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1089  │ 116.5kbps │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1815  │ 204.4kbps │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1092  │ 117.1kbps │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1234  │ 114.2kbps │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1231  │ 113.7kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1089  │ 116.1kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1832  │ 207.1kbps │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1237  │ 114.6kbps │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 3  │ TR_AMqrckQ9TNV7vZ │ audio │ 3064  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMoDHQgvMefgXx │ audio │ 3068  │ 19.8kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3063  │ 20.1kbps  │ 0 (0%)    │
+│        │ TR_AMz7MEopwZvHDg │ audio │ 3060  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3063  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3066  │ 19.4kbps  │ 0 (0%)    │
+│        │ TR_AMFEnavguQmuQy │ audio │ 3069  │ 21.4kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3066  │ 19.6kbps  │ 0 (0%)    │
+│        │ TR_AMq6aCCMxFrCkr │ audio │ 3063  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMpBqFCioHkxj7 │ audio │ 3069  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1089  │ 117.2kbps │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1232  │ 114.5kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1087  │ 116.7kbps │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1235  │ 114.9kbps │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1802  │ 203.2kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1087  │ 116.3kbps │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1229  │ 114.0kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1080  │ 115.2kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1831  │ 207.7kbps │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1873  │ 213.5kbps │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 4  │ TR_AMFEnavguQmuQy │ audio │ 3058  │ 21.4kbps  │ 0 (0%)    │
+│        │ TR_AMz7MEopwZvHDg │ audio │ 3049  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3051  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMoDHQgvMefgXx │ audio │ 3056  │ 19.8kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3055  │ 19.5kbps  │ 0 (0%)    │
+│        │ TR_AMqrckQ9TNV7vZ │ audio │ 3052  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMpBqFCioHkxj7 │ audio │ 3058  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3052  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMq6aCCMxFrCkr │ audio │ 3052  │ 20.4kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3055  │ 19.4kbps  │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1227  │ 114.3kbps │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1088  │ 117.7kbps │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1799  │ 203.8kbps │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1230  │ 114.8kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1080  │ 115.6kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1085  │ 116.7kbps │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1271  │ 120.3kbps │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1820  │ 206.9kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1085  │ 117.1kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1799  │ 204.0kbps │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 5  │ TR_AMq6aCCMxFrCkr │ audio │ 3043  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMz7MEopwZvHDg │ audio │ 3040  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3043  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3046  │ 19.5kbps  │ 0 (0%)    │
+│        │ TR_AMoDHQgvMefgXx │ audio │ 3048  │ 19.8kbps  │ 0 (0%)    │
+│        │ TR_AMFEnavguQmuQy │ audio │ 3050  │ 21.4kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3042  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3046  │ 19.4kbps  │ 0 (0%)    │
+│        │ TR_AMpBqFCioHkxj7 │ audio │ 3049  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMqrckQ9TNV7vZ │ audio │ 3044  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1225  │ 114.6kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1797  │ 204.6kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1084  │ 117.4kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1080  │ 116.1kbps │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1818  │ 207.4kbps │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1218  │ 113.5kbps │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1228  │ 115.1kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1083  │ 117.0kbps │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1086  │ 117.9kbps │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1798  │ 204.4kbps │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 6  │ TR_AMq6aCCMxFrCkr │ audio │ 3032  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3036  │ 19.5kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3032  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMqrckQ9TNV7vZ │ audio │ 3033  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3036  │ 19.4kbps  │ 0 (0%)    │
+│        │ TR_AMz7MEopwZvHDg │ audio │ 3030  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMoDHQgvMefgXx │ audio │ 3037  │ 19.8kbps  │ 0 (0%)    │
+│        │ TR_AMpBqFCioHkxj7 │ audio │ 3039  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3033  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMFEnavguQmuQy │ audio │ 3039  │ 21.4kbps  │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1083  │ 118.2kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1081  │ 117.3kbps │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1223  │ 114.9kbps │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1816  │ 208.1kbps │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1854  │ 213.6kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1829  │ 210.0kbps │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1215  │ 113.8kbps │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1212  │ 113.3kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1082  │ 117.9kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1076  │ 116.2kbps │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 7  │ TR_AMoDHQgvMefgXx │ audio │ 3027  │ 19.7kbps  │ 0 (0%)    │
+│        │ TR_AMqrckQ9TNV7vZ │ audio │ 3023  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMq6aCCMxFrCkr │ audio │ 3022  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMFEnavguQmuQy │ audio │ 3029  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3022  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMpBqFCioHkxj7 │ audio │ 3029  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3026  │ 19.4kbps  │ 0 (0%)    │
+│        │ TR_AMz7MEopwZvHDg │ audio │ 3020  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3023  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3026  │ 19.5kbps  │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1210  │ 113.6kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1079  │ 117.6kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1827  │ 210.6kbps │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1214  │ 114.1kbps │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1785  │ 204.4kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1081  │ 118.2kbps │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1802  │ 206.8kbps │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1221  │ 115.2kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1076  │ 116.8kbps │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1082  │ 118.5kbps │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 8  │ TR_AMq6aCCMxFrCkr │ audio │ 3012  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3013  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMoDHQgvMefgXx │ audio │ 3017  │ 19.7kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3016  │ 19.4kbps  │ 0 (0%)    │
+│        │ TR_AMpBqFCioHkxj7 │ audio │ 3019  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMz7MEopwZvHDg │ audio │ 3010  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMqrckQ9TNV7vZ │ audio │ 3013  │ 19.9kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3012  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMFEnavguQmuQy │ audio │ 3019  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3016  │ 19.5kbps  │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1783  │ 205.0kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1078  │ 118.4kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1077  │ 117.9kbps │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1257  │ 120.6kbps │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1212  │ 114.4kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1773  │ 203.5kbps │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1081  │ 119.0kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1072  │ 116.8kbps │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1800  │ 207.5kbps │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1208  │ 113.9kbps │ 0 (0%)    │
+│        │                   │       │       │           │           │
+│ Sub 9  │ TR_AMz7MEopwZvHDg │ audio │ 3000  │ 20.2kbps  │ 0 (0%)    │
+│        │ TR_AMpBqFCioHkxj7 │ audio │ 3009  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMoDHQgvMefgXx │ audio │ 3007  │ 19.7kbps  │ 0 (0%)    │
+│        │ TR_AMxGxaAEyGraoM │ audio │ 3006  │ 19.4kbps  │ 0 (0%)    │
+│        │ TR_AMq6aCCMxFrCkr │ audio │ 3002  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_AMSgjyvGCoxe4C │ audio │ 3003  │ 20.0kbps  │ 0 (0%)    │
+│        │ TR_AMGU7tpe87Gxxv │ audio │ 3006  │ 19.5kbps  │ 0 (0%)    │
+│        │ TR_AMqrckQ9TNV7vZ │ audio │ 3003  │ 19.9kbps  │ 0 (0%)    │
+│        │ TR_AMFEnavguQmuQy │ audio │ 3009  │ 21.3kbps  │ 0 (0%)    │
+│        │ TR_AMgWLemppiCbJn │ audio │ 3002  │ 20.3kbps  │ 0 (0%)    │
+│        │ TR_VCUEENs9oxhRoJ │ video │ 1798  │ 208.1kbps │ 0 (0%)    │
+│        │ TR_VCYo2tCWXR36aJ │ video │ 1072  │ 117.4kbps │ 0 (0%)    │
+│        │ TR_VCRoVFcFQhpMhe │ video │ 1077  │ 118.9kbps │ 0 (0%)    │
+│        │ TR_VCuBJ6RSKkHGxb │ video │ 1209  │ 114.7kbps │ 0 (0%)    │
+│        │ TR_VChPPbpRGkaUgF │ video │ 1814  │ 210.4kbps │ 0 (0%)    │
+│        │ TR_VCNTS285rm5bvn │ video │ 1771  │ 204.2kbps │ 0 (0%)    │
+│        │ TR_VCsuodYrL5nQQE │ video │ 1206  │ 114.3kbps │ 0 (0%)    │
+│        │ TR_VCQD3YzLyZNSnW │ video │ 1204  │ 113.8kbps │ 0 (0%)    │
+│        │ TR_VCSJDzKb7tF7A3 │ video │ 1075  │ 118.3kbps │ 0 (0%)    │
+│        │ TR_VCFoBeTa2cjTPv │ video │ 1078  │ 119.3kbps │ 0 (0%)    │
+└────────┴───────────────────┴───────┴───────┴───────────┴───────────┘
+
+Subscriber summaries:
+┌────────┬─────────┬────────────────────────┬─────────────────┬───────┐
+│ Tester │ Tracks  │ Bitrate                │ Total Pkt. Loss │ Error │
+├────────┼─────────┼────────────────────────┼─────────────────┼───────┤
+│ Sub 0  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Sub 1  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Sub 2  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Sub 3  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Sub 4  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Sub 5  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Sub 6  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Sub 7  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Sub 8  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Sub 9  │ 20/20   │ 1.6mbps                │ 0 (0%)          │ -     │
+│ Total  │ 200/200 │ 16.1mbps (1.6mbps avg) │ 0 (0%)          │ 0     │
+└────────┴─────────┴────────────────────────┴─────────────────┴───────┘
+end 2026-12-20T06:02:31Z lk_exit=0
+deleted t11-b1-n10-r1-060116

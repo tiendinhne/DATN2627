@@ -293,7 +293,12 @@ export class AuthService {
       .lean()
       .exec();
     if (!claimed) {
-      // Thua cuộc đua: request kia đã xoay vòng và đặt cookie mới → coi như ân hạn
+      // Thua cuộc đua: đọc lại để biết ai thu hồi. Request refresh khác xoay vòng (có replacedByTokenHash)
+      // → ân hạn; logout thu hồi (không có replacedByTokenHash) → 401, không cấp access token
+      const latest = await this.refreshTokenModel.findOne({ _id: doc._id }).lean().exec();
+      if (!latest?.replacedByTokenHash) {
+        throw new UnauthorizedException('Phiên đăng nhập đã bị thu hồi');
+      }
       return { ...(await this.issueAccessToken(user)), refreshToken: null };
     }
 
@@ -308,9 +313,21 @@ export class AuthService {
   // POST /auth/logout — thu hồi refresh token đang dùng. Không có / sai định dạng → bỏ qua (idempotent)
   async logout(rawToken: string | undefined) {
     if (!rawToken || !REFRESH_TOKEN_FORMAT.test(rawToken)) return;
-    await this.refreshTokenModel
-      .updateOne({ tokenHash: this.hashToken(rawToken), revokedAt: null }, { $set: { revokedAt: new Date() } })
+    const tokenHash = this.hashToken(rawToken);
+    const res = await this.refreshTokenModel
+      .updateOne({ tokenHash, revokedAt: null }, { $set: { revokedAt: new Date() } })
       .exec();
+    if (res.modifiedCount > 0) return;
+
+    // Đua refresh/logout: refresh vừa xoay vòng token này sang token mới (cookie mới có thể về trình duyệt
+    // SAU khi logout xoá cookie) → thu hồi luôn token thay thế. Chỉ trong 10 s ân hạn, khớp refresh().
+    // Còn một khe rất nhỏ: logout chạy giữa lúc refresh thu hồi token cũ và lúc tạo token mới.
+    const doc = await this.refreshTokenModel.findOne({ tokenHash }).lean().exec();
+    if (doc?.revokedAt && doc.replacedByTokenHash && Date.now() - doc.revokedAt.getTime() <= ROTATION_GRACE_MS) {
+      await this.refreshTokenModel
+        .updateOne({ tokenHash: doc.replacedByTokenHash, revokedAt: null }, { $set: { revokedAt: new Date() } })
+        .exec();
+    }
   }
 
   // POST /auth/password — đổi mật khẩu (ADR-027). Tài khoản đã có mật khẩu phải nhập đúng mật khẩu hiện tại;

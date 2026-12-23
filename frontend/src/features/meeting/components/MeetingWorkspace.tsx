@@ -116,6 +116,8 @@ function LiveMeetingContent({
   // Giơ tay + cảm xúc (spec reaction §4) — WhiteboardCanvas báo lên, giống AI
   const [live, setLive] = useState<MeetingLive | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [panelWidth, setPanelWidth] = useState(278);
+  const [railWidth, setRailWidth] = useState(150);
   const [endConfirm, setEndConfirm] = useState(false);
   const [viewMode, setViewMode] = useState<"auto" | "grid">("auto");
   useEffect(() => {
@@ -187,7 +189,12 @@ function LiveMeetingContent({
         </div>
       )}
 
-      <div className="meeting-body" data-view={viewMode}>
+      <div
+        className="meeting-body"
+        data-view={viewMode}
+        data-panel={panelOpen ? "open" : undefined}
+        style={{ "--rail-w": `${railWidth}px` } as React.CSSProperties}
+      >
         {viewMode === "auto" && (
           <LiveVideoRail
             tracks={tracks}
@@ -200,6 +207,19 @@ function LiveMeetingContent({
                   ? null
                   : { type: "track", key, label }
               );
+            }}
+          />
+        )}
+        {/* Kéo để đổi độ rộng video-rail, giới hạn 150px → 35% màn hình (tối đa 420px) */}
+        {viewMode === "auto" && (
+          <div
+            className="rail-resize"
+            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const left = e.currentTarget.parentElement?.getBoundingClientRect().left ?? 0;
+              const max = Math.min(420, window.innerWidth * 0.35);
+              setRailWidth(Math.max(150, Math.min(max, e.clientX - left)));
             }}
           />
         )}
@@ -252,6 +272,7 @@ function LiveMeetingContent({
                   pinnedTrackKey={pinnedContent?.type === "track" ? pinnedContent.key : undefined}
                   raisedHands={live?.raisedHands}
                   onPinTrack={(key, label) => {
+                    setViewMode("auto"); // bấm ghim ở chế độ lưới → về chế độ tự động
                     onPinContent(
                       pinnedContent?.type === "track" && pinnedContent.key === key
                         ? null
@@ -306,7 +327,8 @@ function LiveMeetingContent({
                 </div>
               ) : null}
             </div>
-            {/* Giữ bảng vẽ luôn mounted; ở chế độ lưới đây là một ô ngang hàng. */}
+            {/* Giữ bảng vẽ luôn mounted; ở chế độ lưới đây là một ô ngang hàng, chỉ xem.
+                Bấm ô → về giao diện mặc định (bảng vẽ là nội dung chính, bỏ ghim camera nếu có) để vẽ */}
             <WhiteboardCanvas
               dark={isDark}
               hidden={viewMode === "auto" && pinnedContent?.type === "track"}
@@ -314,6 +336,14 @@ function LiveMeetingContent({
               meetingId={meetingData.meeting.id}
               onAiChange={setWbAi}
               onLiveChange={setLive}
+              onOpen={
+                viewMode === "grid"
+                  ? () => {
+                      setViewMode("auto");
+                      if (pinnedContent?.type === "track") onPinContent(null);
+                    }
+                  : undefined
+              }
             />
           </div>
           {/* Cảm xúc bay lên ở góc dưới khu vực chính, tự biến mất sau ~3 s */}
@@ -330,7 +360,24 @@ function LiveMeetingContent({
         </main>
 
         {panelOpen && (
-          <aside className="meeting-panel">
+          <aside
+            className="meeting-panel"
+            style={{ "--panel-w": `${panelWidth}px` } as React.CSSProperties}
+          >
+            {/* Kéo cạnh trái để đổi độ rộng, giới hạn 278px → 45% màn hình (tối đa 560px) */}
+            <div
+              className="panel-resize"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                const max = Math.min(560, window.innerWidth * 0.45);
+                setPanelWidth(
+                  Math.max(278, Math.min(max, window.innerWidth - e.clientX)),
+                );
+              }}
+            />
             <div className="panel-tabs">
               <button
                 className={sideTab === "chat" ? "active" : ""}
@@ -432,7 +479,7 @@ export function MeetingWorkspace({
   const [join, setJoin] = useState<JoinMeetingResponse | null>(null);
   const [joinError, setJoinError] = useState("");
   const [isJoining, setIsJoining] = useState(false);
-  const [ended, setEnded] = useState<{ message: string; canRetry: boolean } | null>(null);
+  const [ended, setEnded] = useState<{ message: string; canRetry: boolean; hint?: string } | null>(null);
   const [deviceWarning, setDeviceWarning] = useState("");
   const [roomName, setRoomName] = useState("Phòng học nhóm");
   const [attempt, setAttempt] = useState(0);
@@ -554,7 +601,12 @@ export function MeetingWorkspace({
   const onError = useCallback((err: Error) => {
     if (err instanceof DOMException) return;
     if (!connectedRef.current) {
-      setEnded({ message: `Không kết nối được buổi học: ${err.message}`, canRetry: true });
+      // Lỗi lúc kết nối đầu thường do extension chặn WebSocket/WebRTC (đã gặp thật: ẩn danh vào được)
+      setEnded({
+        message: `Không kết nối được buổi học: ${err.message}`,
+        canRetry: true,
+        hint: "Nếu bạn dùng extension chặn quảng cáo, VPN hoặc chặn WebRTC, hãy tắt thử hoặc mở bằng cửa sổ ẩn danh rồi vào lại.",
+      });
     }
   }, []);
 
@@ -594,6 +646,7 @@ export function MeetingWorkspace({
             <Video size={28} />
           </div>
           <h2 className="mb-2 text-xl font-bold text-white">{ended.message}</h2>
+          {ended.hint && <p className="mb-2 text-sm text-amber-300">{ended.hint}</p>}
           <p className="mb-6 text-sm text-slate-400">
             Nội dung bảng vẽ và tin nhắn đã được lưu trữ an toàn trong phòng học.
           </p>

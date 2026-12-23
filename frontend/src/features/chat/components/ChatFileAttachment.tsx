@@ -104,18 +104,21 @@ export function ChatFileAttachment({
     }
 
     try {
+      // download = true → link attachment, trình duyệt tải luôn thay vì mở ảnh
       const downloadUrl = await chatService.getDownloadUrl(
         token,
         roomId,
-        file.id
+        file.id,
+        true
       );
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.download = file.originalName;
-      link.rel = "noreferrer";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      // Tải qua iframe ẩn, KHÔNG điều hướng tab. <a download> tới URL S3 (khác origin) vẫn là điều hướng:
+      // Chrome bắn beforeunload → LiveKit tự ngắt (disconnectOnPageLeave) → văng khỏi cuộc họp (đo 2026-12-23).
+      // URL ký "attachment" nên iframe chỉ tải file về; gỡ iframe sau 1 phút
+      const frame = document.createElement("iframe");
+      frame.hidden = true;
+      frame.src = downloadUrl;
+      document.body.appendChild(frame);
+      window.setTimeout(() => frame.remove(), 60_000);
       setError("");
     } catch (downloadError: unknown) {
       setError(
