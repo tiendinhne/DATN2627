@@ -12,7 +12,7 @@ Mỗi lượt gửi tuần tự 30 yêu cầu HTTPS tới `/api/health` từ EC2
 | 15:53:19 | 10 | 10 | 10 | 30/30 |
 | 15:55:33 | 15 | 15 | — | 30/30 |
 
-Địa chỉ trong mạng ứng dụng ở lần chạy này lần lượt là `172.18.0.4`, `172.18.0.5`, `172.18.0.7`, cổng 3001. IP có thể đổi khi tạo lại container. [Nginx](../../infrastructure/app/staging-ec2/nginx.conf.template) phân giải tên dịch vụ qua DNS Docker. Đợt đo chứng minh việc phân phối yêu cầu và phát hiện replica. Chưa đo thông lượng tối đa, độ trễ khi tải cao hoặc khả năng chịu lỗi cả máy.
+Địa chỉ trong mạng ứng dụng ở lần chạy này lần lượt là `172.18.0.4`, `172.18.0.5`, `172.18.0.7`, cổng 3001. IP có thể đổi khi tạo lại container. [Nginx](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/staging-ec2/nginx.conf.template) phân giải tên dịch vụ qua DNS Docker. Đợt đo chứng minh việc phân phối yêu cầu và phát hiện replica. Chưa đo thông lượng tối đa, độ trễ khi tải cao hoặc khả năng chịu lỗi cả máy.
 
 ## Ba kết nối trên ba backend
 

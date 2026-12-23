@@ -1,5 +1,12 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-24 — Đồng bộ báo cáo kiểm thử T08–T15 và script đo từ `staging-ec2` sang `dev` [phát sinh kỹ thuật]
+
+- **Đã làm:** nhánh `docs/sync-staging-tests` tách từ `dev` (`9a693a5`), commit `bcd0bf8`, PR vào `dev`. `staging-ec2` đã merge `dev` ở `d54f4d5`. Lấy từ `staging-ec2`: `docs/testing/T08-aws.md`, `T10-aws.md`, `T11-benchmark.md`, `T11/charts/*`, `T11/summary.{json,md}`, `T13-app.md`, `T14-aws.md`, `T14/*`, `T15-cicd.md`, các script `tests/load/` (T10/T11), và các mục T08–T15 trong file này (ghép trước các mục 22–23/12 của `dev`, không mất dòng nào).
+- **Không đưa sang:** `infrastructure/` (staging-ec2, t14-asg, t14-data, livekit/staging-ec2), `.github/workflows/staging-ec2.yml`, `.gitignore`. Đây là cấu hình riêng của `staging-ec2`.
+- **Quyết định:** giữ dữ liệu đo thô T11 (`docs/testing/T11/local/`, `sfu/`, commit `20fa09c`) trong git trên `dev`. Đã kiểm tra: chạy lại `t11-summarize.py` trên dữ liệu này cho ra `summary.json`, `summary.md` giống hệt bản trên `staging-ec2` (chỉ khác ký tự xuống dòng) và 6 chart giống hệt từng byte. `staging-ec2` bỏ hai dòng ignore T11 trong `.gitignore` cho khớp.
+- **Lệch:** 41 link tương đối tới `infrastructure/` (trong file này, T10, T14, T14/README, T15) đổi thành link GitHub tới nhánh `staging-ec2`, vì `dev` không có thư mục đó.
+
 ## 2026-12-23 — Nút tải xuống ảnh trong chat tải luôn; chấm đỏ tab Trò chuyện [phát sinh kỹ thuật]
 
 - **Tải xuống ảnh:** trước đây bấm tải xuống ảnh thì mở link ảnh, vì URL ký `inline` và `<a download>` bị bỏ qua với link khác origin (S3). Thêm query `download=1` cho `GET /rooms/:roomId/files/:fileId/download-url` (`DownloadUrlQueryDto`, chỉ nhận `1`) → adapter ký `attachment`. Port `ObjectStoragePort.createDownloadUrl` thêm `download?` (avatar không đổi). Frontend: `getDownloadUrl(..., true)` cho nút tải xuống; ảnh xem trước giữ inline. Chọn cách này thay vì tải blob ở frontend: không nạp cả file vào RAM, có thanh tiến trình của trình duyệt, không phụ thuộc CORS GET của bucket ở từng môi trường.
@@ -57,7 +64,7 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 ## 2026-12-21 — T15 CI/CD staging EC2 [phát sinh kỹ thuật]
 
 - [Quy trình T15](testing/T15-cicd.md) chạy CI cho PR và kiểm tra Docker trên push staging. Phát hành và rollback bằng thao tác thủ công có giới hạn nhánh, environment và runner. Dùng EC2 app cố định, hai backend, Next.js, Nginx và dịch vụ dữ liệu hiện có. Không tạo lại tài nguyên T14.
-- [Script khôi phục](../infrastructure/app/staging-ec2/release.sh) lưu phiên bản trước, kiểm tra trạng thái backend và HTTPS. Nếu kích hoạt lỗi, thử phục hồi và vẫn trả lỗi cho pipeline. Đã mô phỏng thành công các nhánh lỗi và rollback thủ công. Không thay đổi Render, Vercel, LiveKit hay DB đang chạy.
+- [Script khôi phục](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/staging-ec2/release.sh) lưu phiên bản trước, kiểm tra trạng thái backend và HTTPS. Nếu kích hoạt lỗi, thử phục hồi và vẫn trả lỗi cho pipeline. Đã mô phỏng thành công các nhánh lỗi và rollback thủ công. Không thay đổi Render, Vercel, LiveKit hay DB đang chạy.
 - Hai workflow qua actionlint 1.7.12. Backend lint và 121/121 test auth, realtime, health đạt. TypeScript hai phía và smoke test Docker với hai backend đạt. Đã dọn stack tạm.
 - Đã push riêng T15 ở commit `c0cf03b` trên `staging-ec2`. [GitHub Actions #50724924397](https://github.com/tiendinhne/DATN2627/actions/runs/50724924397) thành công lúc 04:05:45 UTC ngày 21/12. Backend, frontend và verify đều đạt. Release bị bỏ qua đúng thiết kế. T13 vẫn ở local, không nằm trong lượt CI này. Nhánh mặc định thực tế là `dev`, chưa đưa workflow thủ công lên đó và chưa deploy EC2.
 - Chủ dự án đã merge [PR #25](https://github.com/tiendinhne/DATN2627/pull/25) vào `dev` tại `ec9d5fd`. Đã bật workflow thủ công, tạo GitHub Environment `staging-ec2` và xác minh giới hạn nhánh cùng tên, reviewer `tiendinhne` và ba biến công khai. Chưa thêm khóa riêng, chưa đăng ký runner và chưa phát hành lên EC2.
@@ -65,7 +72,7 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 
 ## 2026-12-20 — T14.11 đã dọn tài nguyên thử [phát sinh kỹ thuật]
 
-- Sau khi đặt nhóm về 0, [CloudShell](../infrastructure/app/t14-asg/t14-cleanup.py) gặp `DeleteTargetGroup ResourceInUse` lần đầu. Chủ dự án chạy lại thành công với `T14_CLEANUP_OK`. Bản trong repo bổ sung chờ khi ELB còn giữ liên kết. Đã kiểm thử mô phỏng tình huống này.
+- Sau khi đặt nhóm về 0, [CloudShell](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-cleanup.py) gặp `DeleteTargetGroup ResourceInUse` lần đầu. Chủ dự án chạy lại thành công với `T14_CLEANUP_OK`. Bản trong repo bổ sung chờ khi ELB còn giữ liên kết. Đã kiểm thử mô phỏng tình huống này.
 - [Hậu kiểm máy app](testing/T14/cleanup-app.txt) xác nhận đã gỡ dữ liệu và file thử, chỉ còn security group staging. Hai backend khỏe, web trả 200. Đã xóa URL PUT tạm hết hạn trên máy quản trị và giữ [bằng chứng đo](testing/T14/README.md). Nhánh `staging-ec2`, chưa commit.
 
 ## 2026-12-20 — T14.9–T14.10 xác nhận AWS Auto Scaling [phát sinh kỹ thuật]
@@ -77,20 +84,20 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 ## 2026-12-20 — T14.8 target đầu tiên Healthy [phát sinh kỹ thuật]
 
 - Chủ dự án triển khai thủ công và xác nhận target Healthy. Sau khi cập nhật My IP, SSH đã vào đúng máy app. Lúc 15:39:33 UTC, cả hai địa chỉ của ALB trả HTTP 200 cho `/health` và `/ready`. Web staging trả 200 cho `/api/ready`. Hai IP là hai địa chỉ của ALB. Số backend phải đối chiếu với ASG và Target Group.
-- Đã chuẩn bị [t14-scale.py](../infrastructure/app/t14-asg/t14-scale.py) để gắn hai policy Step Scaling vào ASG đã có. Đã mô phỏng kiểm tra trạng thái đầu vào, tạo policy, chạy lại và quan sát thay đổi số máy. Chờ kết quả thật của T14.9 và T14.10. Không chạy script tạo stack mới.
+- Đã chuẩn bị [t14-scale.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-scale.py) để gắn hai policy Step Scaling vào ASG đã có. Đã mô phỏng kiểm tra trạng thái đầu vào, tạo policy, chạy lại và quan sát thay đổi số máy. Chờ kết quả thật của T14.9 và T14.10. Không chạy script tạo stack mới.
 
 ## 2026-12-20 — T14.6–T14.10 chuẩn bị triển khai tự động [phát sinh kỹ thuật]
 
-- Theo yêu cầu làm nhanh, bỏ qua dự toán chi tiết. [Script CloudShell](../infrastructure/app/t14-asg/t14.py) tạo stack CloudFormation riêng gồm Target Group (hoặc dùng lại nhóm trống phù hợp), ALB nội bộ, ASG 1–2 máy, hai alarm CloudWatch và hai policy Step Scaling. [Script phát tải](../infrastructure/app/t14-asg/t14-load.py) chỉ chạy từ EC2 app tới ALB nội bộ T14. Xem [hướng dẫn và ngưỡng demo](testing/T14-aws.md).
+- Theo yêu cầu làm nhanh, bỏ qua dự toán chi tiết. [Script CloudShell](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14.py) tạo stack CloudFormation riêng gồm Target Group (hoặc dùng lại nhóm trống phù hợp), ALB nội bộ, ASG 1–2 máy, hai alarm CloudWatch và hai policy Step Scaling. [Script phát tải](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-load.py) chỉ chạy từ EC2 app tới ALB nội bộ T14. Xem [hướng dẫn và ngưỡng demo](testing/T14-aws.md).
 - Kiểm tra giả lập đạt khi chưa có và khi đã có Target Group. Đã thử chặn SG sai, sai user data, đích ngoài hai subnet và nhiều lỗi HTTP liên tiếp. Chưa xác minh stack thật. Máy quản trị chỉ có profile `eb-cli` cũ, cần CloudShell của project Sydney. SSH tới EC2 app bị timeout hai lần. Chờ DNS và trạng thái target để chạy thử.
 
 ## 2026-12-20 — T14.5 chuẩn bị backend cho Launch Template [phát sinh kỹ thuật]
 
 - Đã xác minh hai security group của máy app qua IMDSv2 sau khi gắn nhóm dữ liệu. MongoDB thử, Redis thử và web đều qua kiểm tra lại. Kết nối từ máy khác chờ EC2 đầu tiên.
 - [Đã đóng gói backend T14](testing/T14-aws.md) từ image đang chạy, không dùng cấu hình ứng dụng thật. Thử trên loopback với dữ liệu T14 đạt HTTP 200 ở cả hai endpoint sức khỏe. Đã dừng container tạm. Hai dịch vụ dữ liệu thử vẫn chạy.
-- Chủ dự án xác nhận đã tạo role `datn-t14-backend-role` theo [policy đọc bộ cài](../infrastructure/app/t14-asg/read-release.json). Chưa kiểm chứng quyền đọc thực tế từ máy mới.
-- Theo phê duyệt của chủ dự án, đã chuyển 77.414.400 byte từ EC2 app vào bucket `russra-t14-syd-7a98dc0` qua [quyền PUT tạm thời](../infrastructure/app/t14-asg/t14-authorize.py). [Script tải lên](../infrastructure/app/t14-asg/upload-release.py) xác nhận HTTP 200, SHA-256 khớp và SSE-S3. Không cấp quyền ghi cho role ASG.
-- Chủ dự án đã gửi ID Launch Template `lt-00327ba7494edd286`. Chưa đối chiếu phiên bản và [user-data.sh](../infrastructure/app/t14-asg/user-data.sh) trên AWS. T14.6 tạo Target Group trống. Chưa ghi nhận EC2 thử mới, ALB hoặc ASG. Nhánh `staging-ec2`, chưa commit.
+- Chủ dự án xác nhận đã tạo role `datn-t14-backend-role` theo [policy đọc bộ cài](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/read-release.json). Chưa kiểm chứng quyền đọc thực tế từ máy mới.
+- Theo phê duyệt của chủ dự án, đã chuyển 77.414.400 byte từ EC2 app vào bucket `russra-t14-syd-7a98dc0` qua [quyền PUT tạm thời](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-authorize.py). [Script tải lên](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/upload-release.py) xác nhận HTTP 200, SHA-256 khớp và SSE-S3. Không cấp quyền ghi cho role ASG.
+- Chủ dự án đã gửi ID Launch Template `lt-00327ba7494edd286`. Chưa đối chiếu phiên bản và [user-data.sh](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/user-data.sh) trên AWS. T14.6 tạo Target Group trống. Chưa ghi nhận EC2 thử mới, ALB hoặc ASG. Nhánh `staging-ec2`, chưa commit.
 
 ## 2026-12-20 — T14.4 dữ liệu thử Auto Scaling [phát sinh kỹ thuật]
 
@@ -144,7 +151,7 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 ## 2026-12-19 — Chuẩn bị hai cấu hình LiveKit [phát sinh kỹ thuật]
 
 - Nhánh `staging-ec2`, chưa commit. Giữ LiveKit EC2 đến khi xong T11 để đo khả năng chịu tải của một SFU. Chưa chuyển AWS sang Cloud, chưa thay đổi Render hay cấu hình đang chạy.
-- [Script triển khai](../infrastructure/app/staging-ec2/upload-env.py) giữ hostname EC2 mặc định, hỗ trợ chỉ định hostname project Cloud, kiểm tra offline và tạo file chờ chỉ thay bốn biến media. [Hướng dẫn](../infrastructure/app/staging-ec2/README.md). Bốn nhóm kiểm thử với dữ liệu giả đạt. Chưa gọi Cloud hay xác minh webhook Cloud thực tế.
+- [Script triển khai](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/staging-ec2/upload-env.py) giữ hostname EC2 mặc định, hỗ trợ chỉ định hostname project Cloud, kiểm tra offline và tạo file chờ chỉ thay bốn biến media. [Hướng dẫn](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/staging-ec2/README.md). Bốn nhóm kiểm thử với dữ liệu giả đạt. Chưa gọi Cloud hay xác minh webhook Cloud thực tế.
 
 ## 2026-12-19 — T10 kiểm thử horizontal scaling trên AWS [GVHD-verbal]
 
@@ -158,7 +165,7 @@ progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nà
 - Nhánh `staging-ec2`, chưa commit. [Báo cáo T08](testing/T08-aws.md) ghi kiểm thử trên AWS trước khi tách dữ liệu. Backend local đạt 512/512. Còn kiểm thử bằng điện thoại thật, Google, thư đặt lại mật khẩu và chế độ Lưới.
 - Theo lựa chọn của chủ dự án, giữ nguyên Atlas cho Render và chép dữ liệu sang MongoDB 8.0 standalone trong Docker trên EC2 app Sydney. Đối chiếu BSON và index trước chuyển đổi, 12 collection, 157 bản ghi ứng dụng, 56 index. Không chép 228 refresh token, không có mã đặt lại mật khẩu. Tạo khóa JWT riêng cho AWS. Dữ liệu thay đổi sau thời điểm sao chép độc lập, tệp S3 cũ vẫn dùng chung.
 - Hai backend dùng `datn_staging` trên mạng Docker nội bộ. Đăng ký ở replica 1 và đăng nhập ở replica 2 đều trả 201. Mỗi replica dùng được token bên kia để đọc danh sách phòng, trả 200. Đã dọn tài khoản và hai token thử. HTTPS login 200, readiness Mongo và Redis up. Không công bố 27017, đọc thiếu xác thực bị từ chối.
-- [Vận hành MongoDB](../infrastructure/app/staging-ec2/README.md) có cấu hình override và lệnh sao lưu thủ công. Đã kiểm tra gzip và SHA-256 của hai bản sao cùng ổ. Chưa thử khôi phục hoặc sao lưu ngoài máy. Cần kiểm tra tải và bộ nhớ khi chạy nhiều phòng, máy app vẫn là điểm lỗi chung.
+- [Vận hành MongoDB](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/staging-ec2/README.md) có cấu hình override và lệnh sao lưu thủ công. Đã kiểm tra gzip và SHA-256 của hai bản sao cùng ổ. Chưa thử khôi phục hoặc sao lưu ngoài máy. Cần kiểm tra tải và bộ nhớ khi chạy nhiều phòng, máy app vẫn là điểm lỗi chung.
 
 ## 2026-12-20 — Trang Trợ giúp (/support)
 - **Đã làm:** nhánh `fea/support-page` (tách từ `dev`). Thêm trang tĩnh `frontend/src/app/support/page.tsx` nằm trong `AppShell`, gồm 4 bước bắt đầu nhanh và 7 câu hỏi thường gặp. Phần hỏi đáp dùng `<details>` có sẵn của HTML nên không cần JS. Trang chỉ có một liên kết quay lại `/dashboard`. Nút “Tìm hiểu thêm” trong khối “Cần trợ giúp?” ở sidebar chuyển tới `/support`. Thêm `/support` vào `protectedRoots` vì trang nằm trong AppShell và cần đăng nhập.

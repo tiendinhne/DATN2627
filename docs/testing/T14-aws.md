@@ -45,13 +45,13 @@ Sau khi chủ dự án cập nhật My IP, SSH đã xác minh đúng instance c�
 
 Docker Compose 2.40.3, có sẵn image MongoDB 8.0 và Redis 7 Alpine. Chưa thấy dịch vụ nghe TCP 27018 hoặc 6380, chưa có thư mục `/opt/datn-t14`. MongoDB và Redis staging không publish cổng ra host. Chỉ kiểm tra hệ thống, chưa thay đổi dịch vụ.
 
-**Đã chạy bộ thử ngắn.** [Project Compose datn-t14](../../infrastructure/app/t14-data/compose.yaml) trong `/opt/datn-t14` có mạng, volume và thông tin xác thực riêng. Không dùng dữ liệu của `datn-app`. MongoDB rs0 giới hạn 512 MiB và 0,65 CPU, Redis 64 MiB và 0,25 CPU. Máy app dùng chung tài nguyên với web. Đo lại khi có tải và dừng bộ thử nếu web mất readiness hoặc thiếu bộ nhớ.
+**Đã chạy bộ thử ngắn.** [Project Compose datn-t14](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-data/compose.yaml) trong `/opt/datn-t14` có mạng, volume và thông tin xác thực riêng. Không dùng dữ liệu của `datn-app`. MongoDB rs0 giới hạn 512 MiB và 0,65 CPU, Redis 64 MiB và 0,25 CPU. Máy app dùng chung tài nguyên với web. Đo lại khi có tải và dừng bộ thử nếu web mất readiness hoặc thiếu bộ nhớ.
 
 **Nhóm dữ liệu.** Chủ dự án đã tạo `datn-t14-data-sg` (`sg-047450e8d6ef9356b`) và xác nhận hai inbound TCP riêng 27018 và 6380 chỉ nhận từ `datn-t14-backend-sg` (`sg-012a873b11e831450`). Các nhóm cũ của máy app không mở hai cổng này cho nguồn khác. [AWS cộng quyền của các nhóm](https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html). Trên EC2 → Instances → datn-app-staging → Actions → Security → Change security groups, giữ nhóm cũ và thêm nhóm dữ liệu. Không gắn nhóm này vào backend hay SFU.
 
 **Đã xác minh gắn nhóm lúc 14:18 UTC.** IMDSv2 trên máy app trả về cả `sg-09d4b4d435f8c91e9` và `sg-047450e8d6ef9356b`. Kiểm tra dữ liệu thử lần nữa đạt, web trả HTTP 200. Danh sách nhóm gắn trên máy chưa chứng minh được kết nối từ EC2 khác.
 
-**Kết quả lúc 14:09 UTC.** [Script khởi tạo](../../infrastructure/app/t14-data/init.sh) ban đầu gặp lỗi tương thích `assert.commandWorked` trong mongosh và đã tự dừng riêng hai container. Đã sửa, chạy lại bằng `--resume` giữ nguyên volume và mật khẩu. [Phép thử với driver Node.js](../../infrastructure/app/t14-data/check.cjs) đạt hai lần từ máy app qua IP riêng.
+**Kết quả lúc 14:09 UTC.** [Script khởi tạo](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-data/init.sh) ban đầu gặp lỗi tương thích `assert.commandWorked` trong mongosh và đã tự dừng riêng hai container. Đã sửa, chạy lại bằng `--resume` giữ nguyên volume và mật khẩu. [Phép thử với driver Node.js](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-data/check.cjs) đạt hai lần từ máy app qua IP riêng.
 
 | Kiểm tra | Kết quả |
 |---|---|
@@ -92,14 +92,14 @@ ALB chia yêu cầu HTTP và tiếp nhận [WebSocket](https://docs.aws.amazon.c
 ### T14.5 — Bản backend dùng cho Launch Template
 
 - Đã đối chiếu hai backend đang chạy dùng cùng image amd64 `sha256:fdf27ca652cbb130c16f9c3b2f4ffdbbdac2a9ddf2a3e7b5aecfddd18614d5fc`. HEAD local là `7a98dc0`, chưa có bằng chứng gắn build image với commit. T13 chỉ thay frontend.
-- [Script chuẩn bị](../../infrastructure/app/t14-asg/prepare.sh) đã chạy một lần trên EC2 app. Container tạm chỉ nghe loopback, dùng tài khoản của dữ liệu thử, JWT riêng và cấu hình vô hiệu hóa tích hợp ngoài. Cả `/health` và `/ready` trả 200. Đã dừng container tạm, web hiện tại vẫn trả 200. Không dùng bản này để chứng minh media, AI, upload hoặc đăng nhập Google.
+- [Script chuẩn bị](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/prepare.sh) đã chạy một lần trên EC2 app. Container tạm chỉ nghe loopback, dùng tài khoản của dữ liệu thử, JWT riêng và cấu hình vô hiệu hóa tích hợp ngoài. Cả `/health` và `/ready` trả 200. Đã dừng container tạm, web hiện tại vẫn trả 200. Không dùng bản này để chứng minh media, AI, upload hoặc đăng nhập Google.
 - Bộ cài `/opt/datn-t14/release.tar` khoảng 74 MiB, SHA-256 `0645b2f8d5dbfefe3402fd2c299497d6d7a8929a81937ea996ba9dd2d896b7df`. File có thông tin xác thực T14. Chỉ lưu tại thư mục riêng của root và nơi lưu trữ riêng được chủ dự án duyệt. Không đưa vào Git, chat, AMI hoặc user data.
 - Đã tải lên `s3://russra-t14-syd-7a98dc0/t14/0645b2f8d5dbfefe3402fd2c299497d6d7a8929a81937ea996ba9dd2d896b7df.tar` từ máy app. PUT có điều kiện không ghi đè và kiểm tra tài khoản sở hữu bucket. S3 trả HTTP 200, mã SHA-256 khớp và SSE-S3. Chưa thử tải xuống qua instance profile. Khi kết thúc T14, rà lại việc xóa bộ cài thử trên S3 và EC2 cùng các thông tin xác thực thử.
-- [User data](../../infrastructure/app/t14-asg/user-data.sh) dùng tên bucket trên và mã SHA-256 của bản đã đóng gói. Chọn Amazon Linux 2023 x86_64, EBS mã hóa và xóa khi thu hồi máy, IMDSv2 bắt buộc, hop limit 1. Cần đường ra STS, S3 và kho gói Docker. Script lấy ID tài khoản của máy bằng [GetCallerIdentity](https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html), kiểm tra chủ bucket khi tải và kiểm tra checksum trước giải nén. Script thử Mongo/Redis từ EC2 mới rồi mới chạy NestJS. Chưa chạy thử trên máy mới.
+- [User data](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/user-data.sh) dùng tên bucket trên và mã SHA-256 của bản đã đóng gói. Chọn Amazon Linux 2023 x86_64, EBS mã hóa và xóa khi thu hồi máy, IMDSv2 bắt buộc, hop limit 1. Cần đường ra STS, S3 và kho gói Docker. Script lấy ID tài khoản của máy bằng [GetCallerIdentity](https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html), kiểm tra chủ bucket khi tải và kiểm tra checksum trước giải nén. Script thử Mongo/Redis từ EC2 mới rồi mới chạy NestJS. Chưa chạy thử trên máy mới.
 
 #### Cấp quyền tải bộ cài cho máy trong ASG
 
-1. Vào IAM → Policies → Create policy → JSON. Dán [read-release.json](../../infrastructure/app/t14-asg/read-release.json), chọn Next, đặt tên `DatnT14ReadRelease` và chọn Create policy. Đây là policy quyền truy cập của role, không dán vào phần Bucket policy hoặc Trust policy.
+1. Vào IAM → Policies → Create policy → JSON. Dán [read-release.json](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/read-release.json), chọn Next, đặt tên `DatnT14ReadRelease` và chọn Create policy. Đây là policy quyền truy cập của role, không dán vào phần Bucket policy hoặc Trust policy.
 2. Vào IAM → Roles → Create role. Chọn AWS service, service và use case đều là EC2. Chỉ chọn policy `DatnT14ReadRelease`, đặt tên `datn-t14-backend-role` và tạo role. Khi tạo qua IAM Console, [instance profile được tạo cùng tên](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2_instance-profiles.html).
 3. Dành profile này cho Launch Template T14. Không gắn vào máy app hay SFU. Policy giới hạn ở `s3:GetObject` qua HTTPS trên đúng một object. Nếu đổi bản đóng gói, cập nhật đồng thời SHA-256 trong policy và user data.
 4. Việc tải bộ cài lên cần quyền ghi riêng của người triển khai. Chưa mở rộng quyền cho các EC2 trong ASG. Chỉ thử khởi chạy khi đã xác minh object, chi phí và đường mạng.
@@ -108,9 +108,9 @@ ALB chia yêu cầu HTTP và tiếp nhận [WebSocket](https://docs.aws.amazon.c
 
 Chủ dự án xác nhận đã tạo role đọc. Từ EC2 app, HEAD ẩn danh tới bucket trả HTTP 403 và vùng Sydney. Kết quả này chưa xác nhận cấu hình bảo vệ hoặc quyền của role. File `/opt/datn-t14/release.tar` có quyền 600, dung lượng 77.414.400 byte, mã SHA-256 vẫn trùng với mã đã chốt.
 
-1. Mở [CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html) trong project Sydney, chọn Actions → Upload file và tải [t14-authorize.py](../../infrastructure/app/t14-asg/t14-authorize.py) từ repo lên. Chạy `python3 ~/t14-authorize.py`. Script kiểm tra tài khoản sở hữu bucket, region, bốn cờ chặn truy cập công khai, ACL và SSE-S3 trước khi ký.
+1. Mở [CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html) trong project Sydney, chọn Actions → Upload file và tải [t14-authorize.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-authorize.py) từ repo lên. Chạy `python3 ~/t14-authorize.py`. Script kiểm tra tài khoản sở hữu bucket, region, bốn cờ chặn truy cập công khai, ACL và SSE-S3 trước khi ký.
 2. Actions → Download file, nhập đường dẫn mà script in. Tệp `t14-put.url.txt` chứa [URL ký sẵn](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html), hiệu lực tối đa 15 phút. Giữ ngoài repo và không dán nội dung vào chat. Chữ ký ràng buộc mã SHA-256 và [điều kiện không ghi đè](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html). URL vẫn có thể dùng lại trước khi hết hạn nếu object bị xóa.
-3. Từ PowerShell trên máy quản trị đã xác minh SSH, truyền nội dung file qua stdin cho [upload-release.py](../../infrastructure/app/t14-asg/upload-release.py) trên máy app. Dùng đường dẫn file và khóa thực tế của máy quản trị. Tham số sau tên script là ID tài khoản AWS sở hữu bucket. Không đưa URL vào tham số, clipboard, log hoặc user data.
+3. Từ PowerShell trên máy quản trị đã xác minh SSH, truyền nội dung file qua stdin cho [upload-release.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/upload-release.py) trên máy app. Dùng đường dẫn file và khóa thực tế của máy quản trị. Tham số sau tên script là ID tài khoản AWS sở hữu bucket. Không đưa URL vào tham số, clipboard, log hoặc user data.
 
    ```powershell
    Get-Content -Raw -LiteralPath $ticket | ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i $key ubuntu@13.239.86.119 "sudo -n python3 -B /opt/datn-t14/upload-release.py $accountId"
@@ -135,7 +135,7 @@ Tại Sydney, vào EC2 → Launch Templates → Create launch template. [Hướn
 | Storage | Root gp3 8 GiB hoặc kích thước tối thiểu của AMI nếu lớn hơn. Bật mã hóa và Delete on termination. |
 | Advanced details → IAM instance profile | `datn-t14-backend-role` |
 | Instance metadata | Endpoint Enabled, V2 only (token required), hop limit 1 |
-| Advanced details → User data | Chọn hoặc dán nguyên [user-data.sh](../../infrastructure/app/t14-asg/user-data.sh), bắt đầu bằng `#!/bin/bash`. Để trống ô đã mã hóa base64. |
+| Advanced details → User data | Chọn hoặc dán nguyên [user-data.sh](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/user-data.sh), bắt đầu bằng `#!/bin/bash`. Để trống ô đã mã hóa base64. |
 
 Tạo template rồi ghi lại ID và phiên bản. Chưa chọn Launch instance from template. Subnet của bài thử hiện tự cấp IPv4 công khai cho máy mới, phục vụ kết nối ra ngoài và có thể phát sinh phí. Chỉ ALB nội bộ được phép gửi lưu lượng đến TCP 3001. Theo dõi credit khi chạy.
 
@@ -172,7 +172,7 @@ EC2 → Auto Scaling Groups → Create Auto Scaling group. Chọn tên `datn-t14
 
 Đã hoàn thành với ASG tạo qua Console. [Log CloudShell](T14/scale.txt) ghi lại cả hai alarm và các lần thay đổi số máy. Các bước dưới đây dùng khi cần đo lại trên nhóm hiện có. Không chạy `t14.py` để tạo thêm stack.
 
-Trong CloudShell Sydney, chọn Actions → Upload file và chọn [t14-scale.py](../../infrastructure/app/t14-asg/t14-scale.py), rồi chạy:
+Trong CloudShell Sydney, chọn Actions → Upload file và chọn [t14-scale.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-scale.py), rồi chạy:
 
 ```bash
 python3 -u ~/t14-scale.py | tee ~/t14-scale.log
@@ -180,18 +180,18 @@ python3 -u ~/t14-scale.py | tee ~/t14-scale.log
 
 Script kiểm tra tên ASG, giới hạn 1–2 máy, template, ALB, target group và target đầu tiên. Hai policy Step Scaling dùng tổng `RequestCount` mỗi phút trên ALB nội bộ. `datn-t14-out` thêm một máy khi đạt ít nhất 90 yêu cầu trong một phút. `datn-t14-in` giảm một máy khi dưới 20 yêu cầu mỗi phút trong hai phút liên tiếp. Warmup 120 giây. Chỉ dùng ngưỡng này cho demo. Không chỉnh Desired thủ công.
 
-Khi có `T14_READY`, giữ CloudShell mở. Trên máy app, chạy [t14-load.py](../../infrastructure/app/t14-asg/t14-load.py) với đối số là tên DNS nội bộ của T14. Gửi tối đa 4 yêu cầu/giây trong 5 phút rồi 1 yêu cầu mỗi 10 giây trong 6 phút vào `/health`, kiểm tra thêm `/ready`. Script CloudShell theo dõi tối đa khoảng 20 phút. Lưu `t14-scale.log` chứa thời gian UTC, Desired, InService, Healthy, ID máy, Activity và RequestCount. Chỉ xác nhận scale tự động khi có cả chuỗi 1 → 2 → 1 và nguyên nhân từ alarm trong Activity.
+Khi có `T14_READY`, giữ CloudShell mở. Trên máy app, chạy [t14-load.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-load.py) với đối số là tên DNS nội bộ của T14. Gửi tối đa 4 yêu cầu/giây trong 5 phút rồi 1 yêu cầu mỗi 10 giây trong 6 phút vào `/health`, kiểm tra thêm `/ready`. Script CloudShell theo dõi tối đa khoảng 20 phút. Lưu `t14-scale.log` chứa thời gian UTC, Desired, InService, Healthy, ID máy, Activity và RequestCount. Chỉ xác nhận scale tự động khi có cả chuỗi 1 → 2 → 1 và nguyên nhân từ alarm trong Activity.
 
 ### Điều kiện trước khi chạy thử với ALB và ASG
 
 - **Chốt bản code.** Ghi commit và mã nhận diện image. Không dùng thư mục đang được Claude sửa dở để build bản đo. Sau T13, xác nhận lại hợp đồng HTTP, Socket.IO, biến môi trường và cách shutdown.
-- **Dữ liệu chung.** [Compose hiện tại](../../infrastructure/app/staging-ec2/compose.yaml) dùng `redis:6379`, [MongoDB](../../infrastructure/app/staging-ec2/compose.mongo.yaml) nằm trong mạng Docker riêng. Các tên này không tự phân giải được từ EC2 khác. Không sao chép nguyên máy app hoặc chạy Mongo/Redis độc lập trên từng replica. Ưu tiên một bộ MongoDB rs0 và Redis thử nghiệm dùng dữ liệu giả, tách hoàn toàn khỏi dịch vụ đang chạy. Chỉ tận dụng máy app nếu đo lại đủ RAM, CPU và đĩa cho bộ thử. Nếu cần EC2 dữ liệu riêng, tính thêm quota và chi phí trước. Xác minh địa chỉ mà rs0 công bố có thể truy cập từ cả hai backend, thử transaction, Redis pub/sub và xác thực. Không đưa cổng dữ liệu ra Internet.
+- **Dữ liệu chung.** [Compose hiện tại](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/staging-ec2/compose.yaml) dùng `redis:6379`, [MongoDB](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/staging-ec2/compose.mongo.yaml) nằm trong mạng Docker riêng. Các tên này không tự phân giải được từ EC2 khác. Không sao chép nguyên máy app hoặc chạy Mongo/Redis độc lập trên từng replica. Ưu tiên một bộ MongoDB rs0 và Redis thử nghiệm dùng dữ liệu giả, tách hoàn toàn khỏi dịch vụ đang chạy. Chỉ tận dụng máy app nếu đo lại đủ RAM, CPU và đĩa cho bộ thử. Nếu cần EC2 dữ liệu riêng, tính thêm quota và chi phí trước. Xác minh địa chỉ mà rs0 công bố có thể truy cập từ cả hai backend, thử transaction, Redis pub/sub và xác thực. Không đưa cổng dữ liệu ra Internet.
 - **Mạng.** Dùng security group riêng. ALB chỉ nhận TCP 80 từ IP riêng của máy khách thử với /32. Backend chỉ nhận TCP 3001 từ nhóm ALB. Dịch vụ dữ liệu thử chỉ nhận cổng cần dùng từ nhóm backend trên địa chỉ riêng. [Hướng dẫn security group ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html). Không mở SSH toàn Internet. Tránh thay đổi nhóm hoặc cổng của DB staging.
 - **Khởi chạy máy.** Chuẩn bị Launch Template với image backend cố định, IMDSv2, IAM role giới hạn quyền, EBS tự xóa khi thu hồi máy. Không nhúng secret vào AMI, user data hoặc Git. Kiểm tra đường mạng đến nguồn image, dịch vụ cấp cấu hình và các phụ thuộc. ALB nội bộ không cấp kết nối Internet cho máy đích. Kiểm tra máy thử chạy được HTTP 3001 qua IP riêng, `GET /health` và `GET /ready` trả 200 trước khi phát tải. Không tạo NAT Gateway theo mặc định.
 
 ## 4. Phương án CloudFormation cho môi trường chưa tạo ALB và ASG
 
-Trong AWS CloudShell của project Sydney, Actions → Upload file, chọn [t14.py](../../infrastructure/app/t14-asg/t14.py). Chạy:
+Trong AWS CloudShell của project Sydney, Actions → Upload file, chọn [t14.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14.py). Chạy:
 
 ```bash
 python3 -u ~/t14.py | tee ~/t14.log
@@ -200,7 +200,7 @@ python3 -u ~/t14.py | tee ~/t14.log
 - Script kiểm tra Launch Template, mạng, nhóm bảo mật và metadata bộ cài trên S3. Với `--check`, script chỉ kiểm tra. Nếu stack `datn-t14-demo` đã tồn tại, chạy lại chỉ theo dõi. Nếu trạng thái là ROLLBACK_COMPLETE, đọc Events và xử lý nguyên nhân trước khi dọn stack lỗi.
 - Stack tạo Target Group trống hoặc dùng lại `datn-t14-tg` phù hợp. ALB `datn-t14-alb` là internal, listener HTTP 80. ASG `datn-t14-asg` dùng phiên bản Launch Template đã kiểm, Min/Desired/Max = 1/1/2. ASG dùng health check EC2 để tránh thay máy hàng loạt do phụ thuộc chung. ALB kiểm tra `/ready` riêng. Máy đầu tiên phải Healthy trước khi thử.
 - Dùng [Step Scaling](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-simple-step.html) với [RequestCount của ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html), tổng trên mỗi phút. Tăng 1 máy khi đạt ít nhất 90 trong 1 phút, giảm 1 máy khi dưới 20 trong 2 phút liên tiếp. Warmup 120 giây, bỏ qua điểm đo thiếu. Đây là ngưỡng minh họa chọn cho demo ngắn. Không suy ra giới hạn tải production.
-- Khi có `T14_DNS` và `Healthy=1`, chạy [t14-load.py](../../infrastructure/app/t14-asg/t14-load.py) trên máy app bằng Python 3, truyền DNS nội bộ làm đối số. Script chỉ truy cập ALB T14 tại hai subnet đã chọn. Mức cao tối đa 4 yêu cầu mỗi giây trong 5 phút, mức thấp 1 yêu cầu mỗi 10 giây trong 6 phút để CloudWatch vẫn có điểm đo. Đường dẫn `/health` đo khả năng tự co giãn, chưa đại diện cho tải phòng học. Dừng khi lỗi liên tiếp hoặc readiness mất.
+- Khi có `T14_DNS` và `Healthy=1`, chạy [t14-load.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-load.py) trên máy app bằng Python 3, truyền DNS nội bộ làm đối số. Script chỉ truy cập ALB T14 tại hai subnet đã chọn. Mức cao tối đa 4 yêu cầu mỗi giây trong 5 phút, mức thấp 1 yêu cầu mỗi 10 giây trong 6 phút để CloudWatch vẫn có điểm đo. Đường dẫn `/health` đo khả năng tự co giãn, chưa đại diện cho tải phòng học. Dừng khi lỗi liên tiếp hoặc readiness mất.
 - CloudShell ghi Desired, InService, Healthy và ID máy mỗi 12 giây. Đối chiếu nguyên nhân Activity với hai alarm và lưu log. Nếu SSH đến máy app timeout, kiểm tra IP và SSH My IP của nhóm máy app. Không mở ALB ra ngoài.
 - Đóng CloudShell không dừng tài nguyên. Sau khi lưu bằng chứng và xác nhận dọn, chọn CloudFormation → Stacks → `datn-t14-demo` → Resources để kiểm tra rồi Delete. Target Group tạo ngoài stack, Launch Template, các security group, IAM role, S3 và container dữ liệu thử có vòng đời riêng.
 
@@ -211,7 +211,7 @@ python3 -u ~/t14.py | tee ~/t14.log
 ### T14.11 — Dọn nhóm thử tạo qua Console tại Sydney
 
 1. Dừng phát tải và lưu bằng chứng. Trong `datn-t14-asg`, đặt Desired, Min và Max về 0. Chờ EC2 rời nhóm. Không terminate máy app hoặc máy LiveKit.
-2. Tải [t14-cleanup.py](../../infrastructure/app/t14-asg/t14-cleanup.py) vào CloudShell của đúng tài khoản thử. Script chỉ áp dụng cho tài nguyên của lượt đo ngày 20/12/2026. Chạy `python3 -u ~/t14-cleanup.py --delete-t14 | tee ~/t14-cleanup.log`. Xem [thứ tự gỡ tài nguyên của AWS](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-process-shutdown.html).
+2. Tải [t14-cleanup.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-cleanup.py) vào CloudShell của đúng tài khoản thử. Script chỉ áp dụng cho tài nguyên của lượt đo ngày 20/12/2026. Chạy `python3 -u ~/t14-cleanup.py --delete-t14 | tee ~/t14-cleanup.log`. Xem [thứ tự gỡ tài nguyên của AWS](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-process-shutdown.html).
 3. Script kiểm tra nhóm trống, gỡ alarm, ASG cùng policy, ALB và target group. Sau đó xử lý gói S3, bucket riêng, launch template, ba nhóm mạng T14 và IAM riêng. Khi tháo nhóm dữ liệu trên card mạng của máy app, chỉ giữ nhóm staging đã đối chiếu. Nếu có dòng `CHECK`, kiểm tra phần còn lại trước khi chạy lại. Không xóa cưỡng bức khi còn tài nguyên đang dùng chung.
 4. Trên EC2 app, xác nhận không còn kết nối backend tới bộ dữ liệu thử, kiểm tra đúng project `datn-t14`, volume và thư mục. Dùng `sudo docker compose -p datn-t14 -f /opt/datn-t14/compose.yaml down --volumes`, rồi gỡ file riêng của T14 gồm gói cài và thông tin đăng nhập thử. Kiểm tra cổng 27018 và 6380 đã đóng, hai backend staging khỏe và `/api/ready` trả 200.
 

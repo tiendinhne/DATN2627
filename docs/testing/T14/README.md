@@ -6,8 +6,8 @@ Ngày 20/12/2026 tại Sydney. Tất cả mốc giờ dưới đây theo UTC. [C
 
 ## Cách thử
 
-- EC2 app có IP riêng `172.31.35.211` chạy [t14-load.py](../../../infrastructure/app/t14-asg/t14-load.py) qua ALB nội bộ `datn-t14-alb`. Đích là backend thử, độc lập với hai container đang phục vụ website. Không phát tải tới website công khai, LiveKit hoặc cơ sở dữ liệu thật.
-- Nhóm `datn-t14-asg` có giới hạn 1–2 EC2. [t14-scale.py](../../../infrastructure/app/t14-asg/t14-scale.py) cấu hình hai policy theo tổng RequestCount mỗi phút của ALB. Đạt 90 yêu cầu trong một phút thì thêm một máy. Dưới 20 yêu cầu mỗi phút trong hai phút liên tiếp thì bớt một máy. Các ngưỡng thấp này dành cho buổi thử.
+- EC2 app có IP riêng `172.31.35.211` chạy [t14-load.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-load.py) qua ALB nội bộ `datn-t14-alb`. Đích là backend thử, độc lập với hai container đang phục vụ website. Không phát tải tới website công khai, LiveKit hoặc cơ sở dữ liệu thật.
+- Nhóm `datn-t14-asg` có giới hạn 1–2 EC2. [t14-scale.py](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-scale.py) cấu hình hai policy theo tổng RequestCount mỗi phút của ALB. Đạt 90 yêu cầu trong một phút thì thêm một máy. Dưới 20 yêu cầu mỗi phút trong hai phút liên tiếp thì bớt một máy. Các ngưỡng thấp này dành cho buổi thử.
 - Máy app gửi GET `/health` qua HTTP, thiết lập kết nối mới cho từng yêu cầu. Đáp ứng hợp lệ phải có HTTP 200 và JSON với `status=ok`. Mỗi phút còn kiểm tra `/ready` qua hai IP của ALB. Các lệnh kiểm tra này tách khỏi thống kê `/health`, do vậy RequestCount của ALB có thể khác số dòng yêu cầu phát tải.
 - Kiểm tra độc lập trên máy app khoảng 15 giây một lần. Trong từng namespace mạng của MongoDB và Redis T14, lọc các kết nối TCP ESTABLISHED vào cổng 27018 và 6379 tương ứng, chỉ ghi nhận IP của hai subnet thử (172.31.0.0/20 và 172.31.16.0/20). Không thu nội dung gói tin. IP qua hai subnet cho biết có các máy khách riêng cùng kết nối dịch vụ dữ liệu. Đây không phải số request mỗi backend xử lý.
 
@@ -55,6 +55,6 @@ Sau khi đã lưu kết quả, chủ dự án đặt Desired, Min và Max về 0
 
 Máy app ghi nhận số kết nối TCP từ backend thử xuống 0 lúc 16:33:29 UTC. [Log dọn trên EC2 app](cleanup-app.txt) xác nhận đã gỡ hai container, ba volume, mạng Docker riêng và thư mục `/opt/datn-t14`. Đã kiểm tra không còn cổng nghe 27018 và 6380. Web staging trả HTTP 200 trước và sau khi dọn, hai backend và cơ sở dữ liệu staging vẫn khỏe.
 
-Lần đầu chạy [script dọn AWS](../../../infrastructure/app/t14-asg/t14-cleanup.py), AWS trả `ResourceInUse` khi xóa target group sau ALB. Chủ dự án xác nhận lần chạy lại trong CloudShell trả `T14_CLEANUP_OK`. Phạm vi gồm ASG và policy, hai alarm, ALB, target group, launch template, gói cài cùng bucket S3 riêng, ba security group thử và IAM dành cho backend thử.
+Lần đầu chạy [script dọn AWS](https://github.com/tiendinhne/DATN2627/blob/staging-ec2/infrastructure/app/t14-asg/t14-cleanup.py), AWS trả `ResourceInUse` khi xóa target group sau ALB. Chủ dự án xác nhận lần chạy lại trong CloudShell trả `T14_CLEANUP_OK`. Phạm vi gồm ASG và policy, hai alarm, ALB, target group, launch template, gói cài cùng bucket S3 riêng, ba security group thử và IAM dành cho backend thử.
 
 Hậu kiểm qua SSH lúc 16:37:13 UTC xác nhận máy app chỉ còn nhóm mạng staging `sg-09d4b4d435f8c91e9`, tên DNS của ALB không còn phân giải, bucket thử trả 404 và web trả 200. Các trạng thái IAM và Auto Scaling dựa trên kết quả CloudShell do chủ dự án cung cấp.
