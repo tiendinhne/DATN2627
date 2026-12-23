@@ -400,7 +400,7 @@ Response `200`: `{ id, originalName, mimeType, sizeBytes, status: "READY" }`.
 ### GET /rooms/:roomId/files/:fileId/download-url
 Kiểm tra thành viên Room và cấp presigned GET URL sống 15 phút cho file `READY`.
 
-Response `200`: `{ url, expiresInSeconds: 900 }`. URL được ký để ảnh hiển thị inline; loại file khác tải xuống dạng attachment. Bucket luôn private.
+Response `200`: `{ url, expiresInSeconds: 900 }`. Mọi file (kể cả ảnh) được ký `Content-Disposition: attachment` — URL S3 khác origin nên trình duyệt bỏ qua thuộc tính `download` của `<a>`, ký inline thì bấm tải ảnh thành mở ảnh ngay tab đó; `<img>` (xem trước, avatar) vẫn hiển thị bình thường (sửa 2026-12-23). Bucket luôn private.
 
 ### Socket.IO chat
 Kết nối namespace `/meeting` với `transports: ["websocket"]` và JWT trong `auth.token` (không truyền token trong query). Gửi `room:subscribe { roomId }` trước khi nhận chat; Backend chỉ join socket sau khi xác thực JWT và kiểm tra thành viên Room.

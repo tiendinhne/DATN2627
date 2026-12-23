@@ -52,11 +52,8 @@ describe('geminiEnvSchema', () => {
     expect(r.success && r.data.AI_TIMEOUT_MS).toBe(30000);
   });
 
-  it('key rỗng → lỗi', () => {
+  it('key rỗng / timeout dưới 5.000 ms → lỗi', () => {
     expect(geminiEnvSchema.safeParse({ ...env, GEMINI_API_KEY: '' }).success).toBe(false);
-  });
-
-  it('timeout dưới 5.000 ms → lỗi', () => {
     expect(geminiEnvSchema.safeParse({ ...env, AI_TIMEOUT_MS: '1000' }).success).toBe(false);
   });
 });
@@ -106,7 +103,10 @@ describe('GeminiAiProviderAdapter', () => {
     expect(buildSystemPrompt(AiRequestKind.MINDMAP)).toContain('mindmap');
   });
 
-  it('nối text của mọi parts, đọc số token', async () => {
+  // Model dự phòng: model chính quá tải (5xx) / hết lượt (429) → gọi ngay model dự phòng, cùng signal
+  const urlOf = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+  it('nối text của mọi parts, đọc số token, trả kèm model đã trả lời (model chính 503 / 429 → model dự phòng)', async () => {
     const { adapter, fetchMock } = build();
     fetchMock.mockResolvedValue(jsonResponse(200, geminiReply(['{"nodes":', '[],"edges":[]}'])));
     await expect(call(adapter)).resolves.toEqual({
@@ -115,6 +115,20 @@ describe('GeminiAiProviderAdapter', () => {
       outputTokens: 373,
       model: GEMINI_MODEL,
     });
+
+    for (const httpStatus of [503, 429]) {
+      fetchMock.mockReset();
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse(httpStatus, { error: { code: httpStatus } }))
+        .mockResolvedValueOnce(jsonResponse(200, geminiReply(['{}'])));
+      const controller = new AbortController();
+
+      await expect(call(adapter, controller.signal)).resolves.toMatchObject({ text: '{}', model: GEMINI_FALLBACK_MODEL });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[0][0]).toBe(urlOf(GEMINI_MODEL));
+      expect(fetchMock.mock.calls[1][0]).toBe(urlOf(GEMINI_FALLBACK_MODEL));
+      expect(fetchMock.mock.calls[1][1].signal).toBe(controller.signal);
+    }
   });
 
   it('không có usageMetadata → token null', async () => {
@@ -124,16 +138,20 @@ describe('GeminiAiProviderAdapter', () => {
     await expect(call(adapter)).resolves.toMatchObject({ inputTokens: null, outputTokens: null });
   });
 
-  it.each<[number, AiRequestStatus, string, boolean]>([
-    [429, AiRequestStatus.RATE_LIMITED, 'GEMINI_429', false],
-    [500, AiRequestStatus.PROVIDER_ERROR, 'GEMINI_5XX', true],
-    [503, AiRequestStatus.PROVIDER_ERROR, 'GEMINI_5XX', true],
-    [400, AiRequestStatus.PROVIDER_ERROR, 'GEMINI_HTTP_400', false],
-    [403, AiRequestStatus.PROVIDER_ERROR, 'GEMINI_HTTP_403', false],
-  ])('HTTP %i → %s / %s, thử lại được: %s', async (httpStatus, status, errorCode, retryable) => {
+  // calls: cả 2 model cùng lỗi quá tải (429 / 5xx) → 2 lần gọi (chính + dự phòng); lỗi khác → không chuyển, 1 lần
+  it.each<[number, AiRequestStatus, string, boolean, number]>([
+    [429, AiRequestStatus.RATE_LIMITED, 'GEMINI_429', false, 2],
+    [500, AiRequestStatus.PROVIDER_ERROR, 'GEMINI_5XX', true, 2],
+    [503, AiRequestStatus.PROVIDER_ERROR, 'GEMINI_5XX', true, 2],
+    [400, AiRequestStatus.PROVIDER_ERROR, 'GEMINI_HTTP_400', false, 1],
+    [403, AiRequestStatus.PROVIDER_ERROR, 'GEMINI_HTTP_403', false, 1],
+  ])('HTTP %i → %s / %s, thử lại được: %s, gọi fetch %i lần', async (httpStatus, status, errorCode, retryable, calls) => {
     const { adapter, fetchMock } = build();
-    fetchMock.mockResolvedValue(jsonResponse(httpStatus, { error: { code: httpStatus, status: 'UNAVAILABLE' } }));
+    fetchMock.mockImplementation(async () =>
+      jsonResponse(httpStatus, { error: { code: httpStatus, status: 'UNAVAILABLE' } }),
+    );
     expect(await failure(call(adapter))).toEqual({ status, errorCode, retryable });
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
   });
 
   it.each<[string, unknown]>([
@@ -148,41 +166,6 @@ describe('GeminiAiProviderAdapter', () => {
       errorCode: 'EMPTY_OUTPUT',
       retryable: true,
     });
-  });
-
-  // Model dự phòng: model chính quá tải (5xx) / hết lượt (429) → gọi ngay model dự phòng, cùng signal
-  const urlOf = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-
-  it.each([503, 429])('model chính HTTP %i → gọi model dự phòng, trả kết quả kèm tên model dự phòng', async (httpStatus) => {
-    const { adapter, fetchMock } = build();
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(httpStatus, { error: { code: httpStatus } }))
-      .mockResolvedValueOnce(jsonResponse(200, geminiReply(['{}'])));
-    const controller = new AbortController();
-
-    await expect(call(adapter, controller.signal)).resolves.toMatchObject({ text: '{}', model: GEMINI_FALLBACK_MODEL });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[0][0]).toBe(urlOf(GEMINI_MODEL));
-    expect(fetchMock.mock.calls[1][0]).toBe(urlOf(GEMINI_FALLBACK_MODEL));
-    expect(fetchMock.mock.calls[1][1].signal).toBe(controller.signal);
-  });
-
-  it('model chính và dự phòng đều 503 → GEMINI_5XX, thử lại được', async () => {
-    const { adapter, fetchMock } = build();
-    fetchMock.mockImplementation(async () => jsonResponse(503, {}));
-    expect(await failure(call(adapter))).toEqual({
-      status: AiRequestStatus.PROVIDER_ERROR,
-      errorCode: 'GEMINI_5XX',
-      retryable: true,
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('lỗi không phải quá tải (400) → không gọi model dự phòng', async () => {
-    const { adapter, fetchMock } = build();
-    fetchMock.mockImplementation(async () => jsonResponse(400, {}));
-    expect((await failure(call(adapter))).errorCode).toBe('GEMINI_HTTP_400');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('lỗi mạng → NETWORK, thử lại được', async () => {
