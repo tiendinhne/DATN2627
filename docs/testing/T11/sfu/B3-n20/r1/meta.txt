@@ -1,0 +1,3 @@
+label=B3-n20 run=1 room=t11-b3-n20-r1-065937 duration=60s utc=2026-12-20T06:59:38Z
+lk_args=--audio-publishers 20 --subscribers 20 --layout 5x5
+lk=3.0.2 livekit-server=v1.13.7 sfu=t3.micro loadgen=t3.small churn=none

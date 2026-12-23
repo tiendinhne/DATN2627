@@ -1,0 +1,3 @@
+label=B4-n10 run=1 room=t11-b4-n10-r1-071243 duration=180s utc=2026-12-20T07:12:43Z
+lk_args=--video-publishers 8 --audio-publishers 8 --subscribers 8 --video-resolution medium --video-codec h264 --layout 4x4
+lk=3.0.2 livekit-server=v1.13.7 sfu=t3.micro loadgen=t3.small churn=30 2

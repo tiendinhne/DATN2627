@@ -1,0 +1,3 @@
+label=B2-n30 run=2 room=t11-b2-n30-r2-064038 duration=60s utc=2026-12-20T06:40:38Z
+lk_args=--video-publishers 1 --subscribers 30 --video-resolution high --video-codec h264 --layout speaker
+lk=3.0.2 livekit-server=v1.13.7 sfu=t3.micro loadgen=t3.small
