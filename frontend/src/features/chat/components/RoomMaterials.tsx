@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, FileText, FolderOpen, Image as ImageIcon, LayoutGrid, Link2, Search } from "lucide-react";
 import { chatService } from "../services/chat.service";
 import type { ChatMessage } from "../types";
@@ -29,13 +29,37 @@ const EMPTY_TEXT: Record<Tab, string> = {
   link: "Chưa có liên kết nào được gửi",
 };
 
-// Tab "Tất cả": mỗi nhóm chỉ lấy vài mục mới nhất, còn nữa thì "Xem tất cả" sang tab riêng
-const OVERVIEW_LIMIT: Record<Kind, number> = { image: 6, file: 4, link: 4 };
+// Tab "Tất cả": mỗi nhóm chỉ lấy vài mục mới nhất, còn nữa thì "Xem tất cả" sang tab riêng.
+// Ảnh lấy 24 (đủ 2 hàng × 12 cột, màn ~1920px), rồi chỉ hiện đúng 2 hàng theo số cột thực tế
+const OVERVIEW_LIMIT: Record<Kind, number> = { image: 24, file: 4, link: 4 };
+const OVERVIEW_IMAGE_ROWS = 2;
 
 type Overview = Record<Kind, { items: ChatMessage[]; hasMore: boolean }>;
 
 function formatDate(createdAt: string) {
   return new Date(createdAt).toLocaleDateString("vi-VN");
+}
+
+// Tiêu đề nhóm ảnh theo ngày, vd "Thứ Năm, 24/12/2026"
+function formatDayHeading(createdAt: string) {
+  return new Date(createdAt).toLocaleDateString("vi-VN", {
+    weekday: "long",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+// Gom ảnh liền nhau cùng ngày thành 1 nhóm (danh sách đã sắp mới nhất trước)
+function groupByDay(list: ChatMessage[]) {
+  const groups: { day: string; list: ChatMessage[] }[] = [];
+  for (const message of list) {
+    const day = formatDate(message.createdAt);
+    const last = groups[groups.length - 1];
+    if (last?.day === day) last.list.push(message);
+    else groups.push({ day, list: [message] });
+  }
+  return groups;
 }
 
 // "https://react.dev/learn" → "react.dev"
@@ -65,6 +89,18 @@ export function RoomMaterials({ token, roomId, currentUserId }: RoomMaterialsPro
   const [overview, setOverview] = useState<Overview | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  // Số cột thật của lưới ảnh ở tab Tất cả (đổi theo bề rộng màn hình) → hiện đúng 2 hàng
+  const [imageColumns, setImageColumns] = useState(2);
+
+  // Đo số cột của lưới (đếm cột trong grid-template-columns đã tính), đo lại khi đổi kích thước
+  const measureImageGrid = useCallback((grid: HTMLDivElement | null) => {
+    if (!grid) return;
+    const update = () => setImageColumns(getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim()), 300);
@@ -136,11 +172,15 @@ export function RoomMaterials({ token, roomId, currentUserId }: RoomMaterialsPro
       .finally(() => setIsLoading(false));
   };
 
-  // Lưới ảnh ô vuông. Bấm 1 ảnh xem được cả bộ ảnh đang hiện (trình xem ảnh của chat)
-  const renderImages = (list: ChatMessage[]) => {
-    const gallery = list.flatMap((message) => (message.file ? [message.file] : []));
+  // Lưới ảnh ô vuông. Bấm 1 ảnh xem được cả bộ ảnh trong galleryFrom (trình xem ảnh của chat)
+  const renderImages = (
+    list: ChatMessage[],
+    galleryFrom: ChatMessage[] = list,
+    gridRef?: (grid: HTMLDivElement | null) => void,
+  ) => {
+    const gallery = galleryFrom.flatMap((message) => (message.file ? [message.file] : []));
     return (
-      <div className="materials-image-grid">
+      <div className="materials-image-grid" ref={gridRef}>
         {list.map((message) =>
           message.file ? (
             <ChatFileAttachment
@@ -205,8 +245,28 @@ export function RoomMaterials({ token, roomId, currentUserId }: RoomMaterialsPro
     );
   };
 
+  // Tab Ảnh: chia nhóm theo ngày gửi, mỗi ngày 1 tiêu đề + 1 lưới (xem ảnh lướt được qua mọi ngày)
+  const renderImagesByDay = (list: ChatMessage[]) => (
+    <div className="flex flex-col gap-5">
+      {groupByDay(list).map((group) => (
+        <div key={group.day}>
+          <h3 className="mb-2 text-sm font-semibold text-slate-700 first-letter:uppercase dark:text-slate-100">
+            {formatDayHeading(group.list[0].createdAt)}
+          </h3>
+          {renderImages(group.list, list)}
+        </div>
+      ))}
+    </div>
+  );
+
   const renderKind = (kind: Kind, list: ChatMessage[], max?: number) =>
-    kind === "image" ? renderImages(list) : kind === "file" ? renderFiles(list) : renderLinks(list, max);
+    kind === "image" ? renderImagesByDay(list) : kind === "file" ? renderFiles(list) : renderLinks(list, max);
+
+  // Tab Tất cả: ảnh chỉ hiện đủ 2 hàng; còn ảnh bị ẩn hoặc còn trang sau thì có "Xem tất cả"
+  const overviewImageCount = imageColumns * OVERVIEW_IMAGE_ROWS;
+  const overviewHasMore = (kind: Kind) =>
+    Boolean(overview?.[kind].hasMore) ||
+    (kind === "image" && (overview?.image.items.length ?? 0) > overviewImageCount);
 
   const isEmpty =
     tab === "all"
@@ -271,7 +331,7 @@ export function RoomMaterials({ token, roomId, currentUserId }: RoomMaterialsPro
               <div key={kind}>
                 <div className="mb-2 flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-100">{KIND_LABEL[kind]}</h3>
-                  {overview[kind].hasMore && (
+                  {overviewHasMore(kind) && (
                     <button
                       className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-300"
                       onClick={() => setTab(kind)}
@@ -281,7 +341,13 @@ export function RoomMaterials({ token, roomId, currentUserId }: RoomMaterialsPro
                     </button>
                   )}
                 </div>
-                {renderKind(kind, overview[kind].items, OVERVIEW_LIMIT[kind])}
+                {kind === "image"
+                  ? renderImages(
+                      overview.image.items.slice(0, overviewImageCount),
+                      overview.image.items.slice(0, overviewImageCount),
+                      measureImageGrid,
+                    )
+                  : renderKind(kind, overview[kind].items, OVERVIEW_LIMIT[kind])}
               </div>
             ) : null,
           )}

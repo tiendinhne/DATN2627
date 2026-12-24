@@ -2038,3 +2038,10 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Chưa:** chạy thử với backend Docker (container chưa restart) / xem trên trình duyệt.
 - **Commit:** chưa.
 
+
+## 2026-12-24 — Ảnh trong tab Tài liệu: 2 hàng theo màn hình, mobile 2 cột, tab Ảnh chia theo ngày
+- **Tất cả:** lấy tối đa 24 ảnh (`OVERVIEW_LIMIT.image`), chỉ hiện đúng 2 hàng theo số cột thật của lưới (đo `grid-template-columns` bằng `ResizeObserver`). Còn ảnh bị ẩn hoặc còn trang sau → "Xem tất cả".
+- **Mobile (≤ 640 px):** lưới ảnh tối đa 2 cột.
+- **Tab Ảnh:** chia nhóm theo ngày gửi, tiêu đề dạng "Thứ Năm, 24/12/2026"; trình xem ảnh vẫn lướt được qua mọi ngày.
+- **Kiểm:** trang tĩnh + CSS build thật (lưới rộng hết trang): 375 px → 2 cột / 4 ảnh, 800 → 5 / 10, 1280 → 8 / 16, 1600 → 10 / 20. Frontend `npm run build` exit 0. Chưa xem trong app thật.
+- **Commit:** chưa.

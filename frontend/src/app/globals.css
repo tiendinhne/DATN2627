@@ -6087,6 +6087,13 @@ button.brand {
   gap: 12px
 }
 
+/* Mobile: tối đa 2 cột */
+@media (max-width: 640px) {
+  .materials-image-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+  }
+}
+
 .materials-image-grid .chat-file-attachment {
   margin-top: 0;
   align-items: stretch
