@@ -262,7 +262,8 @@ export function DashboardView({
             Xem tất cả <ArrowRight size={16} />
           </button>
         </div>
-        <div className="rooms-grid">
+        {/* Chỉ hiện 2 hàng phòng (số phòng theo số cột màn hình, CSS .recent-rooms-grid) */}
+        <div className="rooms-grid recent-rooms-grid">
           {rooms.length > 0 ? (
             rooms.map((room, index) => {
               const color = ROOM_COLORS[index % ROOM_COLORS.length];

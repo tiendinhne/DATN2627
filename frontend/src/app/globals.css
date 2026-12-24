@@ -612,6 +612,12 @@ button.brand {
   gap: 16px;
 }
 
+/* Dashboard "Phòng gần đây": chỉ 2 hàng — 3 cột → 6 phòng, ẩn từ phòng thứ 7
+   (≤1020px: 2 cột → 4 phòng; ≤760px: 1 cột → 2 phòng, xem cuối file) */
+.recent-rooms-grid > .room-card:nth-child(n+7) {
+  display: none
+}
+
 .room-card {
   overflow: hidden;
   border: 1px solid #e5e8f0;
@@ -5347,6 +5353,10 @@ button.brand {
     grid-template-columns: repeat(2, 1fr)
   }
 
+  .recent-rooms-grid > .room-card:nth-child(n+5) {
+    display: none
+  }
+
   .feature-grid {
     grid-template-columns: repeat(3, 1fr)
   }
@@ -5466,6 +5476,10 @@ button.brand {
   .stats-grid,
   .rooms-grid {
     grid-template-columns: 1fr
+  }
+
+  .recent-rooms-grid > .room-card:nth-child(n+3) {
+    display: none
   }
 
 

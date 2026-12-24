@@ -2045,3 +2045,4 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Tab Ảnh:** chia nhóm theo ngày gửi, tiêu đề dạng "Thứ Năm, 24/12/2026"; trình xem ảnh vẫn lướt được qua mọi ngày.
 - **Kiểm:** trang tĩnh + CSS build thật (lưới rộng hết trang): 375 px → 2 cột / 4 ảnh, 800 → 5 / 10, 1280 → 8 / 16, 1600 → 10 / 20. Frontend `npm run build` exit 0. Chưa xem trong app thật.
 - **Commit:** chưa.
+
