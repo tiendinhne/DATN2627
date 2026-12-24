@@ -1,5 +1,12 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-24 — Sửa test UI làm CI `staging-ec2` đỏ sau PR #29 [phát sinh kỹ thuật]
+
+- **Triệu chứng:** CI `staging-ec2` (push `d54f4d5`, `ef6ed57`) đỏ ở bước "Test staging UI on the production build", nên không deploy được (job `release` cần CI xanh). CI của `dev` không chạy bước này nên PR #29 vẫn xanh.
+- **Nguyên nhân:** PR #29 cho `RoomView` gửi thêm `room:subscribe` (chấm đỏ tab Trò chuyện), nên trang phòng có 2 socket cùng subscribe. 3 test chat trong `session-reconnect.spec.ts` vẫn đếm 1 (nối lại: 2). Là test cũ, không phải lỗi app.
+- **Đã làm:** nhánh `fix/e2e-room-subscribe-count` từ `dev` (`c53f81a`), chỉ sửa test: đếm 2 (nối lại: 4). Kiểm như CI: `next build` + `next start` + 4 spec → 36/36 (trước khi sửa: 33 đạt, 3 trượt `Expected 1, Received 2`).
+- **Rà soát bảo mật trước deploy** (chỉ đọc): không có lỗi mới; 4 điểm cũ (rate limit auth, forgot-password 404, không validate env, thiếu security header) và `npm audit` (toàn loại DoS, không critical) để ở phần hạn chế, chủ dự án quyết định không chạy `npm audit fix`.
+
 ## 2026-12-24 — Đồng bộ báo cáo kiểm thử T08–T15 và script đo từ `staging-ec2` sang `dev` [phát sinh kỹ thuật]
 
 - **Đã làm:** nhánh `docs/sync-staging-tests` tách từ `dev` (`9a693a5`), commit `bcd0bf8`, PR vào `dev`. `staging-ec2` đã merge `dev` ở `d54f4d5`. Lấy từ `staging-ec2`: `docs/testing/T08-aws.md`, `T10-aws.md`, `T11-benchmark.md`, `T11/charts/*`, `T11/summary.{json,md}`, `T13-app.md`, `T14-aws.md`, `T14/*`, `T15-cicd.md`, các script `tests/load/` (T10/T11), và các mục T08–T15 trong file này (ghép trước các mục 22–23/12 của `dev`, không mất dòng nào).
@@ -2018,3 +2025,38 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Gộp test để tổng backend giữ đúng 512 (user yêu cầu, khớp số trong báo cáo):** trước gộp 519 (7 test thêm hôm nay). Gộp, không bỏ assertion nào: `gemini-ai-provider.adapter.spec.ts` (2 test env → 1; ca dự phòng 503/429 gộp vào test "nối text…"; bảng HTTP thêm cột số lần gọi fetch thay 3 test riêng), `ai-assistant.service.spec.ts` (ca model dự phòng gộp vào "JSON hỏng lần 1, lần 2 được"), `s3-object-storage.adapter.spec.ts` (it.each → 1 test lặp). `npx vitest run`: 27 file, 512 pass. Kiểm ngược: cố ý làm hỏng code (bỏ gọi dự phòng; ký lại ảnh `inline`) → 5 test gộp trượt; đã khôi phục code.
 - **Commit:** `8b258f6` (nhánh `fix/21Dec`).
 - **Merge với `c0e3c96` (bạn cùng nhóm sửa cùng lỗi, đẩy lên `origin/fix/21Dec`) — thay cho cách "luôn attachment" ở trên:** xung đột 3 file (`s3-object-storage.adapter.ts`, spec của nó, `endpoint.md`) → lấy bản `c0e3c96` (query `?download=1` + `DownloadUrlQueryDto`; ảnh xem trước / avatar giữ `inline`). `ChatFileAttachment.tsx` tự gộp: gọi `getDownloadUrl(..., true)` (của `c0e3c96`) **và** tải qua iframe ẩn (của `8b258f6`) — bản `c0e3c96` một mình vẫn dùng `<a download>` nên vẫn văng khỏi cuộc họp (nguyên nhân thứ 2 ở trên). Test gộp "luôn attachment" của S3 bỏ theo, dùng test của `c0e3c96`.
+
+## 2026-12-23 — Hẹn lịch họp [phát triển thêm] (ADR-046)
+- **Spec/plan:** `docs/task/meeting/meeting-schedule-spec-plan.md`. Nhóm chốt: chỉ HOST hẹn / huỷ, hiện ở dashboard + tab Cuộc họp, hẹn được ở cả hai nơi.
+- **Backend (module `meetings`):** `schemas/meeting-schedule.schema.ts` (collection `meeting_schedules`, index `{ roomId: 1, endsAt: 1 }`), `dto/create-schedule.dto.ts`, `meeting-schedules.service.ts` + `.controller.ts` — `POST /rooms/:roomId/schedules`, `GET /rooms/:roomId/schedules`, `GET /schedules/upcoming`, `DELETE /schedules/:scheduleId`. Đăng ký thêm model `MeetingSchedule`, `RoomMember` trong `MeetingsModule`. Không đổi code meeting cũ.
+- **Test trước:** `meeting-schedules.service.spec.ts` 11 test (quyền HOST khi tạo / huỷ, giờ đã qua → 400, `endsAt` đúng, `id` không `_id`, upcoming chỉ lấy phòng ACTIVE của user, `scheduleId` sai → 400, không thấy → 404).
+- **Frontend:** `features/room/components/MeetingSchedules.tsx` (`ScheduleList` + `ScheduleMeetingDialog`, dùng chung); dashboard có lại mục "Cuộc họp sắp tới" (dùng lại CSS `.meeting-row` / `.date-tile` cũ), nút lịch chỉ hiện khi user là HOST ít nhất 1 phòng; `MeetingsTab` thêm khối "Lịch hẹn" trên lịch sử (nhận thêm `token`, `roomId`, `roomName`); `globals.css` thêm `select` vào style input của `.modal-form`.
+- **Lệch khỏi ảnh mẫu:** bỏ cụm avatar "MA QH +6" (ban đầu thay bằng số thành viên, sau đó nhóm yêu cầu bỏ hẳn — 2026-12-23). Backend vẫn trả `memberCount`, frontend không dùng.
+- **Kiểm:** backend `npx vitest run` 28 file / 545 test pass, `npm run build` exit 0; frontend `npm run build` exit 0. **Chưa gọi thử API trên backend Docker / chưa xem trên trình duyệt** (container backend chưa restart).
+- **Commit:** `feat: hẹn lịch họp ở dashboard và trong phòng…` (nhánh `fix/21Dec`).
+
+## 2026-12-23 — Thông báo cho lịch hẹn họp [phát triển thêm] (sửa đổi ADR-046)
+- **Yêu cầu nhóm:** báo chuông khi hẹn lịch, khi huỷ lịch, và nhắc trước giờ họp; text có giờ UTC+7.
+- **Code:** `shared/enums.ts` thêm `MEETING_SCHEDULED`, `MEETING_SCHEDULE_CANCELLED`, `MEETING_REMINDER` (frontend dùng chung qua `@shared`, chuông tự nhận, bấm → trang phòng). `meeting-schedule.schema.ts` thêm `remindedAt` + index `{ remindedAt: 1, scheduledAt: 1 }`. `meeting-schedules.service.ts`: `create` / `remove` gọi `notifyRoom` (không ném); `sendReminders` `@Cron` mỗi phút — `findOneAndUpdate` set `remindedAt` để mỗi lịch chỉ 1 instance nhắc, phòng giải tán bỏ qua; lịch tạo khi còn ≤ 15 phút set `remindedAt` ngay. Giờ in bằng `formatVietnamTime` (UTC+7 cố định, `[phát sinh kỹ thuật]`).
+- **Chọn mặc định (chưa hỏi nhóm):** nhắc trước **15 phút** (`REMIND_BEFORE_MS`); nhắc gửi cả HOST.
+- **Test trước:** thêm 8 test (7 fail trước khi code) → `meeting-schedules.service.spec.ts` 19 test. Backend `npx vitest run` 28 file / **547** pass (sau khi rebase lên `origin/fix/21Dec`, nơi đã gộp bớt test AI), `npm run build` exit 0; frontend `npm run build` exit 0.
+- **Tài liệu:** ADR-046 (sửa đổi), spec/plan, `endpoint.md` (bảng Notifications), `notification_spec.md`, `DB_DESIGN.md`.
+- **Chưa:** chạy thử trên backend Docker (container chưa restart), chưa xem trên trình duyệt.
+- **Commit:** `feat: hẹn lịch họp ở dashboard và trong phòng…` (nhánh `fix/21Dec`).
+
+## 2026-12-24 — Tab Tài liệu của phòng [phát triển thêm] (ADR-047)
+- **Yêu cầu nhóm:** tab chứa ảnh, file, link của hội thoại; thêm lọc theo buổi họp (ý tưởng 2) và tìm theo tên file (ý tưởng 4).
+- **Backend:** `ListMessagesQueryDto` thêm `kind` (`image|file|link`), `q` (1–100, trim); `ChatService.listMessages` lọc theo kind (file: tìm `files` trước rồi `fileId $in`; link: regex `https?://`); `q` không đi với `image|file` → 400. Index `files { roomId: 1, createdAt: -1 }`.
+- **Test trước:** 4 test mới trong `chat.service.spec.ts` (4 fail trước khi code). Backend `npx vitest run` 28 file / **551** pass, `npm run build` exit 0.
+- **Frontend:** `features/chat/components/RoomMaterials.tsx` (Ảnh = lưới `ChatFileAttachment` + trình xem ảnh; File = danh sách + người gửi / ngày + ô tìm (chờ 300 ms); Link = tách link khỏi nội dung, mở tab mới `noopener noreferrer`; lọc buổi họp; "Xem thêm" theo `nextCursor`); `chatService.getRoomMaterials`; `RoomView` thêm tab "Tài liệu" trước "Thành viên". Frontend `npm run build` exit 0.
+- **Chưa:** chạy thử với backend Docker (container chưa restart) / xem trên trình duyệt.
+- **Commit:** chưa.
+
+
+## 2026-12-24 — Ảnh trong tab Tài liệu: 2 hàng theo màn hình, mobile 2 cột, tab Ảnh chia theo ngày
+- **Tất cả:** lấy tối đa 24 ảnh (`OVERVIEW_LIMIT.image`), chỉ hiện đúng 2 hàng theo số cột thật của lưới (đo `grid-template-columns` bằng `ResizeObserver`). Còn ảnh bị ẩn hoặc còn trang sau → "Xem tất cả".
+- **Mobile (≤ 640 px):** lưới ảnh tối đa 2 cột.
+- **Tab Ảnh:** chia nhóm theo ngày gửi, tiêu đề dạng "Thứ Năm, 24/12/2026"; trình xem ảnh vẫn lướt được qua mọi ngày.
+- **Kiểm:** trang tĩnh + CSS build thật (lưới rộng hết trang): 375 px → 2 cột / 4 ảnh, 800 → 5 / 10, 1280 → 8 / 16, 1600 → 10 / 20. Frontend `npm run build` exit 0. Chưa xem trong app thật.
+- **Commit:** chưa.
+

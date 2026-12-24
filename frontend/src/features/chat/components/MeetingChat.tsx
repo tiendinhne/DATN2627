@@ -8,6 +8,7 @@ import {
   validateChatFile,
 } from "../services/chat.service";
 import { ChatFileAttachment } from "./ChatFileAttachment";
+import { ChatMessageText } from "./ChatMessageText";
 import { ChatPendingAttachment } from "./ChatPendingAttachment";
 
 interface MeetingChatProps {
@@ -16,6 +17,8 @@ interface MeetingChatProps {
   token: string | null;
   currentUserId?: string;
   readOnly?: boolean;
+  // Có tin mới của người khác → MeetingWorkspace bật chấm đỏ
+  onIncoming?: () => void;
 }
 
 export function MeetingChat({
@@ -24,6 +27,7 @@ export function MeetingChat({
   token,
   currentUserId,
   readOnly = false,
+  onIncoming,
 }: MeetingChatProps) {
   const [input, setInput] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -44,6 +48,7 @@ export function MeetingChat({
     token,
     currentUserId,
     readOnly,
+    onIncoming,
   });
   const galleryImages = messages.flatMap((message) =>
     message.file?.mimeType.startsWith("image/") ? [message.file] : [],
@@ -158,7 +163,7 @@ export function MeetingChat({
                       className={`room-message-bubble${message.file && !message.text ? " file-only" : ""}`}
                     >
                       {message.text && (
-                        <span className="chat-message-text">{message.text}</span>
+                        <ChatMessageText text={message.text} />
                       )}
                       {message.file && roomId && (
                         <ChatFileAttachment

@@ -30,6 +30,19 @@ export class ListMessagesQueryDto {
   @IsOptional()
   @IsMongoId()
   around?: string;
+
+  // Tab Tài liệu [phát triển thêm]: chỉ lấy tin có ảnh / file (không phải ảnh) / link
+  @IsOptional()
+  @IsIn(['image', 'file', 'link'])
+  kind?: 'image' | 'file' | 'link';
+
+  // Tìm theo tên file — chỉ dùng với kind=image|file (service kiểm)
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  q?: string;
 }
 
 // GET /rooms/:roomId/files/:fileId/download-url?download=1 — nút tải xuống ép attachment

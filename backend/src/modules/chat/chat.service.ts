@@ -329,9 +329,14 @@ export class ChatService {
       around?: string;
       limit: number;
       meetingId?: string;
+      kind?: 'image' | 'file' | 'link';
+      q?: string;
     },
   ) {
     await this.roomAccess.assertRoomAccess(userId, roomId);
+    if (query.q && query.kind !== 'image' && query.kind !== 'file') {
+      throw new BadRequestException('q chỉ dùng với kind=image hoặc kind=file');
+    }
     if (query.before && !Types.ObjectId.isValid(query.before)) {
       throw new BadRequestException('before không hợp lệ');
     }
@@ -357,6 +362,8 @@ export class ChatService {
       roomId: Types.ObjectId;
       deletedAt: null;
       meetingId?: Types.ObjectId;
+      content?: { $regex: string; $options: string };
+      fileId?: { $in: Types.ObjectId[] };
       $or?: Array<
         | { createdAt: { $lt: Date } }
         | { createdAt: Date; _id: { $lt: Types.ObjectId } }
@@ -368,6 +375,26 @@ export class ChatService {
         ? { meetingId: new Types.ObjectId(query.meetingId) }
         : {}),
     };
+    // Tab Tài liệu [phát triển thêm]: link = tin có http(s):// (frontend tự tách link khỏi câu)
+    if (query.kind === 'link') {
+      filter.content = { $regex: 'https?://', $options: 'i' };
+    }
+    // Ảnh / file: loại file nằm ở collection files → lọc files của phòng trước, rồi lấy tin có fileId đó
+    if (query.kind === 'image' || query.kind === 'file') {
+      const files = await this.fileModel
+        .find({
+          roomId: new Types.ObjectId(roomId),
+          purpose: FilePurpose.CHAT_ATTACHMENT,
+          status: FileStatus.READY,
+          mimeType: query.kind === 'image' ? { $regex: '^image/' } : { $not: /^image\// },
+          ...(query.q ? { originalName: { $regex: escapeRegex(query.q), $options: 'i' } } : {}),
+        })
+        .select('_id')
+        .lean()
+        .exec();
+      filter.fileId = { $in: files.map((file) => file._id) };
+    }
+
     let messages;
     let nextCursor: string | null = null;
     if (query.around) {

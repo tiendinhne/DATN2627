@@ -96,6 +96,23 @@ export interface MeetingListResponse {
   hasMore: boolean;
 }
 
+// Lịch hẹn họp — GET /schedules/upcoming, GET /rooms/:roomId/schedules
+export interface MeetingSchedule {
+  id: string;
+  roomId: string;
+  roomName: string;
+  memberCount: number;
+  title: string;
+  scheduledAt: string;
+  endsAt: string;
+  durationMinutes: number;
+  createdBy: string;
+}
+
+export interface ScheduleListResponse {
+  items: MeetingSchedule[];
+}
+
 export interface MyMeetingStats {
   meetingCount: number;
   totalDurationSeconds: number;
