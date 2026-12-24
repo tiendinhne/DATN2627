@@ -1539,11 +1539,26 @@ button.brand {
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: 9px;
   align-content: start;
+  /* Hàng cao đúng bằng ô video — thiếu dòng này lưới tự ép hàng cho vừa chiều cao rail
+     (ô có overflow: hidden) nên ô dưới đè lên ô trên */
+  grid-auto-rows: max-content;
   container-type: inline-size;
 }
 
+/* ≤3 người: xếp dọc 1 cột. Rail kéo rộng thì ô to theo, nhưng được co lại cho đủ chỗ
+   cả 3 ô trong chiều cao rail (không phóng quá to, không chồng nhau) */
 .video-rail.few {
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
+}
+
+.video-rail.few .rail-title {
+  flex: none;
+}
+
+.video-rail.few .participant-tile {
+  flex: 0 1 auto;
+  min-height: 60px;
 }
 
 /* Thanh kéo đổi độ rộng video-rail (nằm giữa rail và bảng vẽ) */
@@ -1840,14 +1855,6 @@ button.brand {
   width: 96px;
   height: 96px;
   font-size: 24px;
-}
-
-.pinned-unpin {
-  margin-left: 10px;
-  border: 0;
-  background: transparent;
-  color: #aeb9ff;
-  text-decoration: underline;
 }
 
 .pinned-preview .participant-avatar {
@@ -5221,7 +5228,7 @@ button.brand {
 
 .dark-app .chat-context,
 .meeting-panel .chat-context,
-.meeting-workspace.dark .chat-context {
+.meeting-workspace .chat-context {
   border-color: #343c4c;
   background: #262d38;
   color: #8490a3;
@@ -5229,11 +5236,11 @@ button.brand {
 
 .dark-app .chat-context strong,
 .meeting-panel .chat-context strong,
-.meeting-workspace.dark .chat-context strong {
+.meeting-workspace .chat-context strong {
   color: #aeb8ca;
 }
 
-.meeting-workspace.dark .chat-file-attachment {
+.meeting-workspace .chat-file-attachment {
   color: #cdd3de;
 }
 
@@ -6265,67 +6272,69 @@ button.brand {
   color: #dc3545
 }
 
+/* Ảnh / tệp trong chat: bản tối dùng khi app tối (.dark-app) và LUÔN dùng trong meeting
+   (giao diện meeting chỉ có màu tối, không theo theme app) */
 .dark-app .chat-file-card,
-.meeting-workspace.dark .chat-file-card {
+.meeting-workspace .chat-file-card {
   border-color: #35485f;
   background: #263649;
   color: #e3ebf7
 }
 
 .dark-app .chat-image-file,
-.meeting-workspace.dark .chat-image-file {
+.meeting-workspace .chat-image-file {
   border-color: #35485f;
   background: #263649
 }
 
 .dark-app .chat-image-file .chat-image-preview,
-.meeting-workspace.dark .chat-image-file .chat-image-preview {
+.meeting-workspace .chat-image-file .chat-image-preview {
   background: #1f2c3b
 }
 
 .dark-app .chat-image-file-info,
-.meeting-workspace.dark .chat-image-file-info {
+.meeting-workspace .chat-image-file-info {
   color: #e3ebf7
 }
 
 .dark-app .chat-image-file-info span,
-.meeting-workspace.dark .chat-image-file-info span {
+.meeting-workspace .chat-image-file-info span {
   color: #aab8ca
 }
 
 .dark-app .chat-file-card-info > span,
-.meeting-workspace.dark .chat-file-card-info > span {
+.meeting-workspace .chat-file-card-info > span {
   color: #aab8ca
 }
 
 .dark-app .chat-file-card-actions button,
-.meeting-workspace.dark .chat-file-card-actions button {
+.meeting-workspace .chat-file-card-actions button {
   border-color: #526174;
   background: #344357;
   color: #e3ebf7
 }
 
 .dark-app .chat-image-file-info button,
-.meeting-workspace.dark .chat-image-file-info button {
+.meeting-workspace .chat-image-file-info button {
   border-color: #526174;
   background: #344357;
   color: #e3ebf7
 }
 
 .dark-app .chat-attach-button,
-.meeting-workspace.dark .chat-attach-button {
+.meeting-workspace .chat-attach-button {
   color: #aeb8ca
 }
 
 .dark-app .chat-pending-file,
-.meeting-workspace.dark .chat-pending-file {
+.meeting-workspace .chat-pending-file {
   border-color: #3a414d;
   background: #292f39;
   color: #cdd3de
 }
 
 .dark-app .chat-pending-file.in-input,
-.meeting-workspace.dark .chat-pending-file.in-input {
+.meeting-workspace .chat-pending-file.in-input {
   border-bottom-color: #3a414d;
   background: transparent
 }

@@ -2046,3 +2046,20 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Kiểm:** trang tĩnh + CSS build thật (lưới rộng hết trang): 375 px → 2 cột / 4 ảnh, 800 → 5 / 10, 1280 → 8 / 16, 1600 → 10 / 20. Frontend `npm run build` exit 0. Chưa xem trong app thật.
 - **Commit:** chưa.
 
+
+## 2026-12-24 — Ảnh / tệp trong chat meeting luôn màu tối
+- Giao diện meeting chỉ có màu tối, nhưng thẻ ảnh / tệp trong chat meeting đổi theo theme app (`.meeting-workspace.dark`) → app sáng thì thẻ xanh nhạt nằm trên panel tối. Đổi 14 selector `.meeting-workspace.dark X` → `.meeting-workspace X` (thẻ ảnh, thẻ tệp, nút tải, nút đính kèm, tệp chờ gửi). Chat trang phòng vẫn đổi sáng / tối như cũ.
+- **Kiểm:** trang tĩnh + CSS build thật: thẻ ảnh trong meeting (không `.dark`) nền `#263649` = bản tối của trang phòng; trang phòng sáng vẫn `#e7f1ff`. Frontend `npm run build` exit 0.
+- **Commit:** chưa.
+
+## 2026-12-24 — Sửa video-rail ≤3 người bị phóng to và chồng nhau khi kéo rộng
+- **Nguyên nhân:** rail là lưới có chiều cao cố định, ô video `overflow: hidden` → hàng `auto` bị ép cho vừa chiều cao rail (≈208px) trong khi ô cao 280px (4:3 của bề rộng, chặn bởi `35vh`) → ô dưới đè ô trên.
+- **Sửa (`globals.css`):** `.video-rail` thêm `grid-auto-rows: max-content` (hàng cao đúng bằng ô). `.video-rail.few` đổi sang flex dọc, ô `flex: 0 1 auto; min-height: 60px` → rail kéo rộng thì ô to theo nhưng tự co cho vừa cả 3 ô trong chiều cao rail, không phải cuộn.
+- **Kiểm:** trang tĩnh + CSS build thật, rail cao 700px. Trước sửa: 420px / 3 người → ô cao 280 cách nhau 217 (chồng). Sau: 150px / 3 người → 97px mỗi ô; 420 / 1 → 280; 420 / 3 → 209 mỗi ô, nối tiếp không chồng; 420 / 6 người (lưới 2 cột) → 3 hàng 146px cách 155px. Frontend `npm run build` exit 0. Chưa thử trong buổi họp thật.
+- **Commit:** chưa.
+
+## 2026-12-24 — Màn hình đang ghim biến mất thì tự bỏ ghim
+- `MeetingWorkspace`: khi đang ghim 1 track mà track đó không còn trong danh sách LiveKit (dừng chia sẻ màn hình, người đó rời phòng) → `useEffect` tự `onPinContent(null)`, quay về chế độ tự động (bảng vẽ là nội dung chính). Bỏ khung "Màn hình hoặc camera này không còn được chia sẻ · Bỏ ghim" và CSS `.pinned-unpin` (không còn dùng).
+- Tắt camera (track vẫn còn) không bỏ ghim — vẫn hiện avatar như cũ.
+- **Kiểm:** frontend `npm run build` exit 0. Chưa thử trong buổi họp thật (cần 2 người + LiveKit).
+- **Commit:** chưa.
