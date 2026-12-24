@@ -74,8 +74,7 @@ Test giao diện Playwright chạy trên bản build production, xem `frontend/p
 | Nhánh | Vai trò |
 |---|---|
 | `dev` | Phát triển. Mọi thay đổi code đi qua PR vào đây |
-| `staging-ec2` | `dev` + hạ tầng AWS + workflow deploy. Đây là bản đang chạy trên staging |
-| `main` | Bản nộp, lấy từ `staging-ec2`, gắn tag `v1.0.0` |
+| `staging-ec2` | Nhánh chính để nộp: `dev` + hạ tầng AWS + workflow deploy. Đây là bản đang chạy trên staging, tag phiên bản (`v1.0.0`) gắn trên nhánh này |
 
 ## Tài liệu
 
