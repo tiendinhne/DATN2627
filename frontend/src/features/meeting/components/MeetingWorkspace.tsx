@@ -155,6 +155,12 @@ function LiveMeetingContent({
       (pinnedTrack.participant.isCameraEnabled &&
         pinnedTrack.publication &&
         !pinnedTrack.publication.isMuted));
+  // Màn hình đang ghim biến mất (dừng chia sẻ màn hình, người đó rời phòng) → tự bỏ ghim,
+  // quay về chế độ tự động (bảng vẽ là nội dung chính)
+  const pinnedTrackGone = pinnedContent?.type === "track" && !pinnedTrack;
+  useEffect(() => {
+    if (pinnedTrackGone) onPinContent(null);
+  }, [pinnedTrackGone, onPinContent]);
 
   const isHost = meetingData.myRole === "HOST";
 
@@ -320,15 +326,6 @@ function LiveMeetingContent({
                   )}
                   <span className="pinned-stage-label">
                     <Pin size={13} /> {pinnedContent.label} · chỉ hiển thị với bạn
-                  </span>
-                </div>
-              ) : pinnedContent?.type === "track" ? (
-                <div className="pinned-stage">
-                  <span className="pinned-stage-label">
-                    Màn hình hoặc camera này không còn được chia sẻ.
-                    <button className="pinned-unpin" onClick={() => onPinContent(null)} type="button">
-                      Bỏ ghim
-                    </button>
                   </span>
                 </div>
               ) : null}
