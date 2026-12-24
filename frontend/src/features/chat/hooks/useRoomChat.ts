@@ -79,6 +79,7 @@ export function useRoomChat({
   typingEnabled = false,
   pinsEnabled = false,
   readOnly = false,
+  onIncoming,
 }: {
   token: string | null;
   roomId?: string;
@@ -88,7 +89,12 @@ export function useRoomChat({
   // Tin ghim chỉ dùng ở Room Chat (Meeting Chat bỏ qua chat:pins_changed)
   pinsEnabled?: boolean;
   readOnly?: boolean;
+  // Gọi khi nhận tin realtime của người khác (Meeting dùng để bật chấm đỏ)
+  onIncoming?: () => void;
 }) {
+  // Ref → handler socket luôn gọi bản mới nhất mà không phải nối lại socket
+  const onIncomingRef = useRef(onIncoming);
+  onIncomingRef.current = onIncoming;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pinnedMessages, setPinnedMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState("");
@@ -206,6 +212,7 @@ export function useRoomChat({
           toChatMessage(message, currentUserId ?? ""),
         ])
       );
+      if (message.senderId !== currentUserId) onIncomingRef.current?.();
     });
 
     // Server gửi toàn bộ danh sách ghim: lúc room:subscribe (kể cả reconnect) và sau mỗi lần HOST ghim / bỏ ghim

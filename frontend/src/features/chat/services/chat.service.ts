@@ -67,6 +67,28 @@ export const chatService = {
       .map((message) => toChatMessage(message, currentUserId));
   },
 
+  // Tab Tài liệu [phát triển thêm]: tin có ảnh / file / link, mới nhất trước, 30 tin / trang
+  async getRoomMaterials(
+    token: string,
+    roomId: string,
+    currentUserId: string,
+    options: { kind: "image" | "file" | "link"; q?: string; before?: string; limit?: number },
+  ): Promise<{ items: ChatMessage[]; nextCursor: string | null }> {
+    const query = new URLSearchParams({ limit: String(options.limit ?? 30), kind: options.kind });
+    if (options.q) query.set("q", options.q);
+    if (options.before) query.set("before", options.before);
+
+    const response = await request<{
+      items: BackendChatMessage[];
+      nextCursor: string | null;
+    }>(token, `/rooms/${encodeURIComponent(roomId)}/messages?${query}`);
+
+    return {
+      items: response.items.map((message) => toChatMessage(message, currentUserId)),
+      nextCursor: response.nextCursor,
+    };
+  },
+
   async searchRoomMessages(
     token: string,
     roomId: string,

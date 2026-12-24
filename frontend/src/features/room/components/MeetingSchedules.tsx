@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarPlus, Clock3, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarPlus, Clock3, MoreHorizontal, Trash2 } from "lucide-react";
 import { Modal } from "@/components/common/Modal";
 import { createSchedule, deleteSchedule } from "@/services/meeting.service";
 import type { MeetingSchedule } from "@/types/backend";
@@ -40,6 +40,8 @@ interface ScheduleListProps {
 export function ScheduleList({ token, schedules, showRoom, canCancel, onJoin, onChanged }: ScheduleListProps) {
   const [confirming, setConfirming] = useState<MeetingSchedule | null>(null);
   const [error, setError] = useState("");
+  // Lịch đang mở menu "..." (chỉ dùng ở màn hẹp)
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const handleCancel = async () => {
     if (!confirming) return;
@@ -58,7 +60,16 @@ export function ScheduleList({ token, schedules, showRoom, canCancel, onJoin, on
     <div className="meeting-list">
       {error && <p className="pt-3 text-sm text-red-600">{error}</p>}
       {schedules.length === 0 ? (
-        <div className="p-8 text-center text-slate-500">Chưa có lịch họp sắp tới</div>
+        // Cùng kiểu với "Chưa có cuộc họp nào" ở MeetingsTab
+        <div className="flex flex-col items-center justify-center gap-2 pt-10 pb-12 text-center">
+          <CalendarDays size={28} className="mb-1 text-slate-300 dark:text-slate-600" />
+          <h3 className="text-base font-semibold text-slate-700 dark:text-slate-100">
+            Chưa có lịch họp sắp tới
+          </h3>
+          <p className="max-w-sm text-sm text-slate-400 dark:text-slate-400">
+            Các buổi họp được hẹn trước sẽ hiện ở đây.
+          </p>
+        </div>
       ) : (
         schedules.map((schedule) => {
           const start = new Date(schedule.scheduledAt);
@@ -79,20 +90,66 @@ export function ScheduleList({ token, schedules, showRoom, canCancel, onJoin, on
                 </span>
                 <small>{formatDuration(schedule.durationMinutes)}</small>
               </div>
-              {canCancel(schedule) && (
-                <button
-                  className="icon-button"
-                  onClick={() => setConfirming(schedule)}
-                  type="button"
-                  aria-label={`Huỷ lịch ${schedule.title}`}
-                >
-                  <Trash2 size={16} />
-                </button>
-              )}
-              {onJoin && (
-                <button className="button small secondary" onClick={() => onJoin(schedule)} type="button">
-                  Tham gia
-                </button>
+              {/* Màn rộng: nút xoá + Tham gia. Màn hẹp (≤760px) ẩn đi, dùng menu "..." bên dưới */}
+              <div className="schedule-actions">
+                {canCancel(schedule) && (
+                  <button
+                    className="icon-button"
+                    onClick={() => setConfirming(schedule)}
+                    type="button"
+                    aria-label={`Huỷ lịch ${schedule.title}`}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+                {onJoin && (
+                  <button className="button small secondary" onClick={() => onJoin(schedule)} type="button">
+                    Tham gia
+                  </button>
+                )}
+              </div>
+              {(canCancel(schedule) || onJoin) && (
+                <div className="actions-menu-wrap schedule-actions-more">
+                  <button
+                    className="icon-button"
+                    aria-label={`Thao tác lịch ${schedule.title}`}
+                    aria-expanded={openMenuId === schedule.id}
+                    onClick={() => setOpenMenuId((current) => (current === schedule.id ? null : schedule.id))}
+                    type="button"
+                  >
+                    <MoreHorizontal size={18} />
+                  </button>
+                  {openMenuId === schedule.id && (
+                    // Không có dòng tiêu đề để menu thấp, nằm gọn trong hàng lịch
+                    <div className="room-actions-menu schedule-menu">
+                      {onJoin && (
+                        <button
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onJoin(schedule);
+                          }}
+                          type="button"
+                        >
+                          <ArrowRight size={16} />
+                          <span>Tham gia</span>
+                        </button>
+                      )}
+                      {canCancel(schedule) && (
+                        <button
+                          className="destructive"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setConfirming(schedule);
+                          }}
+                          type="button"
+                        >
+                          <Trash2 size={16} />
+                          <span>Huỷ lịch</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           );

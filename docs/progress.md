@@ -2029,3 +2029,20 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Tài liệu:** ADR-046 (sửa đổi), spec/plan, `endpoint.md` (bảng Notifications), `notification_spec.md`, `DB_DESIGN.md`.
 - **Chưa:** chạy thử trên backend Docker (container chưa restart), chưa xem trên trình duyệt.
 - **Commit:** `feat: hẹn lịch họp ở dashboard và trong phòng…` (nhánh `fix/21Dec`).
+
+## 2026-12-24 — Tab Tài liệu của phòng [phát triển thêm] (ADR-047)
+- **Yêu cầu nhóm:** tab chứa ảnh, file, link của hội thoại; thêm lọc theo buổi họp (ý tưởng 2) và tìm theo tên file (ý tưởng 4).
+- **Backend:** `ListMessagesQueryDto` thêm `kind` (`image|file|link`), `q` (1–100, trim); `ChatService.listMessages` lọc theo kind (file: tìm `files` trước rồi `fileId $in`; link: regex `https?://`); `q` không đi với `image|file` → 400. Index `files { roomId: 1, createdAt: -1 }`.
+- **Test trước:** 4 test mới trong `chat.service.spec.ts` (4 fail trước khi code). Backend `npx vitest run` 28 file / **551** pass, `npm run build` exit 0.
+- **Frontend:** `features/chat/components/RoomMaterials.tsx` (Ảnh = lưới `ChatFileAttachment` + trình xem ảnh; File = danh sách + người gửi / ngày + ô tìm (chờ 300 ms); Link = tách link khỏi nội dung, mở tab mới `noopener noreferrer`; lọc buổi họp; "Xem thêm" theo `nextCursor`); `chatService.getRoomMaterials`; `RoomView` thêm tab "Tài liệu" trước "Thành viên". Frontend `npm run build` exit 0.
+- **Chưa:** chạy thử với backend Docker (container chưa restart) / xem trên trình duyệt.
+- **Commit:** chưa.
+
+
+## 2026-12-24 — Ảnh trong tab Tài liệu: 2 hàng theo màn hình, mobile 2 cột, tab Ảnh chia theo ngày
+- **Tất cả:** lấy tối đa 24 ảnh (`OVERVIEW_LIMIT.image`), chỉ hiện đúng 2 hàng theo số cột thật của lưới (đo `grid-template-columns` bằng `ResizeObserver`). Còn ảnh bị ẩn hoặc còn trang sau → "Xem tất cả".
+- **Mobile (≤ 640 px):** lưới ảnh tối đa 2 cột.
+- **Tab Ảnh:** chia nhóm theo ngày gửi, tiêu đề dạng "Thứ Năm, 24/12/2026"; trình xem ảnh vẫn lướt được qua mọi ngày.
+- **Kiểm:** trang tĩnh + CSS build thật (lưới rộng hết trang): 375 px → 2 cột / 4 ảnh, 800 → 5 / 10, 1280 → 8 / 16, 1600 → 10 / 20. Frontend `npm run build` exit 0. Chưa xem trong app thật.
+- **Commit:** chưa.
+

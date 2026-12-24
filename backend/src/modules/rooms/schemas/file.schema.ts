@@ -47,3 +47,5 @@ export class File {
 export const FileSchema = SchemaFactory.createForClass(File);
 
 FileSchema.index({ meetingId: 1, createdAt: -1 });
+// Tab Tài liệu: file của 1 phòng (lọc theo loại / tên)
+FileSchema.index({ roomId: 1, createdAt: -1 });
