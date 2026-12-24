@@ -1,5 +1,15 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-24 — Sửa README và architecture.md cho khớp staging (trước khi gắn `v1.0.0`) [phát sinh kỹ thuật]
+
+- Code đã chốt ở `dev` `8e50e6d` / `staging-ec2` `304a033` (đang chạy trên EC2). Chỉ sửa tài liệu, không đổi code.
+- `README.md`: cách chạy theo ADR-016 (backend + dịch vụ trong Docker, frontend `npm run dev` native, Nginx cổng 3001), lệnh test, tóm tắt staging và CI/CD, vai trò 3 nhánh, mục lục tài liệu. Bỏ câu "sửa `backend/src` tự reload", vì backend trong Docker thường phải restart mới nạp code.
+- `docs/architecture/architecture.md`:
+  - §1 vẽ lại topology staging thật: một tên miền, Nginx trước frontend và 2 backend, Redis và MongoDB rs0 cùng máy, EC2 LiveKit riêng với Nginx stream SNI cho RTC và TURN/TLS 443. Thay sơ đồ Vercel, `api.`, 3 backend của kế hoạch ban đầu, có ghi chú phần lệch.
+  - §2 bỏ chữ "(Vercel)".
+  - §4 sửa module map theo mã thật: không có `config/env.schema.ts`, module `files/` và `whiteboard/domain|ports`. Object storage nằm ở `chat/ports|adapters`, auth có port email Brevo, có `notifications/`.
+  - §6 chuyển `Message` sang Room (chat theo room) và thêm `MeetingSchedule`.
+
 ## 2026-12-24 — Sửa test UI làm CI `staging-ec2` đỏ sau PR #29 [phát sinh kỹ thuật]
 
 - **Triệu chứng:** CI `staging-ec2` (push `d54f4d5`, `ef6ed57`) đỏ ở bước "Test staging UI on the production build", nên không deploy được (job `release` cần CI xanh). CI của `dev` không chạy bước này nên PR #29 vẫn xanh.
