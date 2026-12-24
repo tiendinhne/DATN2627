@@ -20,6 +20,7 @@ import {
 } from "../services/chat.service";
 import type { ChatSearchResult } from "../types";
 import { ChatFileAttachment } from "./ChatFileAttachment";
+import { ChatMessageText } from "./ChatMessageText";
 import { ChatPendingAttachment } from "./ChatPendingAttachment";
 
 interface RoomChatProps {
@@ -472,7 +473,7 @@ export function RoomChat({ roomId, token, currentUserId, isHost = false }: RoomC
                         className={`room-message-bubble${message.file && !message.text ? " file-only" : ""}`}
                       >
                         {message.text && (
-                          <span className="chat-message-text">{message.text}</span>
+                          <ChatMessageText text={message.text} />
                         )}
                         {message.file && (
                           <ChatFileAttachment

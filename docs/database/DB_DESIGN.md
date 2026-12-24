@@ -448,7 +448,7 @@ export class File {
 }
 ```
 
-**Index:** `{ storageKey: 1 }` unique · `{ meetingId: 1, createdAt: -1 }` · `{ uploaderId: 1 }`
+**Index:** `{ storageKey: 1 }` unique · `{ meetingId: 1, createdAt: -1 }` · `{ uploaderId: 1 }` · `{ roomId: 1, createdAt: -1 }` (tab Tài liệu, ADR-047)
 
 **Quy tắc bắt buộc:** Mongo **chỉ lưu metadata**, file nằm ở object storage. URL tải về sinh bằng **presigned URL có hạn** (`[DEFAULT]` 15 phút), không public bucket — nếu public thì bất kỳ ai có link đều tải được, phá vỡ permission của room.
 
@@ -579,6 +579,7 @@ Lịch hẹn họp do HOST tạo, chỉ để hiển thị ở dashboard và tab
 | whiteboards | `{ meetingId: 1 }` | unique | 1–1 |
 | files | `{ storageKey: 1 }` | unique | |
 | files | `{ meetingId: 1, createdAt: -1 }` | — | file trong meeting |
+| files | `{ roomId: 1, createdAt: -1 }` | — | ảnh / file của phòng — tab Tài liệu (ADR-047) |
 | ai_requests | `{ createdAt: -1 }` | — | báo cáo theo thời gian |
 | ai_requests | `{ meetingId: 1, createdAt: -1 }` | — | AI request theo meeting |
 | ai_requests | `{ status: 1, createdAt: -1 }` | — | phân bố lỗi |

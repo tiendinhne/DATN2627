@@ -378,6 +378,8 @@ Header: `Authorization: Bearer <accessToken>`.
 | limit | number | 50 | tối đa 100 |
 | meetingId | ObjectId | — | có thì chỉ lấy tin của meeting đó; Meeting phải thuộc room |
 | around | messageId | — | lấy tối đa `limit` tin quanh tin này để mở từ kết quả tìm kiếm; không dùng chung với `before` |
+| kind | `image` \| `file` \| `link` | — | `[phát triển thêm]` (ADR-047) tab Tài liệu: `image` = tin có file ảnh, `file` = tin có file không phải ảnh (chỉ file đã upload xong), `link` = tin có `http://` / `https://` trong nội dung |
+| q | string | — | 1–100 ký tự (trim), tìm theo tên file, không phân biệt hoa thường. Chỉ dùng với `kind=image\|file`, khác → `400` |
 
 Quyền: thành viên room.
 Response: `{ items: [{ id, roomId, meetingId, meetingTitle?, senderId, senderName, type, content, fileId, file, createdAt }], nextCursor }`. `file` là metadata `{ id, originalName, mimeType, sizeBytes }` hoặc `null`; response không chứa object key hay URL tải xuống.

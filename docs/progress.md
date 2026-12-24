@@ -2029,3 +2029,12 @@ Cập nhật lại các role * đọc file rule/role.md
 - **Tài liệu:** ADR-046 (sửa đổi), spec/plan, `endpoint.md` (bảng Notifications), `notification_spec.md`, `DB_DESIGN.md`.
 - **Chưa:** chạy thử trên backend Docker (container chưa restart), chưa xem trên trình duyệt.
 - **Commit:** `feat: hẹn lịch họp ở dashboard và trong phòng…` (nhánh `fix/21Dec`).
+
+## 2026-12-24 — Tab Tài liệu của phòng [phát triển thêm] (ADR-047)
+- **Yêu cầu nhóm:** tab chứa ảnh, file, link của hội thoại; thêm lọc theo buổi họp (ý tưởng 2) và tìm theo tên file (ý tưởng 4).
+- **Backend:** `ListMessagesQueryDto` thêm `kind` (`image|file|link`), `q` (1–100, trim); `ChatService.listMessages` lọc theo kind (file: tìm `files` trước rồi `fileId $in`; link: regex `https?://`); `q` không đi với `image|file` → 400. Index `files { roomId: 1, createdAt: -1 }`.
+- **Test trước:** 4 test mới trong `chat.service.spec.ts` (4 fail trước khi code). Backend `npx vitest run` 28 file / **551** pass, `npm run build` exit 0.
+- **Frontend:** `features/chat/components/RoomMaterials.tsx` (Ảnh = lưới `ChatFileAttachment` + trình xem ảnh; File = danh sách + người gửi / ngày + ô tìm (chờ 300 ms); Link = tách link khỏi nội dung, mở tab mới `noopener noreferrer`; lọc buổi họp; "Xem thêm" theo `nextCursor`); `chatService.getRoomMaterials`; `RoomView` thêm tab "Tài liệu" trước "Thành viên". Frontend `npm run build` exit 0.
+- **Chưa:** chạy thử với backend Docker (container chưa restart) / xem trên trình duyệt.
+- **Commit:** chưa.
+

@@ -7,7 +7,7 @@ import { io } from "socket.io-client";
 import type { LocalUserChoices } from "@livekit/components-react";
 import { useAuth } from "@/context/auth.context";
 import { Modal } from "@/components/common/Modal";
-import { MeetingChat, RoomChat } from "@/features/chat";
+import { MeetingChat, RoomChat, RoomMaterials } from "@/features/chat";
 import { chatService } from "@/features/chat/services/chat.service";
 import { MEETING_SOCKET_URL } from "@/services/api";
 import {
@@ -38,7 +38,7 @@ import { RoomOverviewTab } from "./RoomOverviewTab";
 import { RoomSettingsDialog } from "./RoomSettingsDialog";
 import { StartMeetingDialog } from "./StartMeetingDialog";
 
-const tabs = ["Tổng quan", "Trò chuyện", "Cuộc họp", "Thành viên"];
+const tabs = ["Tổng quan", "Trò chuyện", "Cuộc họp", "Tài liệu", "Thành viên"];
 
 interface RoomViewProps {
   roomId: string;
@@ -589,6 +589,15 @@ export function RoomView({
           onStartMeeting={() => setDialog("start")}
           isHost={role === "owner"}
           onEndMeeting={() => setDialog("end")}
+        />
+      )}
+
+      {/* Ảnh / file / link đã gửi trong chat [phát triển thêm] */}
+      {tab === "Tài liệu" && token && (
+        <RoomMaterials
+          token={token}
+          roomId={roomId}
+          currentUserId={user?.id}
         />
       )}
 
