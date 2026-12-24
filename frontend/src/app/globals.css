@@ -871,6 +871,7 @@ button.brand {
 
 .modal-form input,
 .modal-form textarea,
+.modal-form select,
 .auth-form input,
 .ai-panel textarea {
   width: 100%;
@@ -890,6 +891,7 @@ button.brand {
 }
 
 .modal-form input:focus,
+.modal-form select:focus,
 .auth-form input:focus,
 .ai-panel textarea:focus {
   border-color: #6c79eb;
@@ -4886,6 +4888,7 @@ button.brand {
 
 .dark-app .common-modal-panel .modal-form input,
 .dark-app .common-modal-panel .modal-form textarea,
+.dark-app .common-modal-panel .modal-form select,
 .dark-app .common-modal-panel .room-settings-form input,
 .dark-app .common-modal-panel .room-settings-form textarea,
 .dark-app .common-modal-panel .invite-search {

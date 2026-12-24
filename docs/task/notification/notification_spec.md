@@ -19,6 +19,11 @@ Không gửi cho chính người thực hiện thao tác.
 | `MEMBER_JOINED` | `RoomsService.joinRoom` tạo member mới | HOST (`room.ownerId`) | `{displayName} vừa vào phòng "{room}"` |
 | `KICKED` | `RoomsService.kickMember` thành công | người bị kick | `Bạn đã bị mời ra khỏi phòng "{room}"` |
 | `ROOM_DISSOLVED` | `RoomsService.dissolveRoom` | mọi thành viên trừ HOST | `Phòng "{room}" đã bị giải tán` |
+| `MEETING_SCHEDULED` `[phát triển thêm]` | `MeetingSchedulesService.create` | mọi thành viên trừ HOST | `Phòng "{room}" có lịch họp "{title}" lúc {HH:mm dd/MM}` |
+| `MEETING_SCHEDULE_CANCELLED` `[phát triển thêm]` | `MeetingSchedulesService.remove` | mọi thành viên trừ HOST | `Lịch họp "{title}" lúc {HH:mm dd/MM} của phòng "{room}" đã bị huỷ` |
+| `MEETING_REMINDER` `[phát triển thêm]` | job `sendReminders` (mỗi phút), lịch bắt đầu trong 15 phút tới | mọi thành viên kể cả HOST | `Sắp tới giờ họp "{title}" của phòng "{room}" — bắt đầu lúc {HH:mm}` |
+
+Giờ trong text lịch họp in theo UTC+7 cố định (text tạo sẵn ở backend, trình duyệt hiện nguyên văn) — `[phát sinh kỹ thuật]`, ADR-046.
 
 Không thông báo khi đổi tên phòng, khi có người tự rời, hay khi kết thúc buổi học, để tránh nhiễu. Những thay đổi này trang vẫn tự cập nhật qua `room:changed` (ADR-040).
 

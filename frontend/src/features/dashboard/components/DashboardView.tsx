@@ -8,7 +8,6 @@ import {
   Clock3,
   Plus,
   PlusCircle,
-  Radio,
   Sparkles,
   UserPlus,
   Users,
@@ -18,10 +17,11 @@ import {
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/common/Modal";
 import { useAuth } from '@/context/auth.context';
-import { getMyMeetingStats } from "@/services/meeting.service";
+import { getMyMeetingStats, listUpcomingSchedules } from "@/services/meeting.service";
 import { createRoom, joinRoom, listMyRooms } from "@/services/room.service";
-import type { MyMeetingStats, Room as BackendRoom } from "@/types/backend";
+import type { MeetingSchedule, MyMeetingStats, Room as BackendRoom } from "@/types/backend";
 import { useRoomEventsKey } from "@/features/room/hooks/useRoomEventsKey";
+import { ScheduleList, ScheduleMeetingDialog } from "@/features/room/components/MeetingSchedules";
 import { useNow } from "./hooks/useNow";
 import { getGreeting, formatEyebrow } from "./utils/greeting";
 
@@ -49,6 +49,10 @@ export function DashboardView({
   const [joinCode, setJoinCode] = useState("");
   // Thông báo sau khi gửi yêu cầu vào phòng (chờ HOST duyệt)
   const [notice, setNotice] = useState("");
+  // Lịch hẹn họp sắp tới; tăng scheduleKey → tải lại sau khi hẹn / huỷ
+  const [schedules, setSchedules] = useState<MeetingSchedule[]>([]);
+  const [scheduleKey, setScheduleKey] = useState(0);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
 
   // Tăng mỗi khi có phòng thay đổi (room:changed / room:access_revoked) → 2 effect dưới tải lại
   const roomEventsKey = useRoomEventsKey(token);
@@ -78,6 +82,15 @@ export function DashboardView({
       });
   }, [token, roomEventsKey]);
 
+  useEffect(() => {
+    if (!token) return;
+    listUpcomingSchedules(token)
+      .then((res) => setSchedules(res.items))
+      .catch((err) => {
+        console.error("Lỗi tải lịch họp:", err);
+      });
+  }, [token, roomEventsKey, scheduleKey]);
+
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -99,6 +112,9 @@ export function DashboardView({
       ? `${Math.floor(weeklyStats.totalDurationSeconds / 60)} phút`
       : `${Math.floor(weeklyStats.totalDurationSeconds / 3600)} giờ ${Math.floor((weeklyStats.totalDurationSeconds % 3600) / 60)} phút`
     : "—";
+
+  // Chỉ HOST hẹn / huỷ lịch (backend kiểm lại). Lấy từ trang đầu danh sách phòng (20 phòng)
+  const hostRooms = rooms.filter((room) => room.myRole === "HOST");
 
   const navigateToRoom = (roomId: string) => {
     if (onNavigate) {
@@ -254,10 +270,9 @@ export function DashboardView({
                 <article className="room-card" key={room.id}>
                   <div className="room-banner" style={{ backgroundColor: color }}>
                     <h3>{room.name}</h3>
-                    {room.status === "ACTIVE" && (
+                    {room.status === "ACTIVE" && room.hasActiveMeeting && (
                       <div className="live-pill">
-                        <Radio size={12} />{" "}
-                        {room.hasActiveMeeting ? "ĐANG HỌP" : "SẴN SÀNG"}
+                        <span className="pulse-dot" /> ĐANG HỌP
                       </div>
                     )}
                   </div>
@@ -328,6 +343,42 @@ export function DashboardView({
           )}
         </div>
       </section>
+
+      <section className="meetings-panel">
+        <div className="section-heading">
+          <div>
+            <h2>Cuộc họp sắp tới</h2>
+            <p>Lịch học nhóm của bạn</p>
+          </div>
+          {hostRooms.length > 0 && (
+            <button
+              className="icon-button"
+              onClick={() => setScheduleOpen(true)}
+              type="button"
+              aria-label="Hẹn lịch họp"
+            >
+              <CalendarDays size={18} />
+            </button>
+          )}
+        </div>
+        <ScheduleList
+          token={token}
+          schedules={schedules}
+          showRoom
+          canCancel={(schedule) => hostRooms.some((room) => room.id === schedule.roomId)}
+          onJoin={(schedule) => router.push(`/rooms/${schedule.roomId}`)}
+          onChanged={() => setScheduleKey((key) => key + 1)}
+        />
+      </section>
+
+      {scheduleOpen && (
+        <ScheduleMeetingDialog
+          token={token}
+          rooms={hostRooms}
+          onClose={() => setScheduleOpen(false)}
+          onCreated={() => setScheduleKey((key) => key + 1)}
+        />
+      )}
 
       {modal && (
         <Modal
