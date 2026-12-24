@@ -88,6 +88,7 @@ export function LiveMeetingControls({
   live,
   viewMode,
   onChangeViewMode,
+  hasUnreadChat,
   onOpenChat,
   onOpenPeople,
   onOpenAi,
@@ -97,6 +98,8 @@ export function LiveMeetingControls({
   live: MeetingLive | null;
   viewMode: "auto" | "grid";
   onChangeViewMode: (viewMode: "auto" | "grid") => void;
+  // Có tin nhắn mới chưa xem → chấm đỏ ở nút Trò chuyện (màn hẹp: ở nút Thêm + mục trong menu)
+  hasUnreadChat: boolean;
   onOpenChat: () => void;
   onOpenPeople: () => void;
   onOpenAi: () => void;
@@ -219,7 +222,10 @@ export function LiveMeetingControls({
             type="button"
             title="Tùy chọn cuộc họp"
           >
-            <MoreHorizontal size={20} />
+            <span className="unread-icon">
+              <MoreHorizontal size={20} />
+              {hasUnreadChat && <span className="unread-icon-dot" aria-label="Có tin nhắn mới" />}
+            </span>
             <span>Thêm</span>
           </button>
           {panelMenuOpen && (
@@ -236,7 +242,11 @@ export function LiveMeetingControls({
                 }}
                 type="button"
               >
-                <MessageSquare size={16} /> Trò chuyện
+                <span className="unread-icon">
+                  <MessageSquare size={16} />
+                  {hasUnreadChat && <span className="unread-icon-dot" aria-label="Có tin nhắn mới" />}
+                </span> 
+                Trò chuyện
               </button>
               <button
                 onClick={() => {
@@ -361,7 +371,10 @@ export function LiveMeetingControls({
       </div>
       <div className="control-group">
         <button onClick={onOpenChat} type="button">
-          <MessageSquare size={20} />
+          <span className="unread-icon">
+            <MessageSquare size={20} />
+            {hasUnreadChat && <span className="unread-icon-dot" aria-label="Có tin nhắn mới" />}
+          </span>
           <span>Trò chuyện</span>
         </button>
         <button onClick={onOpenPeople} type="button">

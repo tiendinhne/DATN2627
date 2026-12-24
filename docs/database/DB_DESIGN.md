@@ -19,6 +19,7 @@
 | 9 | `files` | Metadata file trên object storage | nhỏ |
 | 10 | `ai_requests` | Log gọi AI để đo (đề cương §5.9) | nhỏ–trung bình |
 | 11 | `room_requests` | Yêu cầu vào phòng / lời mời đang chờ (ADR-042) | nhỏ, tự hết hạn |
+| 12 | `meeting_schedules` | Lịch hẹn họp `[phát triển thêm]` (ADR-046) | nhỏ |
 
 ## B.2 Quan hệ
 
@@ -27,6 +28,7 @@ users ──1:N──► rooms (ownerId)
   │
   └──N:M──► rooms  qua  room_members  (role, joinedAt)
 
+rooms ──1:N──► meeting_schedules (lịch hẹn, không nối với meetings)
 rooms ──1:N──► meetings
   │              │
   │              ├──1:N──► meeting_participants ──N:1──► users
@@ -446,7 +448,7 @@ export class File {
 }
 ```
 
-**Index:** `{ storageKey: 1 }` unique · `{ meetingId: 1, createdAt: -1 }` · `{ uploaderId: 1 }`
+**Index:** `{ storageKey: 1 }` unique · `{ meetingId: 1, createdAt: -1 }` · `{ uploaderId: 1 }` · `{ roomId: 1, createdAt: -1 }` (tab Tài liệu, ADR-047)
 
 **Quy tắc bắt buộc:** Mongo **chỉ lưu metadata**, file nằm ở object storage. URL tải về sinh bằng **presigned URL có hạn** (`[DEFAULT]` 15 phút), không public bucket — nếu public thì bất kỳ ai có link đều tải được, phá vỡ permission của room.
 
@@ -530,6 +532,28 @@ Việc đang chờ của một người với một phòng: người đó nhập
 - Duyệt / chấp nhận chạy trong Mongo transaction cùng `room_members` + `rooms.memberCount` (giới hạn 50 thành viên / phòng).
 - Đổi thời hạn TTL sau này phải dùng `collMod`.
 
+## C.12 `meeting_schedules` `[phát triển thêm]`
+
+Lịch hẹn họp do HOST tạo, chỉ để hiển thị ở dashboard và tab Cuộc họp. Không gắn với `meetings`. ADR-046, spec `docs/task/meeting/meeting-schedule-spec-plan.md`.
+
+| Field | Kiểu | Ghi chú |
+|---|---|---|
+| `roomId` | ObjectId → `rooms` | bắt buộc |
+| `title` | string ≤ 100 | bắt buộc, trim |
+| `scheduledAt` | Date | giờ bắt đầu (UTC) |
+| `endsAt` | Date | `scheduledAt + durationMinutes`, lưu sẵn để lọc "chưa kết thúc" |
+| `createdBy` | ObjectId → `users` | HOST tạo lịch |
+| `remindedAt` | Date \| null | lúc đã gửi nhắc trước giờ họp; `null` = chưa nhắc. Tạo lịch bắt đầu trong ≤ 15 phút → set luôn (không nhắc lại) |
+| `createdAt`, `updatedAt` | Date | `timestamps` |
+
+**Index:** `{ roomId: 1, endsAt: 1 }` (lịch chưa kết thúc của 1 phòng / của các phòng của user) · `{ remindedAt: 1, scheduledAt: 1 }` (job nhắc).
+
+**Ghi chú:**
+- Huỷ lịch = xoá cứng, không giữ lịch sử.
+- Lịch đã qua `endsAt` không bị xoá, chỉ không hiện nữa (query lọc `endsAt > now`).
+- Phòng giải tán: lịch còn trong DB nhưng không hiện (lọc phòng `ACTIVE`), không nhắc.
+- Job nhắc chạy trên mọi instance: `findOneAndUpdate({ remindedAt: null, scheduledAt ∈ (now, now+15') }, { $set: { remindedAt: now } })` nguyên tử → mỗi lịch đúng 1 instance nhắc.
+
 ---
 
 # PHẦN D — BẢNG INDEX TỔNG HỢP
@@ -555,6 +579,7 @@ Việc đang chờ của một người với một phòng: người đó nhập
 | whiteboards | `{ meetingId: 1 }` | unique | 1–1 |
 | files | `{ storageKey: 1 }` | unique | |
 | files | `{ meetingId: 1, createdAt: -1 }` | — | file trong meeting |
+| files | `{ roomId: 1, createdAt: -1 }` | — | ảnh / file của phòng — tab Tài liệu (ADR-047) |
 | ai_requests | `{ createdAt: -1 }` | — | báo cáo theo thời gian |
 | ai_requests | `{ meetingId: 1, createdAt: -1 }` | — | AI request theo meeting |
 | ai_requests | `{ status: 1, createdAt: -1 }` | — | phân bố lỗi |
@@ -563,6 +588,8 @@ Việc đang chờ của một người với một phòng: người đó nhập
 | room_requests | `{ roomId: 1, type: 1 }` | — | danh sách chờ của HOST |
 | room_requests | `{ userId: 1, type: 1 }` | — | lời mời của tôi |
 | room_requests | `{ createdAt: 1 }` | **TTL** 3 ngày | tự xoá yêu cầu / lời mời hết hạn |
+| meeting_schedules | `{ roomId: 1, endsAt: 1 }` | — | lịch hẹn chưa kết thúc (ADR-046) |
+| meeting_schedules | `{ remindedAt: 1, scheduledAt: 1 }` | — | job nhắc trước giờ họp |
 
 > 6 unique index in đậm là **ràng buộc nghiệp vụ ở tầng DB**, không chỉ để tăng tốc. Chúng thay thế hàng chục dòng application logic và vẫn đúng khi chạy nhiều instance.
 

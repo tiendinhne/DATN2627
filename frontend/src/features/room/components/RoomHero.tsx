@@ -51,7 +51,8 @@ export function RoomHero({
         <ArrowLeft size={16} /> Quay lại
       </button>
 
-      <section className="room-hero">
+      {/* Thành viên + chưa có buổi học: chỉ còn nút "..." → màn hẹp cho nằm cùng hàng với tên phòng */}
+      <section className={role !== "owner" && !hasActiveMeeting ? "room-hero icon-only-actions" : "room-hero"}>
         <div className="room-symbol">
           {roomName?.trim()?.charAt(0).toUpperCase() || "R"}
         </div>

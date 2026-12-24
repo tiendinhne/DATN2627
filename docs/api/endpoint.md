@@ -325,6 +325,35 @@ Xem lại bảng vẽ của buổi **đã kết thúc** (đề cương §5.8), c
 - Response `200`: `{ meetingId, elements[], elementCount, lastPersistedAt }` — `elements` là element Excalidraw còn hiển thị (giải nén từ `whiteboards.elementsGzip`, không gồm tombstone). Buổi không ai vẽ → `elements: []`, `lastPersistedAt: null`.
 - `400`: `meetingId` sai định dạng. `401`: chưa đăng nhập. `403`: không phải thành viên phòng. `404`: meeting không tồn tại. `409`: buổi học chưa kết thúc (bảng live đi qua `meeting:join`).
 
+### Lịch hẹn họp `[phát triển thêm]` (ADR-046)
+Lịch không tạo meeting, không tạo room LiveKit; hẹn / huỷ / nhắc trước 15 phút gửi chuông thông báo (mục Notifications). Đến giờ HOST vẫn bắt đầu bằng `POST /rooms/:roomId/meetings`. Spec: `docs/task/meeting/meeting-schedule-spec-plan.md`.
+
+**Schedule response** `{ id, roomId, roomName, memberCount, title, scheduledAt, endsAt, durationMinutes, createdBy }`. Thời gian là ISO UTC. "Chưa kết thúc" nghĩa là `endsAt > now`.
+
+#### POST /rooms/:roomId/schedules
+Hẹn lịch. Quyền: HOST (`MANAGE_MEETING`).
+
+| Body | Kiểu | Ràng buộc |
+|---|---|---|
+| title | string | bắt buộc, 1–100 ký tự (đã trim) |
+| scheduledAt | string | ISO 8601, phải ở tương lai |
+| durationMinutes | number | số nguyên 15–240 |
+
+- Response `201`: schedule response.
+- `400`: body sai / giờ bắt đầu đã qua. `403`: không phải HOST. `404`: phòng không tồn tại / đã giải tán.
+
+#### GET /rooms/:roomId/schedules
+Lịch chưa kết thúc của phòng, sớm nhất trước, tối đa 20. Quyền: thành viên.
+- Response `200`: `{ items: Schedule[] }`.
+
+#### GET /schedules/upcoming
+Lịch chưa kết thúc ở mọi phòng còn hoạt động mà user là thành viên, sớm nhất trước, tối đa 5 (mục "Cuộc họp sắp tới" ở dashboard).
+- Response `200`: `{ items: Schedule[] }`.
+
+#### DELETE /schedules/:scheduleId
+Huỷ lịch (xoá cứng). Quyền: HOST của phòng chứa lịch.
+- Response `204`. `400`: `scheduleId` sai định dạng. `403`: không phải HOST. `404`: lịch không tồn tại.
+
 ### POST /webhooks/livekit
 Webhook của LiveKit (không dành cho client). Không dùng JWT — xác thực bằng chữ ký: header `Authorization` là JWT chứa sha256 của raw body; `Content-Type: application/webhook+json`.
 
@@ -349,6 +378,8 @@ Header: `Authorization: Bearer <accessToken>`.
 | limit | number | 50 | tối đa 100 |
 | meetingId | ObjectId | — | có thì chỉ lấy tin của meeting đó; Meeting phải thuộc room |
 | around | messageId | — | lấy tối đa `limit` tin quanh tin này để mở từ kết quả tìm kiếm; không dùng chung với `before` |
+| kind | `image` \| `file` \| `link` | — | `[phát triển thêm]` (ADR-047) tab Tài liệu: `image` = tin có file ảnh, `file` = tin có file không phải ảnh (chỉ file đã upload xong), `link` = tin có `http://` / `https://` trong nội dung |
+| q | string | — | 1–100 ký tự (trim), tìm theo tên file, không phân biệt hoa thường. Chỉ dùng với `kind=image\|file`, khác → `400` |
 
 Quyền: thành viên room.
 Response: `{ items: [{ id, roomId, meetingId, meetingTitle?, senderId, senderName, type, content, fileId, file, createdAt }], nextCursor }`. `file` là metadata `{ id, originalName, mimeType, sizeBytes }` hoặc `null`; response không chứa object key hay URL tải xuống.
@@ -532,7 +563,7 @@ Khi gửi file: gọi API tạo upload → PUT `File` vào `upload.url` với `u
 Chuông thông báo, lưu ở Redis (không có collection Mongo). Header `Authorization: Bearer <accessToken>`; chỉ đọc thông báo của chính mình (userId lấy từ JWT). Không có body / query.
 
 ### GET /notifications
-`200 { items: { id, type, roomId, text, createdAt }[], unreadCount }`, mới nhất trước, tối đa 20. `type` ∈ `MEETING_STARTED` · `KICKED` · `ROOM_DISSOLVED` · `JOIN_REQUESTED` · `JOIN_APPROVED` · `JOIN_DECLINED` · `INVITED` · `INVITE_ACCEPTED` (`shared/enums.ts`; `MEMBER_ADDED` / `MEMBER_JOINED` đã bỏ theo ADR-042, thông báo cũ còn trong Redis vẫn hiện vì đã lưu sẵn `text`). `unreadCount` là số thông báo tạo sau lần đọc cuối. Thông báo được giữ 7 ngày kể từ thông báo mới nhất. `401` khi không có token.
+`200 { items: { id, type, roomId, text, createdAt }[], unreadCount }`, mới nhất trước, tối đa 20. `type` ∈ `MEETING_STARTED` · `KICKED` · `ROOM_DISSOLVED` · `JOIN_REQUESTED` · `JOIN_APPROVED` · `JOIN_DECLINED` · `INVITED` · `INVITE_ACCEPTED` · `MEETING_SCHEDULED` · `MEETING_SCHEDULE_CANCELLED` · `MEETING_REMINDER` (`shared/enums.ts`; `MEMBER_ADDED` / `MEMBER_JOINED` đã bỏ theo ADR-042, thông báo cũ còn trong Redis vẫn hiện vì đã lưu sẵn `text`). `unreadCount` là số thông báo tạo sau lần đọc cuối. Thông báo được giữ 7 ngày kể từ thông báo mới nhất. `401` khi không có token.
 
 ### POST /notifications/read
 `204`: đánh dấu mọi thông báo hiện có là đã đọc. Frontend gọi khi mở chuông.
@@ -550,5 +581,8 @@ Envelope `seq: null`, `meetingId: null`, `data: { notification }`. Gửi tới `
 | `POST .../invitations/accept`, hoặc nhập mã khi đã được mời | HOST đã mời — `INVITE_ACCEPTED` |
 | `DELETE /rooms/:roomId/members/:userId` | người bị kick — `KICKED` |
 | `POST /rooms/:roomId/dissolve` | mọi thành viên — `ROOM_DISSOLVED` |
+| `POST /rooms/:roomId/schedules` | mọi thành viên — `MEETING_SCHEDULED` `[phát triển thêm]` (ADR-046) |
+| `DELETE /schedules/:scheduleId` | mọi thành viên — `MEETING_SCHEDULE_CANCELLED` `[phát triển thêm]` |
+| Job mỗi phút: lịch bắt đầu trong 15 phút tới | mọi thành viên **kể cả HOST** — `MEETING_REMINDER` `[phát triển thêm]` |
 
 Lỗi khi lưu hoặc phát thông báo chỉ ghi log, không làm REST gốc thất bại.

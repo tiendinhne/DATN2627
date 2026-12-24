@@ -1,10 +1,17 @@
 "use client";
 
-import { CalendarDays, MessageSquare, MoreHorizontal, PanelsTopLeft, Users, Video } from "lucide-react";
-import { useState } from "react";
+import { CalendarDays, CalendarPlus, MessageSquare, MoreHorizontal, PanelsTopLeft, Users, Video } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { Meeting } from "@/types";
+import type { MeetingSchedule } from "@/types/backend";
+import { listRoomSchedules } from "@/services/meeting.service";
+import { ScheduleList, ScheduleMeetingDialog } from "./MeetingSchedules";
 
 interface MeetingsTabProps {
+  // Dùng cho khối lịch hẹn họp
+  token: string;
+  roomId: string;
+  roomName: string;
   meetings?: Meeting[];
   onMeeting: (meetingId?: string) => void;
   // Buổi đã kết thúc: mở bảng vẽ đã lưu ở chế độ chỉ xem
@@ -23,6 +30,9 @@ const END_REASON_LABEL: Record<string, string> = {
 };
 
 export function MeetingsTab({
+  token,
+  roomId,
+  roomName,
   meetings: propMeetings,
   onMeeting,
   onReview,
@@ -37,7 +47,47 @@ export function MeetingsTab({
   const activeMeeting = displayMeetings.find((m) => m.status === "Live");
   const historyMeetings = displayMeetings.filter((m) => m.id !== activeMeeting?.id);
 
+  // Lịch hẹn họp của phòng; tăng scheduleKey → tải lại sau khi hẹn / huỷ
+  const [schedules, setSchedules] = useState<MeetingSchedule[]>([]);
+  const [scheduleKey, setScheduleKey] = useState(0);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+
+  useEffect(() => {
+    listRoomSchedules(token, roomId)
+      .then((res) => setSchedules(res.items))
+      .catch((err) => console.error("Lỗi tải lịch họp:", err));
+  }, [token, roomId, scheduleKey]);
+
   return (
+    <>
+    <section className="meetings-panel">
+      <div className="section-heading">
+        <div>
+          <h2>Lịch hẹn</h2>
+          <p>Các cuộc họp đã lên lịch của phòng</p>
+        </div>
+        {isHost && (
+          <button className="button secondary" onClick={() => setScheduleOpen(true)} type="button">
+            <CalendarPlus size={16} /> Hẹn lịch
+          </button>
+        )}
+      </div>
+      <ScheduleList
+        token={token}
+        schedules={schedules}
+        canCancel={() => Boolean(isHost)}
+        onChanged={() => setScheduleKey((key) => key + 1)}
+      />
+      {scheduleOpen && (
+        <ScheduleMeetingDialog
+          token={token}
+          rooms={[{ id: roomId, name: roomName }]}
+          onClose={() => setScheduleOpen(false)}
+          onCreated={() => setScheduleKey((key) => key + 1)}
+        />
+      )}
+    </section>
+
     <section className="panel-card room-meetings-card">
       <div className="section-heading">
         <div>
@@ -171,6 +221,7 @@ export function MeetingsTab({
         </div>
       )}
     </section>
+    </>
   );
 }
 

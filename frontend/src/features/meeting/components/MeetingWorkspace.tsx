@@ -116,6 +116,12 @@ function LiveMeetingContent({
   // Giơ tay + cảm xúc (spec reaction §4) — WhiteboardCanvas báo lên, giống AI
   const [live, setLive] = useState<MeetingLive | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // Chấm đỏ "có tin nhắn mới": bật khi có tin của người khác lúc khung chat đang không hiện
+  const [hasUnreadChat, setHasUnreadChat] = useState(false);
+  const chatVisible = panelOpen && sideTab === "chat";
+  useEffect(() => {
+    if (chatVisible) setHasUnreadChat(false);
+  }, [chatVisible]);
   const [panelWidth, setPanelWidth] = useState(278);
   const [railWidth, setRailWidth] = useState(150);
   const [endConfirm, setEndConfirm] = useState(false);
@@ -359,10 +365,12 @@ function LiveMeetingContent({
           )}
         </main>
 
-        {panelOpen && (
-          <aside
+        {/* Panel luôn render (đóng thì ẩn) để MeetingChat giữ kết nối, biết khi có tin mới */}
+        <aside
             className="meeting-panel"
-            style={{ "--panel-w": `${panelWidth}px` } as React.CSSProperties}
+            style={
+              { "--panel-w": `${panelWidth}px`, display: panelOpen ? undefined : "none" } as React.CSSProperties
+            }
           >
             {/* Kéo cạnh trái để đổi độ rộng, giới hạn 278px → 45% màn hình (tối đa 560px) */}
             <div
@@ -385,7 +393,10 @@ function LiveMeetingContent({
                 aria-label="Trò chuyện"
                 type="button"
               >
-                <MessageSquare size={16} />
+                <span className="unread-icon">
+                  <MessageSquare size={16} />
+                  {hasUnreadChat && <span className="unread-icon-dot" aria-label="Có tin nhắn mới" />}
+                </span>
               </button>
               <button
                 className={sideTab === "people" ? "active" : ""}
@@ -414,26 +425,28 @@ function LiveMeetingContent({
               </button>
             </div>
 
-            {sideTab === "chat" ? (
+            {/* Chat luôn mounted (ở tab khác thì ẩn); "contents" để không thêm khung bọc làm lệch layout */}
+            <div style={{ display: sideTab === "chat" ? "contents" : "none" }}>
               <MeetingChat
                 roomId={meetingData.meeting.roomId}
                 meetingId={meetingData.meeting.id}
                 token={accessToken}
                 currentUserId={currentUserId}
+                onIncoming={() => {
+                  if (!chatVisible) setHasUnreadChat(true);
+                }}
               />
-            ) : sideTab === "ai" ? (
-              <AIPanel ai={wbAi} />
-            ) : (
-              <LiveParticipantPanel isHost={isHost} />
-            )}
+            </div>
+            {sideTab === "ai" && <AIPanel ai={wbAi} />}
+            {sideTab === "people" && <LiveParticipantPanel isHost={isHost} />}
           </aside>
-        )}
       </div>
 
       <LiveMeetingControls
         live={live}
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
+        hasUnreadChat={hasUnreadChat}
         onOpenChat={() => {
           setPanelOpen(true);
           setSideTab("chat");

@@ -636,3 +636,50 @@ describe('listMessages around a match', () => {
     ]);
   });
 });
+
+// Tab Tài liệu [phát triển thêm]: lọc tin theo kind (ảnh / file / link) + tìm theo tên file
+describe('listMessages theo kind (tab Tài liệu)', () => {
+  it('kind=link → chỉ lấy tin có http(s):// trong nội dung', async () => {
+    const { service, messageModel } = build();
+
+    await service.listMessages(userId, roomId, { limit: 30, kind: 'link' });
+
+    expect(messageModel.find.mock.calls[0][0].content).toEqual({ $regex: 'https?://', $options: 'i' });
+  });
+
+  it('kind=image → lọc file ảnh của phòng (đã upload xong), lấy tin có fileId thuộc danh sách', async () => {
+    const { service, messageModel, fileModel } = build();
+    const imageId = new Types.ObjectId();
+    (fileModel as any).find = vi.fn(() => query([{ _id: imageId }]));
+
+    await service.listMessages(userId, roomId, { limit: 30, kind: 'image' });
+
+    const fileFilter = (fileModel as any).find.mock.calls[0][0];
+    expect(String(fileFilter.roomId)).toBe(roomId);
+    expect(fileFilter.status).toBe(FileStatus.READY);
+    expect(fileFilter.mimeType).toEqual({ $regex: '^image/' });
+    expect(messageModel.find.mock.calls[0][0].fileId).toEqual({ $in: [imageId] });
+  });
+
+  it('kind=file + q → file không phải ảnh, tên chứa q (không phân biệt hoa thường, escape ký tự regex)', async () => {
+    const { service, fileModel } = build();
+    (fileModel as any).find = vi.fn(() => query([]));
+
+    await service.listMessages(userId, roomId, { limit: 30, kind: 'file', q: 'báo cáo (v2)' });
+
+    const fileFilter = (fileModel as any).find.mock.calls[0][0];
+    expect(fileFilter.mimeType).toEqual({ $not: /^image\// });
+    expect(fileFilter.originalName).toEqual({ $regex: 'báo cáo \\(v2\\)', $options: 'i' });
+  });
+
+  it('q không đi kèm kind=image|file → 400', async () => {
+    const { service } = build();
+
+    await expect(
+      service.listMessages(userId, roomId, { limit: 30, kind: 'link', q: 'abc' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.listMessages(userId, roomId, { limit: 30, q: 'abc' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+});

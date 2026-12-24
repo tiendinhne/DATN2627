@@ -64,4 +64,8 @@ export enum NotificationType {
   JOIN_DECLINED = 'JOIN_DECLINED',
   INVITED = 'INVITED',
   INVITE_ACCEPTED = 'INVITE_ACCEPTED',
+  // Lịch hẹn họp [phát triển thêm] (ADR-046): hẹn mới / huỷ / nhắc trước giờ họp
+  MEETING_SCHEDULED = 'MEETING_SCHEDULED',
+  MEETING_SCHEDULE_CANCELLED = 'MEETING_SCHEDULE_CANCELLED',
+  MEETING_REMINDER = 'MEETING_REMINDER',
 }
