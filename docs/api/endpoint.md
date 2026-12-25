@@ -34,13 +34,16 @@ Request đặt / gửi cookie phải có `credentials: 'include'` (CORS đã b�
 
 ### POST /auth/register
 Body: `{ email, username (3–30, chữ / số / _), displayName (1–20), password (≥ 6) }`.
-- `201`: `{ accessToken, user }` + `Set-Cookie: refresh_token=…`.
+- `201`: `{ activationRequired: true, emailSent }`, **không** có token / cookie. Tài khoản chưa kích hoạt, link `/login?activate=<token>` (15 phút) được gửi qua email (ADR-048). `emailSent: false` = tài khoản đã tạo nhưng gửi email lỗi → đăng nhập để gửi lại.
+- `201` khi backend chưa cấu hình Brevo: `{ accessToken, user }` + `Set-Cookie: refresh_token=…`, tài khoản dùng được ngay.
 - `400`: validate sai, email hoặc username đã dùng.
 
 ### POST /auth/login
-Body: `{ identifier, password }` — `identifier` là email hoặc username.
-- `201`: `{ accessToken, user }` + `Set-Cookie: refresh_token=…`.
+Body: `{ identifier, password, activationToken? }` — `identifier` là email hoặc username; `activationToken` (64 ký tự hex) lấy từ link kích hoạt trong email.
+- `201`: `{ accessToken, user }` + `Set-Cookie: refresh_token=…`. Tài khoản chưa kích hoạt mà `activationToken` đúng → kích hoạt luôn.
+- `400`: `activationToken` sai định dạng.
 - `401`: sai tài khoản / mật khẩu.
+- `403`: đúng mật khẩu nhưng tài khoản chưa kích hoạt, và thiếu / sai `activationToken`. Link cũ còn hạn → nhắc mở email; đã hết hạn → tự gửi link mới.
 
 ### POST /auth/refresh
 Không body; đọc cookie `refresh_token`. Frontend gọi khi tải trang và trước khi access token hết hạn 60 giây.
@@ -89,7 +92,7 @@ Yêu cầu gửi liên kết đặt lại mật khẩu qua email.
 | token | string | 64 ký tự hex |
 | newPassword | string | ≥ 6 ký tự |
 
-- `204`: token hợp lệ đã đổi mật khẩu, token reset bị đánh dấu đã dùng, mọi refresh token đăng nhập bị thu hồi.
+- `204`: token hợp lệ đã đổi mật khẩu, token reset bị đánh dấu đã dùng, mọi refresh token đăng nhập bị thu hồi. Tài khoản chưa kích hoạt → kích hoạt luôn (đã chứng minh sở hữu email).
 - `400`: token sai định dạng / hết hạn / đã dùng; mật khẩu mới không hợp lệ.
 
 Reset token chỉ lưu hash trong Mongo collection `password_reset_tokens`, hết hạn sau 15 phút. Dùng một lần bằng atomic update `{ tokenHash, usedAt: null, expiresAt > now }`.

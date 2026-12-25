@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import * as crypto from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -26,6 +26,7 @@ const user = {
   displayName: 'A',
   avatarUrl: null,
   providers: ['local'],
+  isActivated: true,
 };
 
 // Bản ghi refresh_tokens trong Mongo
@@ -44,6 +45,11 @@ function tokenDoc(overrides: Record<string, unknown> = {}) {
 function build(doc: unknown = tokenDoc(), claimed: unknown = { _id: 'x' }) {
   const usersService = {
     findByEmail: vi.fn().mockResolvedValue(null),
+    findByUsername: vi.fn().mockResolvedValue(null),
+    findByGoogleId: vi.fn().mockResolvedValue(null),
+    createLocalUser: vi.fn(async (data) => ({ ...user, ...data })),
+    activate: vi.fn().mockResolvedValue(undefined),
+    linkGoogleAccount: vi.fn().mockResolvedValue(user),
     findById: vi.fn().mockResolvedValue(user),
     findByIdWithPassword: vi.fn().mockResolvedValue(user),
     setPassword: vi.fn().mockResolvedValue(undefined),
@@ -65,7 +71,18 @@ function build(doc: unknown = tokenDoc(), claimed: unknown = { _id: 'x' }) {
     updateMany: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
     findOneAndUpdate: vi.fn().mockResolvedValue({ _id: 'reset-1' }),
   };
-  const passwordResetMail = { sendResetLink: vi.fn().mockResolvedValue(undefined) };
+  const passwordResetMail = {
+    isConfigured: vi.fn(() => true),
+    sendResetLink: vi.fn().mockResolvedValue(undefined),
+    sendActivationLink: vi.fn().mockResolvedValue(undefined),
+  };
+  // Redis giả có lưu thật: kiểm được token còn hay đã bị xoá
+  const redisData = new Map<string, string>();
+  const redis = {
+    get: vi.fn(async (key: string) => redisData.get(key) ?? null),
+    set: vi.fn(async (key: string, value: string, _ttl?: number) => void redisData.set(key, value)),
+    del: vi.fn(async (key: string) => Number(redisData.delete(key))),
+  };
   const fileModel = {
     create: vi.fn().mockResolvedValue({ _id: new Types.ObjectId(), storageKey: 'chat/avatars/test' }),
     findOne: q(null),
@@ -83,9 +100,9 @@ function build(doc: unknown = tokenDoc(), claimed: unknown = { _id: 'x' }) {
     passwordResetMail as any,
     fileModel as any,
     storage as any,
-    { del: vi.fn() } as any, // redis
+    redis as any,
   );
-  return { service, usersService, jwtService, refreshTokenModel, passwordResetModel, passwordResetMail, fileModel, storage };
+  return { service, usersService, jwtService, refreshTokenModel, passwordResetModel, passwordResetMail, fileModel, storage, redis, redisData };
 }
 
 describe('AuthService.avatar', () => {
@@ -373,6 +390,107 @@ describe('AuthService.changePassword', () => {
     await expect(
       service.changePassword(userId.toString(), { newPassword: 'new-pass' }, rawToken),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+});
+
+describe('AuthService — kích hoạt tài khoản', () => {
+  const dto = { email: 'a@test.com', username: 'a', displayName: 'A', password: '123456' };
+  const inactive = { ...user, isActivated: false } as any;
+  const key = `auth:activation:${userId}`;
+
+  it('đăng ký → tạo tài khoản chưa kích hoạt, gửi link, không cấp phiên', async () => {
+    const { service, usersService, passwordResetMail, refreshTokenModel, redis } = build();
+
+    await expect(service.register(dto)).resolves.toEqual({
+      activationRequired: true,
+      emailSent: true,
+      refreshToken: null,
+    });
+
+    expect(usersService.createLocalUser).toHaveBeenCalledWith(expect.objectContaining({ isActivated: false }));
+    const [email, token] = passwordResetMail.sendActivationLink.mock.calls[0];
+    expect(email).toBe('a@test.com');
+    // Redis chỉ giữ hash, tự hết hạn sau 15 phút
+    expect(redis.set).toHaveBeenCalledWith(key, sha256(token), 15 * 60);
+    expect(refreshTokenModel.create).not.toHaveBeenCalled();
+  });
+
+  it('chưa cấu hình gửi email → tài khoản dùng được ngay, cấp phiên như cũ', async () => {
+    const { service, usersService, passwordResetMail } = build();
+    passwordResetMail.isConfigured.mockReturnValue(false);
+
+    await expect(service.register(dto)).resolves.toMatchObject({
+      accessToken: 'access.jwt',
+      refreshToken: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
+
+    expect(usersService.createLocalUser).toHaveBeenCalledWith(expect.objectContaining({ isActivated: true }));
+    expect(passwordResetMail.sendActivationLink).not.toHaveBeenCalled();
+  });
+
+  it('gửi email lỗi → báo emailSent false và xoá token, lần đăng nhập sau gửi lại ngay', async () => {
+    const { service, passwordResetMail, redisData } = build();
+    passwordResetMail.sendActivationLink.mockRejectedValueOnce(new Error('HTTP 500'));
+
+    await expect(service.register(dto)).resolves.toMatchObject({ emailSent: false });
+    expect(redisData.has(key)).toBe(false);
+
+    await expect(service.login(inactive)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(passwordResetMail.sendActivationLink).toHaveBeenCalledTimes(2);
+    expect(redisData.has(key)).toBe(true);
+  });
+
+  it('đăng nhập kèm đúng token → kích hoạt, xoá token, cấp phiên', async () => {
+    const { service, usersService, redisData } = build();
+    const token = 'e'.repeat(64);
+    redisData.set(key, sha256(token));
+
+    await expect(service.login(inactive, token)).resolves.toMatchObject({ accessToken: 'access.jwt' });
+
+    expect(usersService.activate).toHaveBeenCalledWith(userId.toString());
+    expect(redisData.has(key)).toBe(false);
+  });
+
+  it.each([
+    ['không kèm token', undefined],
+    ['kèm token sai', 'f'.repeat(64)],
+  ])('link còn hạn, đăng nhập %s → 403, không kích hoạt, không gửi thêm email', async (_case, token) => {
+    const { service, usersService, passwordResetMail, refreshTokenModel, redisData } = build();
+    redisData.set(key, sha256('e'.repeat(64)));
+
+    await expect(service.login(inactive, token)).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(usersService.activate).not.toHaveBeenCalled();
+    expect(passwordResetMail.sendActivationLink).not.toHaveBeenCalled();
+    expect(refreshTokenModel.create).not.toHaveBeenCalled();
+  });
+
+  it('link hết hạn → 403 và gửi link mới, token cũ không dùng được', async () => {
+    const { service, usersService, passwordResetMail } = build();
+
+    await expect(service.login(inactive, 'e'.repeat(64))).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(usersService.activate).not.toHaveBeenCalled();
+    expect(passwordResetMail.sendActivationLink).toHaveBeenCalledOnce();
+  });
+
+  it('tài khoản đã kích hoạt bấm lại link cũ → đăng nhập bình thường', async () => {
+    const { service, usersService } = build();
+
+    await expect(service.login(user as any, 'e'.repeat(64))).resolves.toMatchObject({ accessToken: 'access.jwt' });
+    expect(usersService.activate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['chưa kích hoạt → bỏ mật khẩu cũ', false, true],
+    ['đã kích hoạt → giữ mật khẩu', true, false],
+  ])('Google trùng email với tài khoản %s', async (_case, isActivated, dropPassword) => {
+    const { service, usersService } = build();
+    usersService.findByEmail.mockResolvedValue({ ...user, id: userId.toString(), isActivated });
+
+    await service.validateGoogleUser({ googleId: 'g1', email: 'a@test.com', displayName: 'A', avatarUrl: 'pic' });
+
+    expect(usersService.linkGoogleAccount).toHaveBeenCalledWith(userId.toString(), 'g1', 'pic', dropPassword);
   });
 });
 
