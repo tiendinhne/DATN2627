@@ -40,6 +40,9 @@ import { StartMeetingDialog } from "./StartMeetingDialog";
 
 const tabs = ["Tổng quan", "Trò chuyện", "Cuộc họp", "Tài liệu", "Thành viên"];
 
+// Điện thoại / máy tính bảng: tab mới hay bị kẹt ở about:blank → vào cuộc họp ngay trong tab hiện tại
+const isTouchDevice = () => window.matchMedia("(pointer: coarse)").matches;
+
 interface RoomViewProps {
   roomId: string;
   onNavigate?: (page: string) => void;
@@ -324,7 +327,7 @@ export function RoomView({
 
     if (token && roomId && backendRoom) {
       // Mở tab trống NGAY lúc bấm (trước await) — mở sau khi gọi API thì trình duyệt hay chặn popup
-      const meetingTab = window.open("", "_blank");
+      const meetingTab = isTouchDevice() ? null : window.open("", "_blank");
       try {
         const newMeeting = await startMeeting(token, roomId, meetingTitle);
         // Host đã xem trước trong hộp thoại → truyền lựa chọn qua URL để trang meeting vào thẳng, không hiện PreJoin lần 2
@@ -341,7 +344,7 @@ export function RoomView({
           meetingTab.name = `meeting-${newMeeting.id}`;
           meetingTab.location.href = url;
         } else {
-          router.push(url); // trình duyệt vẫn chặn tab mới → mở ngay tab này như cũ
+          router.push(url); // thiết bị cảm ứng hoặc trình duyệt chặn tab mới → mở ngay tab này
         }
         return;
       } catch (err) {
@@ -363,9 +366,9 @@ export function RoomView({
   // không mở tab thứ 2 (LiveKit sẽ đá 1 tab vì trùng user) và không tải lại tab đang họp
   const openMeetingTab = (meetingId: string) => {
     const url = `/meetings/${meetingId}?roomId=${encodeURIComponent(roomId)}`;
-    const tab = window.open("", `meeting-${meetingId}`);
+    const tab = isTouchDevice() ? null : window.open("", `meeting-${meetingId}`);
     if (!tab) {
-      router.push(url); // trình duyệt chặn tab mới → mở ngay tab này như cũ
+      router.push(url); // thiết bị cảm ứng hoặc trình duyệt chặn tab mới → mở ngay tab này
       return;
     }
     // Tab mới tạo còn trống → mới điều hướng; tab đã có buổi học thì chỉ đưa lên trước
