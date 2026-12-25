@@ -160,10 +160,7 @@ export function MeetingsTab({
                 <small>{meeting.duration}</small>
               </p>
               <span>
-                <Users size={15} />{" "}
-                {meeting.totalParticipants !== undefined
-                  ? `${meeting.peakParticipants || 1}/${meeting.totalParticipants}`
-                  : meeting.participants}
+                <Users size={15} /> {meeting.participants}
               </span>
               <span className={`status-pill ${meeting.status.toLowerCase()}`}>
                 {meeting.status === "Live"

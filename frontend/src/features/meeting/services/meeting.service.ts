@@ -50,10 +50,9 @@ export function mapBackendMeeting(m: BackendMeeting): Meeting {
     date: isToday ? "Hôm nay" : dateObj.toLocaleDateString("vi-VN"),
     time: dateObj.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
     duration: m.durationSeconds ? formatDuration(m.durationSeconds) : (m.status === "ACTIVE" ? "Đang diễn ra" : "0 phút"),
-    participants: m.totalParticipants || 1,
+    // Đang diễn ra: số người đang có mặt (tổng chỉ được tính lúc kết thúc). Đã kết thúc: tổng số người đã tham gia
+    participants: m.status === "ACTIVE" ? (m.onlineParticipants ?? 0) : m.totalParticipants,
     status: m.status === "ACTIVE" ? "Live" : "Completed",
-    peakParticipants: m.peakParticipants,
-    totalParticipants: m.totalParticipants,
     endReason: m.endReason,
     startedAt: m.startedAt,
     endedAt: m.endedAt,
