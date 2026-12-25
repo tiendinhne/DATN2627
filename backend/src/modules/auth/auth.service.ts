@@ -1,8 +1,10 @@
 import {
   BadRequestException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -47,9 +49,13 @@ const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
 // Mỗi tài khoản được nhập sai mật khẩu 5 lần trong 15 phút (§16)
 const LOGIN_ATTEMPT_LIMIT = 5;
 const LOGIN_WINDOW_SECONDS = 15 * 60;
+// Link kích hoạt tài khoản sống 15 phút, bằng link đặt lại mật khẩu
+const ACTIVATION_TTL_SECONDS = 15 * 60;
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private usersService: UsersService,
     private jwtService: JwtService,
@@ -72,14 +78,21 @@ export class AuthService {
       throw new BadRequestException('Username đã được sử dụng');
     }
 
+    // Chưa cấu hình gửi email (vd stack benchmark) → không gửi được link → cho dùng ngay
+    const needsActivation = this.passwordResetMail.isConfigured();
     const hashedPassword = await bcrypt.hash(dto.password, 10);
     const user = await this.usersService.createLocalUser({
       email: dto.email,
       username: dto.username,
       displayName: dto.displayName,
       password: hashedPassword,
+      isActivated: !needsActivation,
     });
 
+    // refreshToken null → controller không đặt cookie: phải kích hoạt rồi mới đăng nhập được
+    if (needsActivation) {
+      return { activationRequired: true, emailSent: await this.sendActivation(user), refreshToken: null };
+    }
     return this.buildAuthResponse(user);
   }
 
@@ -113,8 +126,50 @@ export class AuthService {
     return user;
   }
 
-  async login(user: UserDocument) {
+  // Mật khẩu / Google đã được strategy kiểm. activationToken có khi mở link kích hoạt trong email
+  async login(user: UserDocument, activationToken?: string) {
+    if (!user.isActivated) {
+      await this.activate(user, activationToken);
+    }
     return this.buildAuthResponse(user);
+  }
+
+  // Token khớp → kích hoạt. Không khớp → 403; link cũ hết hạn thì gửi link mới (tối đa 1 email / 15 phút)
+  private async activate(user: UserDocument, token?: string) {
+    const userId = this.getUserId(user);
+    const savedHash = await this.redis.get(this.activationKey(userId));
+    if (token && savedHash === this.hashToken(token)) {
+      await this.usersService.activate(userId);
+      await this.redis.del(this.activationKey(userId));
+      return;
+    }
+
+    if (savedHash) {
+      throw new ForbiddenException(
+        'Tài khoản chưa được kích hoạt. Hãy mở liên kết trong email mới nhất chúng tôi đã gửi',
+      );
+    }
+    throw new ForbiddenException(
+      (await this.sendActivation(user))
+        ? 'Tài khoản chưa được kích hoạt. Liên kết kích hoạt mới đã được gửi đến email của bạn'
+        : 'Tài khoản chưa được kích hoạt và chưa gửi được email. Vui lòng đăng nhập lại sau ít phút',
+    );
+  }
+
+  // Lưu hash token ở Redis (dùng chung mọi backend) rồi gửi link. Trả false nếu gửi email lỗi
+  private async sendActivation(user: UserDocument): Promise<boolean> {
+    const key = this.activationKey(this.getUserId(user));
+    const { token, tokenHash } = this.newRefreshToken();
+    await this.redis.set(key, tokenHash, ACTIVATION_TTL_SECONDS);
+    try {
+      await this.passwordResetMail.sendActivationLink(user.email, token);
+      return true;
+    } catch (err) {
+      // Xoá token để lần đăng nhập sau gửi lại ngay, không phải chờ hết 15 phút
+      await this.redis.del(key);
+      this.logger.error(`Gửi email kích hoạt thất bại: ${err instanceof Error ? err.message : err}`);
+      return false;
+    }
   }
 
   async updateProfile(userId: string, displayName: string) {
@@ -256,6 +311,7 @@ export class AuthService {
         existingByEmail.id,
         data.googleId,
         data.avatarUrl,
+        !existingByEmail.isActivated, // chưa kích hoạt → bỏ mật khẩu cũ
       );
     }
 
@@ -485,6 +541,10 @@ export class AuthService {
 
   private loginAttemptKey(userId: string): string {
     return `ratelimit:login:${userId}`;
+  }
+
+  private activationKey(userId: string): string {
+    return `auth:activation:${userId}`;
   }
 
   private hashToken(token: string): string {

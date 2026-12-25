@@ -43,6 +43,24 @@ describe('BrevoPasswordResetMailAdapter', () => {
     );
   });
 
+  it('gửi email kích hoạt với link mở trang đăng nhập', async () => {
+    const { adapter, fetchMock } = build();
+
+    await adapter.sendActivationLink('student@example.com', 'b'.repeat(64));
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.to).toEqual([{ email: 'student@example.com' }]);
+    expect(body.subject).toBe('Kích hoạt tài khoản RusSra');
+    expect(body.htmlContent).toContain('https://app.example.com/login?activate=' + 'b'.repeat(64));
+    expect(body.htmlContent).toContain('15 phút');
+  });
+
+  it('isConfigured: chỉ true khi có đủ API key và sender', () => {
+    expect(build().adapter.isConfigured()).toBe(true);
+    expect(build(201, { ...configValues, BREVO_API_KEY: '' }).adapter.isConfigured()).toBe(false);
+    expect(build(201, { ...configValues, BREVO_SENDER_EMAIL: '' }).adapter.isConfigured()).toBe(false);
+  });
+
   it('thiếu API key hoặc sender thì báo lỗi và không gọi API', async () => {
     const { adapter, fetchMock } = build(201, {
       BREVO_API_KEY: '',

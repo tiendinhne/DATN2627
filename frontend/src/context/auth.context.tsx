@@ -12,6 +12,13 @@ export interface User {
   avatarUrl?: string;
 }
 
+// Kết quả đăng ký. activationRequired: chưa có phiên, phải mở link trong email rồi đăng nhập.
+// emailSent false: backend chưa gửi được email (đăng nhập lại để gửi lại)
+export interface RegisterResult {
+  activationRequired?: boolean;
+  emailSent?: boolean;
+}
+
 export interface AuthContextType {
   user: User | null;
   token: string | null;
@@ -20,8 +27,8 @@ export interface AuthContextType {
   loggedOut: boolean;
   updateDisplayName: (displayName: string) => Promise<void>;
   updateAvatar: (file: File) => Promise<void>;
-  login: (identifier: string, password: string) => Promise<void>;
-  register: (email: string, username: string, displayName: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string, activationToken?: string) => Promise<void>;
+  register: (email: string, username: string, displayName: string, password: string) => Promise<RegisterResult>;
   logout: () => Promise<void>;
   loginWithGoogle: () => void;
 }
@@ -175,12 +182,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [token, applySession]);
 
-  const login = async (identifier: string, password: string) => {
+  const login = async (identifier: string, password: string, activationToken?: string) => {
     const res = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include', // nhận cookie refresh
-      body: JSON.stringify({ identifier, password }),
+      body: JSON.stringify({ identifier, password, activationToken }), // undefined → JSON bỏ qua field
     });
     if (!res.ok) {
       const error = await res.json().catch(() => ({}));
@@ -193,7 +200,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoggedOut(false);
   };
 
-  const register = async (email: string, username: string, displayName: string, password: string) => {
+  const register = async (
+    email: string,
+    username: string,
+    displayName: string,
+    password: string,
+  ): Promise<RegisterResult> => {
     const res = await fetch(`${API_URL}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -205,10 +217,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const message = Array.isArray(error.message) ? error.message.join(', ') : error.message;
       throw new Error(message || 'Đăng ký thất bại');
     }
-    const { accessToken, user } = await res.json();
+    const { activationRequired, emailSent, accessToken, user } = await res.json();
+    if (activationRequired) return { activationRequired, emailSent };
     setToken(accessToken);
     setUser(user);
     setLoggedOut(false);
+    return {};
   };
 
   // Backend thu hồi refresh token + xoá cookie (JS không xoá được cookie httpOnly).
