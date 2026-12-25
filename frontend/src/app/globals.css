@@ -1761,7 +1761,7 @@ button.brand {
     auto-fit,
     minmax(min(100%, max(calc(25% - 6px), 220px)), 1fr)
   );
-  grid-auto-rows: minmax(120px, auto);
+  grid-auto-rows: max-content; /* hàng cao đúng bằng ô, thiếu chỗ thì cuộn dọc chứ không chồng ô */
   align-content: space-evenly;
   gap: 8px;
   overflow: auto;
@@ -5547,6 +5547,11 @@ button.brand {
   /* Panel neo theo .meeting-body (nằm giữa header/banner và thanh điều khiển) thay vì số px cứng */
   .meeting-body {
     position: relative
+  }
+
+  /* Ẩn cả rail ≤3 người (.few có display: flex nên phải ghi rõ mới ẩn được) */
+  .video-rail.few {
+    display: none
   }
 
   /* Panel mở thì chừa chỗ bên phải để meeting-stage co lại, không bị panel che (khớp width panel 250px) */
