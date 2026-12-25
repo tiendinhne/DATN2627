@@ -57,6 +57,11 @@ export function DashboardView({
   // Tăng mỗi khi có phòng thay đổi (room:changed / room:access_revoked) → 2 effect dưới tải lại
   const roomEventsKey = useRoomEventsKey(token);
 
+  // Nhớ trang vừa xem → nút "Quay lại" trong phòng về đúng trang này
+  useEffect(() => {
+    sessionStorage.setItem("roomBackTo", "/dashboard");
+  }, []);
+
   // Load danh sách phòng thật từ backend
   useEffect(() => {
     if (!token) return;
