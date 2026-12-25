@@ -38,6 +38,11 @@ export function RoomListView() {
   // Tăng mỗi khi có phòng thay đổi (room:changed / room:access_revoked) → tải lại danh sách
   const roomEventsKey = useRoomEventsKey(token);
 
+  // Nhớ trang vừa xem → nút "Quay lại" trong phòng về đúng trang này
+  useEffect(() => {
+    sessionStorage.setItem("roomBackTo", "/rooms");
+  }, []);
+
   useEffect(() => {
     // Chưa đăng nhập thì AppShell đã chuyển về /login
     if (isAuthLoading || !token) return;

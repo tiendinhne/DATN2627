@@ -107,11 +107,13 @@ export function RoomView({
       router.push("/dashboard");
     }
   };
-  const navigateToRooms = () => {
-    if (onNavigate) {
-      onNavigate("rooms");
-    } else {
+
+  // Nút "Quay lại": về Tổng quan hoặc danh sách phòng, tuỳ trang nào vừa xem trước khi vào phòng
+  const handleBack = () => {
+    if (sessionStorage.getItem("roomBackTo") === "/rooms") {
       router.push("/rooms");
+    } else {
+      handleBackToDashboard();
     }
   };
 
@@ -513,7 +515,7 @@ export function RoomView({
         onSettings={() => setDialog("settings")}
         onDelete={() => setDialog("delete")}
         onLeave={() => setDialog("leave")}
-        onBack={navigateToRooms}
+        onBack={handleBack}
       />
 
       <nav className="tabs">
