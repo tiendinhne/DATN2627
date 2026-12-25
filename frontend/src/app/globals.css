@@ -29,6 +29,16 @@ button {
   cursor: pointer;
 }
 
+/* Luôn chừa chỗ cho thanh cuộn → chuyển trang không bị dịch ngang (chỉ trang có menu, không gồm meeting) */
+html:has(.app-shell) {
+  scrollbar-gutter: stable;
+}
+
+/* Khe chừa lấy màu nền của html → nền tối thì đổi theo, không thành vệt sáng */
+html:has(.app-shell.dark-app) {
+  background: #171b24;
+}
+
 .app-shell {
   min-height: 100vh;
   display: flex;
@@ -2079,6 +2089,23 @@ button.brand {
   line-height: 1.5
 }
 
+/* Chat trong meeting: bong bóng rộng tối đa 80% khung chat.
+   Khung bọc phải giãn hết hàng, nếu không 80% tính theo chính nội dung → tin ngắn cũng bị xuống dòng */
+.meeting-panel .message > div {
+  min-width: 0;
+  flex: 1
+}
+
+.meeting-panel .message .room-message-bubble {
+  max-width: 80%
+}
+
+/* Ảnh / tệp đính kèm co theo bong bóng, không tràn ra ngoài (tên tệp dài thì cắt "...") */
+.meeting-panel .message .chat-file-attachment,
+.meeting-panel .message .chat-file-card {
+  max-width: 100%
+}
+
 .chat-message-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere
@@ -2170,7 +2197,7 @@ button.brand {
   background: #272d37
 }
 
-.chat-input input {
+.chat-input textarea {
   min-width: 0;
   flex: 1;
   border: 0;
@@ -2189,6 +2216,8 @@ button.brand {
 
 .chat-input .send {
   width: 34px;
+  height: 35px;
+  align-self: flex-end; /* ô nhập cao lên thì nút giữ nguyên cỡ, nằm ở dưới */
   border-radius: 9px;
   background: #5969df;
   color: white;
@@ -3595,7 +3624,8 @@ button.brand {
   margin-left: auto;
   border-radius: 11px 4px 11px 11px;
   background: #4d5bc4;
-  color: #eef0ff
+  color: #eef0ff;
+  text-align: left /* bong bóng nằm bên phải nhưng chữ nhiều dòng vẫn căn trái */
 }
 
 .room-message .room-message-bubble.file-only {
@@ -3688,7 +3718,7 @@ button.brand {
   padding: 14px 20px
 }
 
-.room-chat-input input {
+.room-chat-input textarea {
   min-width: 0;
   flex: 1;
   border: 1px solid #e1e4ec;
@@ -3700,7 +3730,7 @@ button.brand {
   font-size: 10px
 }
 
-.room-chat-input input:focus {
+.room-chat-input textarea:focus {
   border-color: #6976e8
 }
 
@@ -3719,12 +3749,12 @@ button.brand {
   border-color: #6976e8
 }
 
-.room-chat-compose input {
+.room-chat-compose textarea {
   border: 0;
   background: transparent
 }
 
-.room-chat-compose input:focus {
+.room-chat-compose textarea:focus {
   border-color: transparent
 }
 
@@ -5245,7 +5275,7 @@ button.brand {
 
 .dark-app .room-message-bubble,
 .dark-app .meeting-table-head,
-.dark-app .room-chat-input input {
+.dark-app .room-chat-input textarea {
   background: #292f39;
   color: #cdd3de
 }
@@ -5255,7 +5285,7 @@ button.brand {
   background: #292f39
 }
 
-.dark-app .room-chat-compose input {
+.dark-app .room-chat-compose textarea {
   background: transparent;
   color: #cdd3de
 }
@@ -5968,6 +5998,14 @@ button.brand {
 .room-chat-input,
 .chat-input {
   flex-wrap: wrap
+}
+
+/* Ô nhập nhiều dòng: tự cao theo nội dung, tối đa 120px rồi cuộn */
+.room-chat-input textarea,
+.chat-input textarea {
+  field-sizing: content;
+  max-height: 120px;
+  resize: none
 }
 
 .chat-file-attachment {
