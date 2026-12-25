@@ -2087,3 +2087,20 @@ Cập nhật lại các role * đọc file rule/role.md
 - Tắt camera (track vẫn còn) không bỏ ghim — vẫn hiện avatar như cũ.
 - **Kiểm:** frontend `npm run build` exit 0. Chưa thử trong buổi họp thật (cần 2 người + LiveKit).
 - **Commit:** chưa.
+
+## 2026-12-25 — Sửa mở cuộc họp trên điện thoại bị kẹt ở `about:blank`
+- **Lỗi (user báo, điện thoại thật):** bấm mở cuộc họp thì ra tab trống `about:blank`, không vào cuộc họp. Máy tính không bị.
+- **Chỗ gây lỗi:** `RoomView` mở tab trống trước rồi mới từ tab phòng chuyển tab đó sang `/meetings/:id` (làm từ 2026-12-13); trên điện thoại bước chuyển trang không có tác dụng. Chưa xác định chính xác vì sao trình duyệt điện thoại bỏ qua bước này (Firefox / Chrome iOS từng có báo lỗi tương tự: firefox-ios #2481, Bugzilla 1339912).
+- **Sửa (chỉ `RoomView.tsx`):** thiết bị cảm ứng (`matchMedia("(pointer: coarse)")`) không mở tab mới mà `router.push` vào cuộc họp ngay trong tab hiện tại, cho cả "Bắt đầu ngay" và "Tham gia cuộc họp". Rời cuộc họp thì về trang phòng (`handleBack` có sẵn). Máy tính vẫn mở tab mới. Đánh đổi: trên điện thoại, trang phòng không còn mở song song với cuộc họp.
+- **Kiểm (Playwright, Chromium giả lập Pixel 7, REST / socket mock):**
+
+  | Test | Trước sửa | Sau sửa |
+  |---|---|---|
+  | Điện thoại — Tham gia: vào ngay tab hiện tại, "Về phòng" thì về trang phòng | Fail | Pass |
+  | Điện thoại — Bắt đầu ngay: vào ngay tab hiện tại, giữ lựa chọn mic / camera | Fail | Pass |
+  | Điện thoại — Bắt đầu ngay mà API lỗi 409: ở lại trang phòng, báo lỗi | Pass | Pass |
+  | Máy tính — Bắt đầu ngay: vẫn mở tab mới | Pass | Pass |
+
+  `session-reconnect.spec.ts` 12/12 pass (lần chạy đầu 1 test fail do `next dev` biên dịch `/login` lần đầu mất 12,2 s, quá hạn chờ 10 s; chạy lại pass). `npx tsc --noEmit` exit 0, `next lint` sạch. File test của lần này không đưa vào repo theo yêu cầu.
+- **Chưa kiểm:** điện thoại thật; vào buổi họp thật có LiveKit. Giả lập không tái hiện được màn `about:blank`, chỉ xác nhận điện thoại không còn mở tab mới.
+- **Nhánh:** `fix/meeting-mobile`. **Commit:** chưa.
