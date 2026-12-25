@@ -83,6 +83,7 @@ function build(doc: unknown = tokenDoc(), claimed: unknown = { _id: 'x' }) {
     passwordResetMail as any,
     fileModel as any,
     storage as any,
+    { del: vi.fn() } as any, // redis
   );
   return { service, usersService, jwtService, refreshTokenModel, passwordResetModel, passwordResetMail, fileModel, storage };
 }

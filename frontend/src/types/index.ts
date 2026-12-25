@@ -18,8 +18,6 @@ export interface Meeting {
   duration: string;
   participants: number;
   status: "Live" | "Upcoming" | "Completed";
-  peakParticipants?: number;
-  totalParticipants?: number;
   endReason?: "HOST_ENDED" | "HOST_TIMEOUT" | "AUTO_EMPTY" | "ROOM_DISSOLVED" | null;
   startedAt?: string;
   endedAt?: string | null;

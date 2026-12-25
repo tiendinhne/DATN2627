@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -9,6 +11,7 @@ import { Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
+import { RedisService } from '../../common/services/redis.service.js';
 import { UsersService } from '../users/users.service.js';
 import { RefreshToken } from './schemas/refresh-token.schema.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -41,6 +44,9 @@ const ROTATION_GRACE_MS = 10_000;
 // Refresh token = 32 byte ngẫu nhiên dạng hex → kiểm định dạng trước khi đụng DB (ràng buộc 3)
 const REFRESH_TOKEN_FORMAT = /^[a-f0-9]{64}$/;
 const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
+// Mỗi tài khoản được nhập sai mật khẩu 5 lần trong 15 phút (§16)
+const LOGIN_ATTEMPT_LIMIT = 5;
+const LOGIN_WINDOW_SECONDS = 15 * 60;
 
 @Injectable()
 export class AuthService {
@@ -53,6 +59,7 @@ export class AuthService {
     @Inject(PASSWORD_RESET_MAIL) private passwordResetMail: PasswordResetMailPort,
     @InjectModel(File.name) private fileModel: Model<FileDocument>,
     @Inject(OBJECT_STORAGE_PORT) private storage: ObjectStoragePort,
+    private redis: RedisService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -85,8 +92,23 @@ export class AuthService {
       return null;
     }
 
+    // Đếm trong Redis TRƯỚC khi so mật khẩu: gửi nhiều request cùng lúc cũng không vượt được giới hạn
+    const key = this.loginAttemptKey(user._id.toString());
+    const attempts = await this.redis.incr(key);
+    if (attempts === 1) {
+      await this.redis.expire(key, LOGIN_WINDOW_SECONDS);
+    }
+    if (attempts > LOGIN_ATTEMPT_LIMIT) {
+      throw new HttpException(
+        'Bạn đã nhập sai quá nhiều lần, vui lòng thử lại sau 15 phút',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return null;
+
+    await this.redis.del(key); // đăng nhập đúng → đếm lại từ đầu
 
     return user;
   }
@@ -399,6 +421,7 @@ export class AuthService {
       .updateMany({ userId, usedAt: null }, { $set: { usedAt: new Date() } });
     await this.refreshTokenModel
       .updateMany({ userId, revokedAt: null }, { $set: { revokedAt: new Date() } });
+    await this.redis.del(this.loginAttemptKey(userId)); // đang bị khoá thì đăng nhập lại được ngay
   }
 
   async getPasswordResetTokenExpiry(token: string): Promise<Date | null> {
@@ -458,6 +481,10 @@ export class AuthService {
   private newRefreshToken() {
     const token = crypto.randomBytes(32).toString('hex');
     return { token, tokenHash: this.hashToken(token) };
+  }
+
+  private loginAttemptKey(userId: string): string {
+    return `ratelimit:login:${userId}`;
   }
 
   private hashToken(token: string): string {
