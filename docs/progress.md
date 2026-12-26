@@ -1,5 +1,15 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-26 — Kích hoạt tài khoản qua email sau khi đăng ký [phát sinh kỹ thuật]
+
+- **Đã làm:** nhánh `feat/account-activation` từ `dev` (`94fe05a`), chưa commit. Đăng ký không tự đăng nhập nữa; mở link trong email rồi đăng nhập là kích hoạt. Không thêm endpoint, không thêm collection. Chi tiết ở ADR-048 và `docs/api/endpoint.md` mục Auth.
+  - Backend: `users.isActivated`; `AuthService.register` / `login`; `LoginDto.activationToken`; port email thêm `isConfigured`, `sendActivationLink` (hai loại email dùng chung một khung HTML).
+  - Frontend: `RegisterForm` có màn hình "Kiểm tra hộp thư của bạn"; `LoginForm` đọc `?activate=` và gửi kèm khi đăng nhập.
+- **Quyết định lúc duyệt:** gắn Google vào tài khoản chưa kích hoạt thì bỏ luôn `local` khỏi `providers`, vì `hasPassword` tính từ `providers`; gửi email lỗi thì xoá token ở Redis để lần đăng nhập sau gửi lại ngay.
+- **Kiểm tra:** 19 test mới và 1 test cũ sửa lại, viết trước khi code: 15 trượt, 5 đạt sẵn (4 ca DTO, 1 ca tài khoản đã kích hoạt). Backend `npx vitest run` 570/570, lint và `npm run build` sạch; frontend `npm run build` sạch, Playwright 40/40 trên bản production. Chạy thật 12 kịch bản với 2 backend + Mongo + Redis (chặn lời gọi Brevo để đọc email): đăng ký ở backend A kích hoạt ở backend B, token sai / hết hạn, Brevo lỗi, tài khoản cũ không có `isActivated`, đặt lại mật khẩu, gắn Google. Thử cả luồng trên trình duyệt.
+- **Lệch khỏi tài liệu:** `DB_DESIGN.md` C.1 `users` chưa có `isActivated` (mục này đã thiếu sẵn `username`, `googleId`, `providers`) và Phần E chưa có key `auth:activation:{userId}`.
+- **Còn lại:** chưa thử với Brevo và Google OAuth thật. `tests/load/staging-session.mjs` không tự đăng ký được trên server có Brevo.
+
 ## 2026-12-24 — Sửa README và architecture.md cho khớp staging (trước khi gắn `v1.0.0`) [phát sinh kỹ thuật]
 
 - Code đã chốt ở `dev` `8e50e6d` / `staging-ec2` `304a033` (đang chạy trên EC2). Chỉ sửa tài liệu, không đổi code.
