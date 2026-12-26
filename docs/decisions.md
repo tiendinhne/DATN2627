@@ -349,3 +349,12 @@ Nếu mất `room_finished`, API bắt đầu hoặc vào buổi học vẫn ki�
 **Rejected because:** endpoint riêng lặp lại phân trang + quyền; thêm field vào `messages` phải migrate tin cũ; `$lookup` khó đọc hơn mà không cần ở quy mô đồ án.
 **Limitations:** `link` quét regex mọi tin của phòng (không dùng được index cho `content`). `$in` theo danh sách file của phòng — phòng có rất nhiều file thì danh sách dài. Mỗi ảnh nhỏ xin 1 presigned URL (như chat).
 **Status:** CONFIRMED (2026-12-24).
+
+## ADR-048 — Kích hoạt tài khoản qua email ngay trong bước đăng nhập `[phát sinh kỹ thuật]`
+**Decision:** Đăng ký tạo tài khoản `isActivated: false`, không cấp phiên, gửi email link `/login?activate=<token>`. `POST /auth/login` nhận thêm `activationToken`: đúng mật khẩu và đúng token → kích hoạt rồi cấp phiên; chưa kích hoạt → `403`. Hash token lưu ở Redis `auth:activation:{userId}`, TTL 15 phút; hết hạn thì lần đăng nhập sau tự gửi link mới, gửi email lỗi thì xoá token để gửi lại ngay. Đặt lại mật khẩu cũng kích hoạt tài khoản. Google trùng email với tài khoản chưa kích hoạt → kích hoạt, xoá mật khẩu và bỏ `local` khỏi `providers`. Chưa cấu hình Brevo → tài khoản dùng được ngay.
+**Reason:** Trước đây đăng ký không xác minh email, nên ai cũng tạo được tài khoản bằng email của người khác. Sau khi kích hoạt người dùng vẫn phải đăng nhập, nên gộp vào `POST /auth/login` không thêm bước nào và không cần API mới. Token ở Redis tự hết hạn, dùng chung mọi backend. Xoá mật khẩu khi gắn Google vì mật khẩu đó có thể do người khác đặt trước.
+**Truy vết:** đề cương §5.4 chỉ nêu "đăng ký, đăng nhập và quản lý tài khoản người dùng", không nêu kích hoạt.
+**Alternatives:** API kích hoạt và API gửi lại email riêng; collection token như `password_reset_tokens`; JWT làm token kích hoạt.
+**Rejected because:** API riêng thêm endpoint mà người dùng vẫn phải đăng nhập; collection thừa vì token chỉ sống 15 phút; JWT ký cùng `JWT_SECRET` sẽ bị `JwtStrategy` nhận như access token.
+**Limitations:** Đăng ký từ link mời `/join/<mã>` phải mở lại link sau khi kích hoạt. Tài khoản không bao giờ kích hoạt vẫn giữ email và username (chủ email lấy lại bằng "Quên mật khẩu"). Script `tests/load/*` chỉ tự đăng ký được khi backend không cấu hình Brevo.
+**Status:** CONFIRMED (2026-12-26). `isActivated` mặc định `true` nên tài khoản cũ không cần migration.

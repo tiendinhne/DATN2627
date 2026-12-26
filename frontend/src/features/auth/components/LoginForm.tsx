@@ -4,7 +4,7 @@ import { Eye } from "lucide-react";
 import { AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SocialDivider } from "./SocialDivider";
 import { useAuth } from "@/context/auth.context";
 import { safeReturnUrl } from '@/lib/return-url';
@@ -22,6 +22,12 @@ export function LoginForm({
   const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const isSubmitting = useRef(false);
+  // Token trong link kích hoạt gửi qua email: /login?activate=<token> → gửi kèm khi đăng nhập
+  const [activationToken, setActivationToken] = useState<string>();
+
+  useEffect(() => {
+    setActivationToken(new URLSearchParams(window.location.search).get('activate') || undefined);
+  }, []);
 
   const getReturnUrl = () => safeReturnUrl(new URLSearchParams(window.location.search).get('returnUrl'));
 
@@ -36,7 +42,7 @@ export function LoginForm({
     setIsLoading(true);
 
     try {
-      await login(identifier, password);
+      await login(identifier, password, activationToken);
       router.push(getReturnUrl());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đăng nhập thất bại');
@@ -69,7 +75,9 @@ export function LoginForm({
       <p className="eyebrow">CHÀO MỪNG TRỞ LẠI</p>
       <h1>Đăng nhập vào tài khoản</h1>
       <p className="!mb-0">
-        Tiếp tục hành trình học tập cùng nhóm của bạn.
+        {activationToken
+          ? "Đăng nhập để hoàn tất kích hoạt tài khoản."
+          : "Tiếp tục hành trình học tập cùng nhóm của bạn."}
       </p>
       {/* Error message */}
       <div className="mb-2 mt-2 min-h-[22px]" aria-live="polite">

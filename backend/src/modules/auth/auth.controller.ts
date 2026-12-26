@@ -37,21 +37,22 @@ export class AuthController {
   ) {}
 
   // POST /auth/register  { email, username, displayName, password }
-  // Trả { accessToken, user }; refresh token đi vào cookie, KHÔNG nằm trong body
+  // Trả { activationRequired, emailSent }, chưa cấp phiên: phải mở link trong email rồi đăng nhập.
+  // Chưa cấu hình gửi email → trả { accessToken, user }; refresh token đi vào cookie, KHÔNG nằm trong body
   @Post('register')
   async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
     const { refreshToken, ...body } = await this.authService.register(dto);
-    this.setRefreshCookie(res, refreshToken);
+    if (refreshToken) this.setRefreshCookie(res, refreshToken);
     return body;
   }
 
-  // POST /auth/login  { identifier, password }
+  // POST /auth/login  { identifier, password, activationToken? }
   // LocalAuthGuard tự động gọi LocalStrategy.validate() trước khi vào hàm này,
   // nếu hợp lệ thì req.user sẽ chứa user đã xác thực.
   @UseGuards(LocalAuthGuard)
   @Post('login')
-  async login(@Body() _dto: LoginDto, @Req() req: any, @Res({ passthrough: true }) res: Response) {
-    const { refreshToken, ...body } = await this.authService.login(req.user);
+  async login(@Body() dto: LoginDto, @Req() req: any, @Res({ passthrough: true }) res: Response) {
+    const { refreshToken, ...body } = await this.authService.login(req.user, dto.activationToken);
     this.setRefreshCookie(res, refreshToken);
     return body;
   }

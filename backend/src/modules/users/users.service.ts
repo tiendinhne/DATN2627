@@ -148,19 +148,34 @@ export class UsersService {
       .exec();
   }
 
-  // Lưu hash mật khẩu mới; thêm provider local để tài khoản Google đặt mật khẩu lần đầu đăng nhập được bằng mật khẩu
+  // Lưu hash mật khẩu mới; thêm provider local để tài khoản Google đặt mật khẩu lần đầu đăng nhập được bằng mật khẩu.
+  // Kích hoạt luôn: đặt lại mật khẩu phải mở link trong email → đã chứng minh sở hữu email
   async setPassword(userId: string, passwordHash: string) {
     await this.userModel
-      .findByIdAndUpdate(userId, { $set: { password: passwordHash }, $addToSet: { providers: AuthProvider.LOCAL } })
+      .findByIdAndUpdate(userId, {
+        $set: { password: passwordHash, isActivated: true },
+        $addToSet: { providers: AuthProvider.LOCAL },
+      })
       .exec();
   }
 
-  async createLocalUser(data: { email: string; username: string; displayName: string; password: string }) {
+  async activate(userId: string) {
+    await this.userModel.findByIdAndUpdate(userId, { $set: { isActivated: true } }).exec();
+  }
+
+  async createLocalUser(data: {
+    email: string;
+    username: string;
+    displayName: string;
+    password: string;
+    isActivated: boolean;
+  }) {
     const user = new this.userModel({
       email: data.email.toLowerCase(),
       username: data.username,
       displayName: data.displayName,
       password: data.password,
+      isActivated: data.isActivated,
       providers: [AuthProvider.LOCAL],
     });
     return user.save();
@@ -184,16 +199,25 @@ export class UsersService {
     return user.save();
   }
 
-  // Khi user đã có tài khoản local, đăng nhập Google lần đầu bằng cùng email -> gắn thêm googleId
-  async linkGoogleAccount(userId: string, googleId: string, avatarUrl?: string): Promise<UserDocument> {
+  // Khi user đã có tài khoản local, đăng nhập Google lần đầu bằng cùng email -> gắn thêm googleId.
+  // dropPassword (tài khoản chưa kích hoạt): mật khẩu có thể do người khác đặt khi đăng ký bằng email này
+  // -> xoá mật khẩu và bỏ provider local, chỉ còn đăng nhập bằng Google
+  async linkGoogleAccount(
+    userId: string,
+    googleId: string,
+    avatarUrl: string | undefined,
+    dropPassword: boolean,
+  ): Promise<UserDocument> {
+    const fields = { googleId, ...(avatarUrl ? { avatarUrl } : {}) };
     const updated = await this.userModel
       .findByIdAndUpdate(
         userId,
-        {
-          googleId,
-          ...(avatarUrl ? { avatarUrl } : {}),
-          $addToSet: { providers: AuthProvider.GOOGLE },
-        },
+        dropPassword
+          ? {
+              $set: { ...fields, isActivated: true, providers: [AuthProvider.GOOGLE] },
+              $unset: { password: 1 },
+            }
+          : { $set: fields, $addToSet: { providers: AuthProvider.GOOGLE } },
         { new: true },
       )
       .select('+avatarObjectKey')

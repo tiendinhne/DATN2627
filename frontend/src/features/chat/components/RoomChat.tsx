@@ -571,11 +571,19 @@ export function RoomChat({ roomId, token, currentUserId, isHost = false }: RoomC
               onRemove={() => setSelectedFile(null)}
             />
           )}
-          <input
+          <textarea
+            rows={1}
             placeholder="Nhập tin nhắn cho phòng..."
             aria-label="Tin nhắn"
             value={inputText}
             onChange={(event) => handleInputChange(event.target.value)}
+            // Ô nhiều dòng để dán văn bản / markdown không mất xuống dòng
+            // Enter gửi, Shift+Enter xuống dòng (isComposing: đang gõ dấu bằng bộ gõ thì bỏ qua)
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (!isUploading) event.currentTarget.form?.requestSubmit();
+            }}
             onBlur={() => {
               if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
               typingTimeoutRef.current = null;

@@ -49,10 +49,8 @@ export function RoomListView() {
 
     let isActive = true;
 
+    // Chỉ hiện "Đang tải" ở lần đầu (isLoading khởi tạo = true); các lần sau tải ngầm, giữ danh sách cũ cho khỏi nháy
     const loadRooms = async () => {
-      setIsLoading(true);
-      setError("");
-
       try {
         const allRooms: Room[] = [];
         let page = 1;
@@ -65,7 +63,10 @@ export function RoomListView() {
           page += 1;
         } while (hasMore);
 
-        if (isActive) setRooms(allRooms);
+        if (isActive) {
+          setRooms(allRooms);
+          setError("");
+        }
       } catch (err) {
         if (isActive) {
           setError(err instanceof Error ? err.message : "Không tải được danh sách phòng.");
