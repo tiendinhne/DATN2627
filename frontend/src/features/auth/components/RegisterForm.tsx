@@ -1,12 +1,11 @@
 "use client";
 
-import { Eye } from "lucide-react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Eye, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SocialDivider } from "./SocialDivider";
-import { useAuth } from '@/context/auth.context';
+import { useAuth, type RegisterResult } from '@/context/auth.context';
 import { safeReturnUrl } from '@/lib/return-url';
 
 export function RegisterForm({
@@ -24,6 +23,8 @@ export function RegisterForm({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // Có giá trị = đã đăng ký xong, đang chờ kích hoạt qua email
+  const [pending, setPending] = useState<RegisterResult | null>(null);
   const { register } = useAuth();
   
   const handleSubmit = async (e: React.FormEvent) => {
@@ -43,7 +44,11 @@ export function RegisterForm({
     setIsLoading(true);
 
     try {
-      await register(email, username, displayName, password);
+      const result = await register(email, username, displayName, password);
+      if (result.activationRequired) {
+        setPending(result);
+        return;
+      }
       // Có returnUrl (vd link mời /join/CODE) → quay lại đó, giống LoginForm; không có → /dashboard
       router.push(safeReturnUrl(new URLSearchParams(window.location.search).get('returnUrl')));
     } catch (err) {
@@ -62,6 +67,37 @@ export function RegisterForm({
       router.push(returnUrl ? `/login?returnUrl=${encodeURIComponent(returnUrl)}` : "/login");
     }
   };
+
+  if (pending) {
+    return (
+      <section className="auth-form reset-password-form" aria-live="polite">
+        <div className={`reset-password-status-icon ${pending.emailSent ? "is-success" : "is-expired"}`}>
+          {pending.emailSent ? <Mail size={25} /> : <AlertCircle size={25} />}
+        </div>
+        <p className="eyebrow">KÍCH HOẠT TÀI KHOẢN</p>
+        {pending.emailSent ? (
+          <>
+            <h1>Kiểm tra hộp thư của bạn</h1>
+            <p>
+              Liên kết kích hoạt đã được gửi đến <strong>{email}</strong> và có hiệu lực trong 15 phút.
+              Nếu liên kết hết hạn, hãy đăng nhập để nhận liên kết mới.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1>Chưa gửi được email</h1>
+            <p>
+              Tài khoản đã được tạo nhưng chưa gửi được liên kết kích hoạt đến <strong>{email}</strong>.
+              Hãy đăng nhập để hệ thống gửi lại.
+            </p>
+          </>
+        )}
+        <button className="button primary large w-full" type="button" onClick={handleLogin}>
+          Đến trang đăng nhập
+        </button>
+      </section>
+    );
+  }
 
   return (
     <form className="auth-form register-form" onSubmit={handleSubmit}>

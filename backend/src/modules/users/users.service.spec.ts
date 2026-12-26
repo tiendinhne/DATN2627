@@ -153,15 +153,41 @@ describe('UsersService.resolveAvatarUrl', () => {
   });
 });
 
+describe('UsersService.linkGoogleAccount', () => {
+  it('tài khoản chưa kích hoạt: xoá mật khẩu, bỏ provider local, kích hoạt', async () => {
+    const userModel = { findByIdAndUpdate: vi.fn((..._args: any[]) => query(userDoc())) };
+    const { service } = build(userModel);
+
+    await service.linkGoogleAccount(userId.toString(), 'g1', undefined, true);
+
+    expect(userModel.findByIdAndUpdate.mock.calls[0][1]).toEqual({
+      $set: { googleId: 'g1', isActivated: true, providers: ['google'] },
+      $unset: { password: 1 },
+    });
+  });
+
+  it('tài khoản đã kích hoạt: giữ mật khẩu, thêm provider google', async () => {
+    const userModel = { findByIdAndUpdate: vi.fn((..._args: any[]) => query(userDoc())) };
+    const { service } = build(userModel);
+
+    await service.linkGoogleAccount(userId.toString(), 'g1', 'pic', false);
+
+    expect(userModel.findByIdAndUpdate.mock.calls[0][1]).toEqual({
+      $set: { googleId: 'g1', avatarUrl: 'pic' },
+      $addToSet: { providers: 'google' },
+    });
+  });
+});
+
 describe('UsersService.setPassword', () => {
-  it('lưu hash và thêm provider local (tài khoản Google đặt mật khẩu lần đầu đăng nhập được bằng mật khẩu)', async () => {
+  it('lưu hash, kích hoạt tài khoản và thêm provider local (tài khoản Google đặt mật khẩu lần đầu đăng nhập được bằng mật khẩu)', async () => {
     const userModel = { findByIdAndUpdate: vi.fn(() => query(userDoc())) };
     const { service } = build(userModel);
 
     await service.setPassword(userId.toString(), 'hash-moi');
 
     expect(userModel.findByIdAndUpdate).toHaveBeenCalledWith(userId.toString(), {
-      $set: { password: 'hash-moi' },
+      $set: { password: 'hash-moi', isActivated: true },
       $addToSet: { providers: 'local' },
     });
   });

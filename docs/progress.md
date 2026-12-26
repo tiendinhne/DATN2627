@@ -1,5 +1,25 @@
 progress.md được cập nhật sau mỗi task. Ghi task đã xong, commit nào, quyết định nảy sinh trong lúc code và chỗ nào lệch khỏi tài liệu. Phiên sau chỉ cần đọc file này.
 
+## 2026-12-26 — Kích hoạt tài khoản qua email sau khi đăng ký [phát sinh kỹ thuật]
+
+- **Đã làm:** nhánh `feat/account-activation` từ `dev` (`94fe05a`), chưa commit. Đăng ký không tự đăng nhập nữa; mở link trong email rồi đăng nhập là kích hoạt. Không thêm endpoint, không thêm collection. Chi tiết ở ADR-048 và `docs/api/endpoint.md` mục Auth.
+  - Backend: `users.isActivated`; `AuthService.register` / `login`; `LoginDto.activationToken`; port email thêm `isConfigured`, `sendActivationLink` (hai loại email dùng chung một khung HTML).
+  - Frontend: `RegisterForm` có màn hình "Kiểm tra hộp thư của bạn"; `LoginForm` đọc `?activate=` và gửi kèm khi đăng nhập.
+- **Quyết định lúc duyệt:** gắn Google vào tài khoản chưa kích hoạt thì bỏ luôn `local` khỏi `providers`, vì `hasPassword` tính từ `providers`; gửi email lỗi thì xoá token ở Redis để lần đăng nhập sau gửi lại ngay.
+- **Kiểm tra:** 19 test mới và 1 test cũ sửa lại, viết trước khi code: 15 trượt, 5 đạt sẵn (4 ca DTO, 1 ca tài khoản đã kích hoạt). Backend `npx vitest run` 570/570, lint và `npm run build` sạch; frontend `npm run build` sạch, Playwright 40/40 trên bản production. Chạy thật 12 kịch bản với 2 backend + Mongo + Redis (chặn lời gọi Brevo để đọc email): đăng ký ở backend A kích hoạt ở backend B, token sai / hết hạn, Brevo lỗi, tài khoản cũ không có `isActivated`, đặt lại mật khẩu, gắn Google. Thử cả luồng trên trình duyệt.
+- **Lệch khỏi tài liệu:** `DB_DESIGN.md` C.1 `users` chưa có `isActivated` (mục này đã thiếu sẵn `username`, `googleId`, `providers`) và Phần E chưa có key `auth:activation:{userId}`.
+- **Còn lại:** chưa thử với Brevo và Google OAuth thật. `tests/load/staging-session.mjs` không tự đăng ký được trên server có Brevo.
+
+## 2026-12-24 — Sửa README và architecture.md cho khớp staging (trước khi gắn `v1.0.0`) [phát sinh kỹ thuật]
+
+- Code đã chốt ở `dev` `8e50e6d` / `staging-ec2` `304a033` (đang chạy trên EC2). Chỉ sửa tài liệu, không đổi code.
+- `README.md`: cách chạy theo ADR-016 (backend + dịch vụ trong Docker, frontend `npm run dev` native, Nginx cổng 3001), lệnh test, tóm tắt staging và CI/CD, vai trò 3 nhánh, mục lục tài liệu. Bỏ câu "sửa `backend/src` tự reload", vì backend trong Docker thường phải restart mới nạp code.
+- `docs/architecture/architecture.md`:
+  - §1 vẽ lại topology staging thật: một tên miền, Nginx trước frontend và 2 backend, Redis và MongoDB rs0 cùng máy, EC2 LiveKit riêng với Nginx stream SNI cho RTC và TURN/TLS 443. Thay sơ đồ Vercel, `api.`, 3 backend của kế hoạch ban đầu, có ghi chú phần lệch.
+  - §2 bỏ chữ "(Vercel)".
+  - §4 sửa module map theo mã thật: không có `config/env.schema.ts`, module `files/` và `whiteboard/domain|ports`. Object storage nằm ở `chat/ports|adapters`, auth có port email Brevo, có `notifications/`.
+  - §6 chuyển `Message` sang Room (chat theo room) và thêm `MeetingSchedule`.
+
 ## 2026-12-24 — Sửa test UI làm CI `staging-ec2` đỏ sau PR #29 [phát sinh kỹ thuật]
 
 - **Triệu chứng:** CI `staging-ec2` (push `d54f4d5`, `ef6ed57`) đỏ ở bước "Test staging UI on the production build", nên không deploy được (job `release` cần CI xanh). CI của `dev` không chạy bước này nên PR #29 vẫn xanh.
@@ -2063,3 +2083,20 @@ Cập nhật lại các role * đọc file rule/role.md
 - Tắt camera (track vẫn còn) không bỏ ghim — vẫn hiện avatar như cũ.
 - **Kiểm:** frontend `npm run build` exit 0. Chưa thử trong buổi họp thật (cần 2 người + LiveKit).
 - **Commit:** chưa.
+
+## 2026-12-25 — Sửa mở cuộc họp trên điện thoại bị kẹt ở `about:blank`
+- **Lỗi (user báo, điện thoại thật):** bấm mở cuộc họp thì ra tab trống `about:blank`, không vào cuộc họp. Máy tính không bị.
+- **Chỗ gây lỗi:** `RoomView` mở tab trống trước rồi mới từ tab phòng chuyển tab đó sang `/meetings/:id` (làm từ 2026-12-13); trên điện thoại bước chuyển trang không có tác dụng. Chưa xác định chính xác vì sao trình duyệt điện thoại bỏ qua bước này (Firefox / Chrome iOS từng có báo lỗi tương tự: firefox-ios #2481, Bugzilla 1339912).
+- **Sửa (chỉ `RoomView.tsx`):** thiết bị cảm ứng (`matchMedia("(pointer: coarse)")`) không mở tab mới mà `router.push` vào cuộc họp ngay trong tab hiện tại, cho cả "Bắt đầu ngay" và "Tham gia cuộc họp". Rời cuộc họp thì về trang phòng (`handleBack` có sẵn). Máy tính vẫn mở tab mới. Đánh đổi: trên điện thoại, trang phòng không còn mở song song với cuộc họp.
+- **Kiểm (Playwright, Chromium giả lập Pixel 7, REST / socket mock):**
+
+  | Test | Trước sửa | Sau sửa |
+  |---|---|---|
+  | Điện thoại — Tham gia: vào ngay tab hiện tại, "Về phòng" thì về trang phòng | Fail | Pass |
+  | Điện thoại — Bắt đầu ngay: vào ngay tab hiện tại, giữ lựa chọn mic / camera | Fail | Pass |
+  | Điện thoại — Bắt đầu ngay mà API lỗi 409: ở lại trang phòng, báo lỗi | Pass | Pass |
+  | Máy tính — Bắt đầu ngay: vẫn mở tab mới | Pass | Pass |
+
+  `session-reconnect.spec.ts` 12/12 pass (lần chạy đầu 1 test fail do `next dev` biên dịch `/login` lần đầu mất 12,2 s, quá hạn chờ 10 s; chạy lại pass). `npx tsc --noEmit` exit 0, `next lint` sạch. File test của lần này không đưa vào repo theo yêu cầu.
+- **Chưa kiểm:** điện thoại thật; vào buổi họp thật có LiveKit. Giả lập không tái hiện được màn `about:blank`, chỉ xác nhận điện thoại không còn mở tab mới.
+- **Nhánh:** `fix/meeting-mobile`. **Commit:** chưa.

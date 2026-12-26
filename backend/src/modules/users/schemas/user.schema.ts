@@ -37,6 +37,11 @@ export class User {
 
   @Prop({ type: [String], enum: AuthProvider, default: [AuthProvider.LOCAL] })
   providers!: AuthProvider[];
+
+  // false = mới đăng ký, chưa mở link trong email. Mặc định true: tài khoản cũ (không có field này)
+  // và tài khoản Google đăng nhập được ngay, không cần migration
+  @Prop({ type: Boolean, default: true })
+  isActivated!: boolean;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
