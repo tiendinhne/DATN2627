@@ -217,10 +217,18 @@ export function MeetingChat({
             >
               <Paperclip size={17} />
             </button>
-            <input
+            <textarea
+              rows={1}
               placeholder="Nhập tin nhắn..."
               value={input}
               onChange={(event) => setInput(event.target.value)}
+              // Ô nhiều dòng để dán văn bản / markdown không mất xuống dòng
+              // Enter gửi, Shift+Enter xuống dòng (isComposing: đang gõ dấu bằng bộ gõ thì bỏ qua)
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (!isUploading) event.currentTarget.form?.requestSubmit();
+              }}
               disabled={connectionState !== "connected"}
               maxLength={2000}
             />
